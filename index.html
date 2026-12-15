@@ -139,7 +139,11 @@
         <div class="source-input-panel" id="sourceInputPanel">
           <!-- Standard URL / YouTube Search Row -->
           <div id="urlSourceControls" class="input-row">
-            <input type="text" id="mediaUrlInput" placeholder="Paste YouTube URL / search query, or Google Drive link..." autocomplete="off" />
+            <div class="search-input-wrap">
+              <input type="text" id="mediaUrlInput" placeholder="Search YouTube or paste URL / Google Drive link..." autocomplete="off" />
+              <!-- Live YouTube Search Suggestions Dropdown -->
+              <div id="ytSuggestions" class="yt-suggestions hidden" role="listbox"></div>
+            </div>
             <button id="ytSearchBtn" class="btn btn-ghost">🔍 Search YT</button>
             <button id="loadMediaBtn" class="btn btn-primary">▶ Load</button>
             <button id="addQueueBtn" class="btn btn-ghost">+ Queue</button>
@@ -155,6 +159,10 @@
           </div>
 
           <!-- In-Room YouTube Search Results Tray -->
+          <div id="ytResultsHeader" class="yt-results-header hidden">
+            <span id="ytResultsLabel">YouTube Results</span>
+            <button type="button" id="closeYtResultsBtn" class="btn btn-ghost btn-xs">✕ Close</button>
+          </div>
           <div id="ytSearchResults" class="yt-results hidden"></div>
         </div>
 

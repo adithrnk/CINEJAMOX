@@ -447,17 +447,27 @@
 
   function loadYouTubeVideo(videoId, startSeconds = 0, autoplay = true) {
     if (window.YT && window.YT.Player) {
-      if (state.ytPlayer && state.ytPlayer.loadVideoById) {
+      if (state.ytPlayer && typeof state.ytPlayer.loadVideoById === "function") {
         state.ytPlayer.loadVideoById({ videoId, startSeconds });
         if (!autoplay) setTimeout(() => state.ytPlayer.pauseVideo(), 400);
+      } else if (state.ytPlayer) {
+        state.pendingYtVideo = { videoId, startSeconds, autoplay };
       } else {
+        state.pendingYtVideo = null;
         state.ytPlayer = new YT.Player("youtubePlayer", {
           videoId,
           playerVars: { autoplay: autoplay ? 1 : 0, rel: 0, modestbranding: 1, playsinline: 1, start: Math.floor(startSeconds) },
           events: {
             onReady: (e) => {
               state.ytReady = true;
-              if (autoplay) e.target.playVideo();
+              if (state.pendingYtVideo) {
+                const pending = state.pendingYtVideo;
+                state.pendingYtVideo = null;
+                e.target.loadVideoById({ videoId: pending.videoId, startSeconds: pending.startSeconds });
+                if (!pending.autoplay) setTimeout(() => e.target.pauseVideo(), 400);
+              } else if (autoplay) {
+                e.target.playVideo();
+              }
             },
             onStateChange: (e) => {
               if (e.data === YT.PlayerState.ENDED) handleMediaEnded();
@@ -578,41 +588,176 @@
     });
   }
 
-  // ---------- In-Room YouTube Search ----------
-  async function searchYouTubeInRoom() {
-    const query = $("mediaUrlInput").value.trim();
+  // ---------- In-Room YouTube Live Suggestions & Search ----------
+  let ytSuggestTimer = null;
+  let ytSuggestReqId = 0;
+  let ytSuggestItems = [];
+  let ytSuggestIndex = -1;
+
+  function decodeHtmlEntities(str) {
+    const txt = document.createElement("textarea");
+    txt.innerHTML = str || "";
+    return txt.value;
+  }
+
+  function getYouTubeApiKey() {
+    return (
+      (CFG.googleConsole && CFG.googleConsole.youtubeDataApiKey) ||
+      (CFG.firebase && CFG.firebase.apiKey) ||
+      ""
+    ).trim();
+  }
+
+  function hideYtSuggestions() {
+    ytSuggestItems = [];
+    ytSuggestIndex = -1;
+    const box = $("ytSuggestions");
+    if (box) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+    }
+  }
+
+  function hideYtResults() {
+    $("ytResultsHeader")?.classList.add("hidden");
+    $("ytSearchResults")?.classList.add("hidden");
+  }
+
+  function highlightYtSuggestion(index) {
+    const box = $("ytSuggestions");
+    if (!box) return;
+    const rows = box.querySelectorAll(".yt-suggestion-item");
+    rows.forEach((row, i) => row.classList.toggle("active", i === index));
+  }
+
+  function renderYtSuggestions(list) {
+    const box = $("ytSuggestions");
+    if (!box) return;
+    ytSuggestItems = list || [];
+    ytSuggestIndex = -1;
+
+    if (!ytSuggestItems.length) {
+      hideYtSuggestions();
+      return;
+    }
+
+    box.innerHTML = "";
+    ytSuggestItems.forEach((text) => {
+      const item = document.createElement("div");
+      item.className = "yt-suggestion-item";
+      item.setAttribute("role", "option");
+      item.innerHTML = `<span class="yt-suggestion-icon">🔍</span><span>${escapeHtml(text)}</span>`;
+      item.onclick = () => {
+        $("mediaUrlInput").value = text;
+        hideYtSuggestions();
+        searchYouTubeInRoom(text);
+      };
+      box.appendChild(item);
+    });
+    box.classList.remove("hidden");
+  }
+
+  function fetchYouTubeSuggestions(query) {
+    const q = (query || "").trim();
+    if (
+      state.activeSource !== "youtube" ||
+      q.length < 2 ||
+      /^https?:\/\//i.test(q) ||
+      extractYouTubeId(q)
+    ) {
+      hideYtSuggestions();
+      return;
+    }
+
+    const reqId = ++ytSuggestReqId;
+    const cbName = "__cjxYtSuggest_" + reqId;
+    const script = document.createElement("script");
+
+    const cleanup = () => {
+      try { delete window[cbName]; } catch {}
+      script.remove();
+    };
+
+    window[cbName] = (data) => {
+      cleanup();
+      if (reqId !== ytSuggestReqId) return;
+      const raw = Array.isArray(data) && Array.isArray(data[1]) ? data[1] : [];
+      const suggestions = raw
+        .map((entry) => (Array.isArray(entry) ? entry[0] : entry))
+        .filter((s) => typeof s === "string" && s.trim())
+        .slice(0, 7);
+      renderYtSuggestions(suggestions);
+    };
+
+    script.onerror = cleanup;
+    script.src = `https://suggestqueries.google.com/complete/search?client=youtube&ds=yt&q=${encodeURIComponent(q)}&callback=${cbName}`;
+    document.head.appendChild(script);
+    setTimeout(cleanup, 4000);
+  }
+
+  async function searchYouTubeInRoom(forcedQuery) {
+    const query = (typeof forcedQuery === "string" ? forcedQuery : $("mediaUrlInput").value).trim();
+    hideYtSuggestions();
+
     if (!query) {
       showToast("Type a movie or video name to search YouTube.");
       return;
     }
-    const tray = $("ytSearchResults");
-    tray.classList.remove("hidden");
-    tray.innerHTML = `<div class="muted-text">Searching YouTube for "${escapeHtml(query)}"...</div>`;
 
-    const apiKey = CFG.googleConsole?.youtubeDataApiKey;
+    // If user pasted a direct YouTube URL/ID, play it immediately
+    const directId = extractYouTubeId(query);
+    if (directId) {
+      if (!canControlPlayback()) return;
+      loadMedia({ source: "youtube", url: `https://www.youtube.com/watch?v=${directId}`, title: query }, true);
+      hideYtResults();
+      return;
+    }
+
+    const tray = $("ytSearchResults");
+    const header = $("ytResultsHeader");
+    const label = $("ytResultsLabel");
+    if (header) header.classList.remove("hidden");
+    if (label) label.textContent = `YouTube Results for "${query}"`;
+    tray.classList.remove("hidden");
+    tray.innerHTML = `<div class="muted-text" style="grid-column:1/-1;">Searching YouTube for "${escapeHtml(query)}"...</div>`;
+
+    const apiKey = getYouTubeApiKey();
+    let apiErrorMsg = "";
+
     if (apiKey) {
       try {
-        const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=6&q=${encodeURIComponent(query)}&key=${encodeURIComponent(apiKey)}`);
+        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=12&q=${encodeURIComponent(query)}&key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url);
         const data = await res.json();
-        if (data.items && data.items.length) {
-          renderYtSearchCards(data.items.map((it) => ({
-            id: it.id.videoId,
-            title: it.snippet.title,
-            channel: it.snippet.channelTitle,
-            thumb: it.snippet.thumbnails?.medium?.url || "assets/icon.svg"
-          })));
+
+        if (data.error) {
+          apiErrorMsg = data.error.message || "YouTube API request denied.";
+          console.warn("YouTube Data API error:", data.error);
+        } else if (data.items && data.items.length) {
+          renderYtSearchCards(
+            data.items.map((it) => ({
+              id: it.id.videoId,
+              title: decodeHtmlEntities(it.snippet.title),
+              channel: decodeHtmlEntities(it.snippet.channelTitle),
+              thumb: it.snippet.thumbnails?.medium?.url || it.snippet.thumbnails?.default?.url || "assets/icon.svg"
+            }))
+          );
+          return;
+        } else {
+          tray.innerHTML = `<div class="muted-text" style="grid-column:1/-1;">No embeddable videos found for "${escapeHtml(query)}".</div>`;
           return;
         }
       } catch (err) {
+        apiErrorMsg = "Network error while contacting YouTube API.";
         console.warn("YT API search failed:", err);
       }
     }
 
     tray.innerHTML = `
-      <div class="yt-card" style="grid-column:1/-1; justify-content:space-between;">
+      <div class="yt-card" style="grid-column:1/-1; flex-direction:row; align-items:center; justify-content:space-between;">
         <div>
-          <div class="yt-card-title">Open YouTube Search for "${escapeHtml(query)}"</div>
-          <div class="yt-card-channel">Enable YouTube Data API v3 in Google Cloud Console for inline cards, or copy any link from YouTube and paste it above.</div>
+          <div class="yt-card-title">${apiErrorMsg ? "YouTube API Notice" : `Open YouTube Search for "${escapeHtml(query)}"`}</div>
+          <div class="yt-card-channel">${escapeHtml(apiErrorMsg || "Add your YouTube Data API v3 key in config.js (and allow YouTube Data API v3 in API key restrictions).")}</div>
         </div>
         <a class="btn btn-primary btn-xs" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=${encodeURIComponent(query)}">Search on YT ↗</a>
       </div>
@@ -626,17 +771,44 @@
       const card = document.createElement("div");
       card.className = "yt-card";
       card.innerHTML = `
-        <img src="${item.thumb}" alt="" />
-        <div>
+        <img src="${escapeHtml(item.thumb)}" alt="" loading="lazy" />
+        <div class="yt-card-body">
           <div class="yt-card-title">${escapeHtml(item.title)}</div>
           <div class="yt-card-channel">${escapeHtml(item.channel)}</div>
+          <div class="yt-card-actions">
+            <button type="button" class="btn btn-primary btn-xs yt-play-now">▶ Play</button>
+            <button type="button" class="btn btn-ghost btn-xs yt-add-queue">+ Queue</button>
+          </div>
         </div>
       `;
-      card.onclick = () => {
+
+      const playThisVideo = () => {
         if (!canControlPlayback()) return;
-        loadMedia({ source: "youtube", url: `https://www.youtube.com/watch?v=${item.id}`, title: item.title }, true);
-        tray.classList.add("hidden");
+        loadMedia(
+          { source: "youtube", url: `https://www.youtube.com/watch?v=${item.id}`, title: item.title },
+          true
+        );
+        hideYtResults();
+        $("playerStage")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       };
+
+      card.onclick = playThisVideo;
+      card.querySelector(".yt-play-now").onclick = (e) => {
+        e.stopPropagation();
+        playThisVideo();
+      };
+      card.querySelector(".yt-add-queue").onclick = (e) => {
+        e.stopPropagation();
+        state.queue.push({
+          source: "youtube",
+          url: `https://www.youtube.com/watch?v=${item.id}`,
+          title: item.title
+        });
+        renderQueue();
+        broadcastEvent({ type: "queue", queue: state.queue });
+        showToast(`Queued: ${item.title}`);
+      };
+
       tray.appendChild(card);
     });
   }
@@ -997,7 +1169,8 @@
         $("urlSourceControls").classList.toggle("hidden", isLocal);
         $("localSourceControls").classList.toggle("hidden", !isLocal);
         $("ytSearchBtn").classList.toggle("hidden", state.activeSource !== "youtube");
-        $("ytSearchResults").classList.add("hidden");
+        hideYtSuggestions();
+        hideYtResults();
 
         const placeholders = {
           youtube: "Paste YouTube URL / Video ID or type a search query...",
@@ -1032,7 +1205,47 @@
       showToast("Added to Upcoming Queue");
     };
 
-    $("ytSearchBtn").onclick = searchYouTubeInRoom;
+    $("ytSearchBtn").onclick = () => searchYouTubeInRoom();
+
+    $("closeYtResultsBtn")?.addEventListener("click", hideYtResults);
+
+    $("mediaUrlInput").addEventListener("input", (e) => {
+      clearTimeout(ytSuggestTimer);
+      const val = e.target.value;
+      ytSuggestTimer = setTimeout(() => fetchYouTubeSuggestions(val), 220);
+    });
+
+    $("mediaUrlInput").addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" && ytSuggestItems.length) {
+        e.preventDefault();
+        ytSuggestIndex = (ytSuggestIndex + 1) % ytSuggestItems.length;
+        highlightYtSuggestion(ytSuggestIndex);
+      } else if (e.key === "ArrowUp" && ytSuggestItems.length) {
+        e.preventDefault();
+        ytSuggestIndex = (ytSuggestIndex - 1 + ytSuggestItems.length) % ytSuggestItems.length;
+        highlightYtSuggestion(ytSuggestIndex);
+      } else if (e.key === "Escape") {
+        hideYtSuggestions();
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        if (ytSuggestIndex >= 0 && ytSuggestItems[ytSuggestIndex]) {
+          const picked = ytSuggestItems[ytSuggestIndex];
+          $("mediaUrlInput").value = picked;
+          hideYtSuggestions();
+          searchYouTubeInRoom(picked);
+        } else if (state.activeSource === "youtube" && !extractYouTubeId($("mediaUrlInput").value)) {
+          searchYouTubeInRoom();
+        } else {
+          $("loadMediaBtn").click();
+        }
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!$("sourceInputPanel")?.contains(e.target)) {
+        hideYtSuggestions();
+      }
+    });
 
     $("ytAccountBtn").onclick = () => {
       $("authModal").classList.remove("hidden");

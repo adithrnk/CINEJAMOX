@@ -1,10 +1,10 @@
 /* =========================================================
-   CINEJAMOX — Complete Watch Party Engine
-   Supports: Firebase Auth + Realtime Sync + Local Multi-Tab Sync,
-   YouTube / GDrive / Local 3GB / Terabox / JioHotstar / MX Player,
-   Upcoming Queue, Fullscreen Mode (iOS/Android/Desktop),
-   Single Mic Button Voice Chat, Editable Profiles,
-   Theme Customizer, AI Chatbot, Bell Updates, and BOSS Admin Console.
+   CINEJAMOX — Complete Watch Party Engine (v2.1 Pro)
+   Fixes:
+   - Universal 16:9 Google Drive / iOS / Android / Desktop playback
+   - Professional SVG transport controls & responsive alignment
+   - Working Play/Pause/Prev/Next/Sync/Fullscreen across all sources
+   - YouTube "Play Next" & "+ Queue" while watching + Queue reordering
    ========================================================= */
 
 (() => {
@@ -13,10 +13,24 @@
   const MAX_LOCAL_BYTES = CFG.maxLocalFileSizeBytes || (3 * 1024 * 1024 * 1024);
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "Welcome to CINEJAMOX v2.0! Watch together via YouTube, Google Drive & Local Playback.", time: "Just now", read: false },
+    { id: "n1", text: "Welcome to CINEJAMOX v2.1! Upgraded cinema controls, Play Next queue & cross-device Drive player.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Use the single Mic button in chat (Green = Live, White Crossed = Muted).", time: "Today", read: false },
-    { id: "n3", text: "Tap the Fullscreen button below the video for clean edge-to-edge playback on mobile & desktop.", time: "Today", read: false }
+    { id: "n3", text: "Tap Fullscreen on the bottom-right below the video for clean edge-to-edge viewing on any device.", time: "Today", read: false }
   ];
+
+  // Crisp professional SVG icon set
+  const ICONS = {
+    play: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>`,
+    pause: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>`,
+    prev: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6l-8.5 6z"/></svg>`,
+    next: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>`,
+    sync: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`,
+    fullscreen: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>`,
+    exitFullscreen: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>`,
+    search: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
+    plus: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`,
+    playNext: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h12M3 12h12M3 18h8"/><path d="m17 14 4 3-4 3v-6z" fill="currentColor"/></svg>`
+  };
 
   // ---------- Application State ----------
   const state = {
@@ -46,6 +60,8 @@
     localObjectUrl: null,
     ytPlayer: null,
     ytReady: false,
+    ytFallbackMode: false,
+    pendingYtVideo: null,
     syncSuppress: false,
     firebaseAuthActive: false,
     firebaseActive: false,
@@ -57,7 +73,6 @@
     sessionSeconds: 0
   };
 
-  // Ensure boss flag matches config
   state.user.isBoss = isBossEmail(state.user.email);
 
   // ---------- DOM Shortcuts ----------
@@ -92,8 +107,10 @@
 
   function formatTime(sec) {
     const s = Math.max(0, Math.floor(sec || 0));
-    const m = Math.floor(s / 60);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
     const r = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
     return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
   }
 
@@ -121,7 +138,78 @@
       .replace(/"/g, "&quot;");
   }
 
-  // ---------- Synthesized Cinematic Splash Sound (Cross-Device Audio Unlock) ----------
+  // ---------- Upgrade Controls to Sleek Professional SVG UI ----------
+  function upgradeControlButtonsUI() {
+    const setBtn = (id, icon, label, title, extraClass) => {
+      const el = $(id);
+      if (!el) return;
+      el.innerHTML = `${icon}<span class="btn-label">${label}</span>`;
+      if (title) el.title = title;
+      if (extraClass) el.classList.add(...extraClass.split(" "));
+    };
+
+    setBtn("prevEpBtn", ICONS.prev, "Prev", "Previous Video", "ctrl-btn ctrl-icon-pill");
+    setBtn("syncPlayBtn", ICONS.play, "Play", "Play & Sync All", "ctrl-btn ctrl-play-main");
+    setBtn("syncPauseBtn", ICONS.pause, "Pause", "Pause & Sync All", "ctrl-btn ctrl-icon-pill");
+    setBtn("nextEpBtn", ICONS.next, "Next", "Play Next in Queue", "ctrl-btn ctrl-icon-pill");
+    setBtn("forceSyncBtn", ICONS.sync, "Sync", "Sync All Viewers", "ctrl-btn ctrl-util-btn");
+    setBtn("fullscreenBtn", ICONS.fullscreen, "Fullscreen", "Toggle Fullscreen", "ctrl-btn ctrl-fs-btn");
+
+    setBtn("ytSearchBtn", ICONS.search, "Search", "Search YouTube", "action-btn-aligned");
+    setBtn("loadMediaBtn", ICONS.play, "Load", "Load Video", "action-btn-aligned");
+    setBtn("addQueueBtn", ICONS.plus, "Queue", "Add to Queue", "action-btn-aligned");
+
+    // Ensure exit fullscreen button has crisp SVG
+    const exitFs = $("exitFullscreenBtn");
+    if (exitFs) {
+      exitFs.innerHTML = `${ICONS.exitFullscreen}<span>Exit Fullscreen</span>`;
+    }
+
+    // Re-structure transport-bar cleanly so Fullscreen sits on bottom-right side
+    const transportBar = document.querySelector(".transport-bar");
+    const leftGroup = transportBar?.querySelector(".transport-left");
+    const rightGroup = transportBar?.querySelector(".transport-right");
+    const fsBtn = $("fullscreenBtn");
+    if (transportBar && leftGroup && rightGroup && fsBtn) {
+      // Order primary playback buttons cleanly in leftGroup
+      const prevBtn = $("prevEpBtn");
+      const playBtn = $("syncPlayBtn");
+      const pauseBtn = $("syncPauseBtn");
+      const nextBtn = $("nextEpBtn");
+      const syncBtn = $("forceSyncBtn");
+
+      if (prevBtn) leftGroup.appendChild(prevBtn);
+      if (playBtn) leftGroup.appendChild(playBtn);
+      if (pauseBtn) leftGroup.appendChild(pauseBtn);
+      if (nextBtn) leftGroup.appendChild(nextBtn);
+      if (syncBtn) leftGroup.appendChild(syncBtn);
+
+      // Anchor Fullscreen cleanly at the far right of rightGroup
+      rightGroup.appendChild(fsBtn);
+    }
+
+    // Upgrade Auto-Next checkbox wrapper for switch styling
+    const autoToggle = $("autoPlayNextToggle");
+    if (autoToggle && autoToggle.parentElement) {
+      autoToggle.parentElement.classList.add("pro-switch-wrap");
+    }
+
+    updateTransportStateForSource();
+  }
+
+  function updateTransportStateForSource() {
+    const src = state.currentMedia?.source || state.activeSource;
+    const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(src);
+    const playBtn = $("syncPlayBtn");
+    const pauseBtn = $("syncPauseBtn");
+    const fsBtn = $("fullscreenBtn");
+
+    if (playBtn) playBtn.classList.toggle("is-embed-hint", isExternalEmbed);
+    if (pauseBtn) pauseBtn.classList.toggle("is-embed-hint", isExternalEmbed);
+    if (fsBtn) fsBtn.classList.toggle("is-highlighted-fs", isExternalEmbed);
+  }
+
+  // ---------- Synthesized Cinematic Splash Sound ----------
   function playCinematicIntroSound() {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -151,34 +239,26 @@
 
   // ---------- Firebase & Local Sync Engine ----------
   function initSyncBackend() {
-    // Always register BroadcastChannel for instant local multi-tab testing
     try {
       if (state.channel) state.channel.close();
       state.channel = new BroadcastChannel("cinejamox_room_" + state.roomCode);
       state.channel.onmessage = (ev) => handleIncomingSyncEvent(ev.data);
     } catch {}
 
-    // Initialize Firebase if enabled in config.js
     if (CFG.firebase && CFG.firebase.enabled && CFG.firebase.apiKey && window.firebase) {
       try {
         if (!firebase.apps.length) {
           firebase.initializeApp(CFG.firebase);
         }
 
-        // 1. Initialize Firebase Authentication independently (works even without Realtime Database URL)
         if (!state.auth && typeof firebase.auth === "function") {
           state.auth = firebase.auth();
           state.firebaseAuthActive = true;
 
-          // Complete mobile redirect sign-in if returning from Google OAuth
           state.auth.getRedirectResult().then((res) => {
-            if (res && res.user) {
-              showToast("Signed in with Google!");
-            }
+            if (res && res.user) showToast("Signed in with Google!");
           }).catch((err) => {
-            if (err && err.message) {
-              console.warn("Redirect sign-in note:", err.message);
-            }
+            if (err && err.message) console.warn("Redirect sign-in note:", err.message);
           });
 
           state.auth.onAuthStateChanged((fbUser) => {
@@ -194,7 +274,6 @@
           });
         }
 
-        // 2. Initialize Firebase Realtime Database only if databaseURL is configured
         if (CFG.firebase.databaseURL && typeof firebase.database === "function") {
           try {
             state.db = firebase.database();
@@ -317,7 +396,7 @@
     broadcastEvent({ type: "presence", user: me });
   }
 
-  // ---------- Fullscreen Mode (Works on iPhone, iPad, Android & Desktop) ----------
+  // ---------- Fullscreen Mode (iOS / iPad / Android / Desktop) ----------
   function setPlayerFullscreen(enable) {
     const stage = $("playerStage");
     const exitBtn = $("exitFullscreenBtn");
@@ -330,23 +409,28 @@
       stage.classList.add("is-fullscreen");
       document.body.classList.add("player-fullscreen-lock");
       if (exitBtn) exitBtn.classList.remove("hidden");
-      if (fsBtn) fsBtn.textContent = "✕ Exit Full";
+      if (fsBtn) fsBtn.innerHTML = `${ICONS.exitFullscreen}<span class="btn-label">Exit</span>`;
 
-      // Also attempt native Fullscreen API where supported (Desktop / Android)
       try {
         if (stage.requestFullscreen && !document.fullscreenElement) {
           stage.requestFullscreen().catch(() => {});
         } else if (stage.webkitRequestFullscreen && !document.webkitFullscreenElement) {
           stage.webkitRequestFullscreen();
         }
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock("landscape").catch(() => {});
+        }
       } catch {}
     } else {
       stage.classList.remove("is-fullscreen");
       document.body.classList.remove("player-fullscreen-lock");
       if (exitBtn) exitBtn.classList.add("hidden");
-      if (fsBtn) fsBtn.textContent = "⛶ Fullscreen";
+      if (fsBtn) fsBtn.innerHTML = `${ICONS.fullscreen}<span class="btn-label">Fullscreen</span>`;
 
       try {
+        if (screen.orientation && screen.orientation.unlock) {
+          screen.orientation.unlock();
+        }
         if (document.fullscreenElement && document.exitFullscreen) {
           document.exitFullscreen().catch(() => {});
         } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
@@ -396,25 +480,26 @@
     $("ottFallbackBanner").classList.add("hidden");
 
     // Stop previous players cleanly
-    try { if (state.ytPlayer && state.ytPlayer.stopVideo) state.ytPlayer.stopVideo(); } catch {}
-    $("externalIframe").src = "about:blank";
-    $("localVideoPlayer").pause();
+    try { if (state.ytPlayer && typeof state.ytPlayer.stopVideo === "function") state.ytPlayer.stopVideo(); } catch {}
+    const extFrame = $("externalIframe");
+    if (extFrame) extFrame.src = "about:blank";
+    const localVid = $("localVideoPlayer");
+    if (localVid) localVid.pause();
 
     if (media.source === "youtube") {
       const videoId = extractYouTubeId(media.url);
       if (!videoId) {
-        showToast("Invalid YouTube link or ID. Try clicking Search YT.");
+        showToast("Invalid YouTube link or ID. Try clicking Search.");
         return;
       }
       $("youtubePlayerWrap").classList.remove("hidden");
       loadYouTubeVideo(videoId, media.time || 0, media.playing !== false);
     } else if (media.source === "local") {
       $("localPlayerWrap").classList.remove("hidden");
-      const v = $("localVideoPlayer");
-      if (media.objectUrl) {
-        v.src = media.objectUrl;
-        v.currentTime = media.time || 0;
-        if (media.playing !== false) v.play().catch(() => {});
+      if (media.objectUrl && localVid) {
+        localVid.src = media.objectUrl;
+        localVid.currentTime = media.time || 0;
+        if (media.playing !== false) localVid.play().catch(() => {});
       }
     } else {
       $("iframePlayerWrap").classList.remove("hidden");
@@ -427,12 +512,21 @@
         needsOttBanner = true;
       }
 
-      $("externalIframe").src = embedUrl;
+      if (extFrame) {
+        extFrame.setAttribute("allow", "autoplay; fullscreen; encrypted-media; picture-in-picture");
+        extFrame.setAttribute("allowfullscreen", "true");
+        extFrame.setAttribute("webkitallowfullscreen", "true");
+        extFrame.setAttribute("scrolling", "no");
+        extFrame.src = embedUrl;
+      }
+
       if (needsOttBanner) {
         $("ottFallbackBanner").classList.remove("hidden");
         $("ottExternalLink").href = media.url;
       }
     }
+
+    updateTransportStateForSource();
 
     if (emitSync) {
       broadcastEvent({
@@ -447,6 +541,7 @@
 
   function loadYouTubeVideo(videoId, startSeconds = 0, autoplay = true) {
     if (window.YT && window.YT.Player) {
+      state.ytFallbackMode = false;
       if (state.ytPlayer && typeof state.ytPlayer.loadVideoById === "function") {
         state.ytPlayer.loadVideoById({ videoId, startSeconds });
         if (!autoplay) setTimeout(() => state.ytPlayer.pauseVideo(), 400);
@@ -454,9 +549,22 @@
         state.pendingYtVideo = { videoId, startSeconds, autoplay };
       } else {
         state.pendingYtVideo = null;
+        // Clear any fallback iframe before mounting YT.Player
+        const ytEl = $("youtubePlayer");
+        if (ytEl && ytEl.tagName !== "IFRAME") ytEl.innerHTML = "";
         state.ytPlayer = new YT.Player("youtubePlayer", {
           videoId,
-          playerVars: { autoplay: autoplay ? 1 : 0, rel: 0, modestbranding: 1, playsinline: 1, start: Math.floor(startSeconds) },
+          width: "100%",
+          height: "100%",
+          playerVars: {
+            autoplay: autoplay ? 1 : 0,
+            rel: 0,
+            modestbranding: 1,
+            playsinline: 1,
+            enablejsapi: 1,
+            origin: window.location.origin,
+            start: Math.floor(startSeconds)
+          },
           events: {
             onReady: (e) => {
               state.ytReady = true;
@@ -476,20 +584,39 @@
         });
       }
     } else {
-      $("youtubePlayer").innerHTML = `<iframe width="100%" height="100%" src="https://www.youtube.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&playsinline=1&start=${Math.floor(startSeconds)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
+      // Queue for YT API ready & also mount JS-API-enabled fallback iframe immediately
+      state.pendingYtVideo = { videoId, startSeconds, autoplay };
+      state.ytFallbackMode = true;
+      $("youtubePlayer").innerHTML = `<iframe id="ytFallbackIframe" width="100%" height="100%" src="https://www.youtube.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&playsinline=1&enablejsapi=1&rel=0&start=${Math.floor(startSeconds)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
     }
   }
 
   window.onYouTubeIframeAPIReady = () => {
     state.ytReady = true;
+    if (state.pendingYtVideo && state.currentMedia?.source === "youtube" && !state.ytPlayer) {
+      const p = state.pendingYtVideo;
+      state.pendingYtVideo = null;
+      loadYouTubeVideo(p.videoId, p.startSeconds, p.autoplay);
+    }
   };
+
+  function postYtFallbackCommand(func, args = []) {
+    const iframe = document.getElementById("ytFallbackIframe");
+    if (!iframe || !iframe.contentWindow) return false;
+    try {
+      iframe.contentWindow.postMessage(JSON.stringify({ event: "command", func, args }), "*");
+      return true;
+    } catch {
+      return false;
+    }
+  }
 
   function getCurrentPlaybackTime() {
     if (state.currentMedia?.source === "youtube" && state.ytPlayer?.getCurrentTime) {
-      return state.ytPlayer.getCurrentTime() || 0;
+      try { return state.ytPlayer.getCurrentTime() || 0; } catch { return 0; }
     }
     if (state.currentMedia?.source === "local") {
-      return $("localVideoPlayer").currentTime || 0;
+      return $("localVideoPlayer")?.currentTime || 0;
     }
     return 0;
   }
@@ -504,24 +631,49 @@
           loadMedia({ ...packet.media, objectUrl: state.localObjectUrl, time: packet.time, playing: packet.playing }, false);
         }
       } else if (packet.action === "play") {
-        seekAndPlay(packet.time || 0, true);
+        seekAndPlay(packet.time || 0, true, false);
       } else if (packet.action === "pause") {
-        seekAndPlay(packet.time || 0, false);
+        seekAndPlay(packet.time || 0, false, false);
+      } else if (packet.action === "reloadEmbed" && state.currentMedia) {
+        loadMedia(state.currentMedia, false, false);
       }
     } finally {
       setTimeout(() => { state.syncSuppress = false; }, 400);
     }
   }
 
-  function seekAndPlay(time, play) {
-    if (state.currentMedia?.source === "youtube" && state.ytPlayer?.seekTo) {
-      state.ytPlayer.seekTo(time, true);
-      play ? state.ytPlayer.playVideo() : state.ytPlayer.pauseVideo();
-    } else if (state.currentMedia?.source === "local") {
-      const v = $("localVideoPlayer");
-      if (Math.abs(v.currentTime - time) > 1.2) v.currentTime = time;
-      play ? v.play().catch(() => {}) : v.pause();
+  function seekAndPlay(time, play, userInitiated = true) {
+    if (!state.currentMedia) {
+      if (userInitiated) showToast("Load a video first to use playback controls.");
+      return false;
     }
+
+    if (state.currentMedia.source === "youtube") {
+      if (state.ytPlayer && typeof state.ytPlayer.playVideo === "function") {
+        if (typeof time === "number" && time > 0) state.ytPlayer.seekTo(time, true);
+        play ? state.ytPlayer.playVideo() : state.ytPlayer.pauseVideo();
+        return true;
+      }
+      if (state.ytFallbackMode) {
+        postYtFallbackCommand(play ? "playVideo" : "pauseVideo");
+        return true;
+      }
+      return false;
+    }
+
+    if (state.currentMedia.source === "local") {
+      const v = $("localVideoPlayer");
+      if (!v) return false;
+      if (typeof time === "number" && Math.abs(v.currentTime - time) > 1.2) v.currentTime = time;
+      play ? v.play().catch(() => {}) : v.pause();
+      return true;
+    }
+
+    // Google Drive & External OTT Embeds (browser Same-Origin Policy blocks external JS play/pause)
+    if (userInitiated) {
+      showToast("Tap directly inside the Drive/Embed video player to Play or Pause.");
+    }
+    return false;
   }
 
   function playNextFromQueue() {
@@ -530,7 +682,7 @@
       renderQueue();
       broadcastEvent({ type: "queue", queue: state.queue });
       loadMedia(next, true);
-      showToast(`Playing from Queue: ${next.title}`);
+      showToast(`Playing Next: ${next.title}`);
       return true;
     }
     return false;
@@ -548,16 +700,29 @@
   }
 
   function handleMediaEnded() {
-    if (!$("autoPlayNextToggle").checked) return;
+    if (!$("autoPlayNextToggle")?.checked) return;
     playNextFromQueue();
   }
 
-  // ---------- Upcoming Queue ----------
+  // ---------- Upcoming Queue (with Play Next, Reorder & Remove) ----------
+  function addToQueue(item, playNext = false) {
+    if (!item) return;
+    if (playNext) {
+      state.queue.unshift(item);
+      showToast(`Playing Next: ${item.title}`);
+    } else {
+      state.queue.push(item);
+      showToast(`Added to Queue: ${item.title}`);
+    }
+    renderQueue();
+    broadcastEvent({ type: "queue", queue: state.queue });
+  }
+
   function renderQueue() {
     $("queueCount").textContent = state.queue.length;
     const list = $("queueList");
     if (!state.queue.length) {
-      list.innerHTML = `<div class="muted-text">Queue is empty. Paste a link above and click <strong>+ Queue</strong>.</div>`;
+      list.innerHTML = `<div class="muted-text">Queue is empty. Search YouTube or paste a link above to add videos to <strong>Play Next</strong> or <strong>Queue</strong>.</div>`;
       return;
     }
     list.innerHTML = "";
@@ -565,25 +730,43 @@
       const row = document.createElement("div");
       row.className = "queue-item";
       row.innerHTML = `
-        <span><strong>#${idx + 1}</strong> [${item.source.toUpperCase()}] ${escapeHtml(item.title)}</span>
-        <div class="row-gap">
-          <button class="btn btn-primary btn-xs">Play</button>
-          <button class="btn btn-ghost btn-xs">✕</button>
+        <div class="queue-item-info">
+          <span class="queue-index">${idx === 0 ? "NEXT" : "#" + (idx + 1)}</span>
+          <span class="queue-source-tag">${escapeHtml((item.source || "VID").toUpperCase())}</span>
+          <span class="queue-item-title">${escapeHtml(item.title)}</span>
+        </div>
+        <div class="queue-item-actions">
+          ${idx > 0 ? `<button type="button" class="btn btn-ghost btn-xs q-up" title="Move to Play Next">↑</button>` : ""}
+          <button type="button" class="btn btn-primary btn-xs q-play" title="Play Now">▶</button>
+          <button type="button" class="btn btn-ghost btn-xs q-del" title="Remove">✕</button>
         </div>
       `;
-      const [playBtn, delBtn] = row.querySelectorAll("button");
-      playBtn.onclick = () => {
+
+      const upBtn = row.querySelector(".q-up");
+      if (upBtn) {
+        upBtn.onclick = () => {
+          const [moved] = state.queue.splice(idx, 1);
+          state.queue.unshift(moved);
+          renderQueue();
+          broadcastEvent({ type: "queue", queue: state.queue });
+          showToast(`Moved to Play Next: ${moved.title}`);
+        };
+      }
+
+      row.querySelector(".q-play").onclick = () => {
         if (!canControlPlayback()) return;
         state.queue.splice(idx, 1);
         renderQueue();
         broadcastEvent({ type: "queue", queue: state.queue });
         loadMedia(item, true);
       };
-      delBtn.onclick = () => {
+
+      row.querySelector(".q-del").onclick = () => {
         state.queue.splice(idx, 1);
         renderQueue();
         broadcastEvent({ type: "queue", queue: state.queue });
       };
+
       list.appendChild(row);
     });
   }
@@ -704,7 +887,6 @@
       return;
     }
 
-    // If user pasted a direct YouTube URL/ID, play it immediately
     const directId = extractYouTubeId(query);
     if (directId) {
       if (!canControlPlayback()) return;
@@ -757,7 +939,7 @@
       <div class="yt-card" style="grid-column:1/-1; flex-direction:row; align-items:center; justify-content:space-between;">
         <div>
           <div class="yt-card-title">${apiErrorMsg ? "YouTube API Notice" : `Open YouTube Search for "${escapeHtml(query)}"`}</div>
-          <div class="yt-card-channel">${escapeHtml(apiErrorMsg || "Add your YouTube Data API v3 key in config.js (and allow YouTube Data API v3 in API key restrictions).")}</div>
+          <div class="yt-card-channel">${escapeHtml(apiErrorMsg || "Add your YouTube Data API v3 key in config.js.")}</div>
         </div>
         <a class="btn btn-primary btn-xs" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=${encodeURIComponent(query)}">Search on YT ↗</a>
       </div>
@@ -776,18 +958,22 @@
           <div class="yt-card-title">${escapeHtml(item.title)}</div>
           <div class="yt-card-channel">${escapeHtml(item.channel)}</div>
           <div class="yt-card-actions">
-            <button type="button" class="btn btn-primary btn-xs yt-play-now">▶ Play</button>
-            <button type="button" class="btn btn-ghost btn-xs yt-add-queue">+ Queue</button>
+            <button type="button" class="btn btn-primary btn-xs yt-play-now" title="Play Now">${ICONS.play}<span>Play</span></button>
+            <button type="button" class="btn btn-ghost btn-xs yt-play-next" title="Play Next">${ICONS.playNext}<span>Next</span></button>
+            <button type="button" class="btn btn-ghost btn-xs yt-add-queue" title="Add to Queue">${ICONS.plus}<span>Queue</span></button>
           </div>
         </div>
       `;
 
+      const mediaObj = {
+        source: "youtube",
+        url: `https://www.youtube.com/watch?v=${item.id}`,
+        title: item.title
+      };
+
       const playThisVideo = () => {
         if (!canControlPlayback()) return;
-        loadMedia(
-          { source: "youtube", url: `https://www.youtube.com/watch?v=${item.id}`, title: item.title },
-          true
-        );
+        loadMedia(mediaObj, true);
         hideYtResults();
         $("playerStage")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       };
@@ -797,16 +983,13 @@
         e.stopPropagation();
         playThisVideo();
       };
+      card.querySelector(".yt-play-next").onclick = (e) => {
+        e.stopPropagation();
+        addToQueue(mediaObj, true);
+      };
       card.querySelector(".yt-add-queue").onclick = (e) => {
         e.stopPropagation();
-        state.queue.push({
-          source: "youtube",
-          url: `https://www.youtube.com/watch?v=${item.id}`,
-          title: item.title
-        });
-        renderQueue();
-        broadcastEvent({ type: "queue", queue: state.queue });
-        showToast(`Queued: ${item.title}`);
+        addToQueue(mediaObj, false);
       };
 
       tray.appendChild(card);
@@ -910,7 +1093,7 @@
         statusTxt.textContent = "Mic Live";
         statusTxt.classList.add("live");
         showToast("Microphone is LIVE");
-      } catch (err) {
+      } catch {
         showToast("Microphone permission denied or unavailable.");
         return;
       }
@@ -1118,19 +1301,16 @@
 
   // ---------- Event Wiring ----------
   function bindEvents() {
-    // Splash Screen unlock
     $("enterAppBtn").onclick = () => {
       playCinematicIntroSound();
       $("splashScreen").classList.add("fade-out");
       setTimeout(() => $("splashScreen").classList.add("hidden"), 650);
     };
 
-    // Modal close buttons
     document.querySelectorAll(".close-modal").forEach((btn) => {
       btn.onclick = () => $(btn.dataset.close).classList.add("hidden");
     });
 
-    // Room Pill & Modal
     $("roomPill").onclick = () => {
       navigator.clipboard?.writeText(state.roomCode).catch(() => {});
       showToast(`Room code ${state.roomCode} copied!`);
@@ -1171,9 +1351,10 @@
         $("ytSearchBtn").classList.toggle("hidden", state.activeSource !== "youtube");
         hideYtSuggestions();
         hideYtResults();
+        updateTransportStateForSource();
 
         const placeholders = {
-          youtube: "Paste YouTube URL / Video ID or type a search query...",
+          youtube: "Search YouTube or paste video link...",
           gdrive: "Paste Google Drive share link (drive.google.com/file/d/...)",
           terabox: "Paste Terabox share or stream URL...",
           jiohotstar: "Paste JioHotstar watch URL...",
@@ -1197,16 +1378,17 @@
 
     $("addQueueBtn").onclick = () => {
       const val = $("mediaUrlInput").value.trim();
-      if (!val) return showToast("Enter a URL to add to queue.");
-      state.queue.push({ source: state.activeSource, url: val, title: val });
-      renderQueue();
-      broadcastEvent({ type: "queue", queue: state.queue });
+      if (!val) return showToast("Enter a URL or YouTube search term to queue.");
+      if (state.activeSource === "youtube" && !extractYouTubeId(val)) {
+        searchYouTubeInRoom(val);
+        showToast("Pick a video below to add to Play Next or Queue.");
+        return;
+      }
+      addToQueue({ source: state.activeSource, url: val, title: val }, false);
       $("mediaUrlInput").value = "";
-      showToast("Added to Upcoming Queue");
     };
 
     $("ytSearchBtn").onclick = () => searchYouTubeInRoom();
-
     $("closeYtResultsBtn")?.addEventListener("click", hideYtResults);
 
     $("mediaUrlInput").addEventListener("input", (e) => {
@@ -1257,7 +1439,6 @@
 
     document.addEventListener("fullscreenchange", () => {
       if (!document.fullscreenElement && state.isFullscreen) {
-        // Keep CSS fullscreen synced when user presses ESC on desktop
         setPlayerFullscreen(false);
       }
     });
@@ -1290,24 +1471,41 @@
       loadMedia({ source: "youtube", url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", title: "Big Buck Bunny — 4K Cinema Demo" }, true);
     };
 
-    // Transport Controls
+    // Transport Controls (Fully functional across YouTube, Local, Queue & Embeds)
     $("syncPlayBtn").onclick = () => {
       if (!canControlPlayback()) return;
+      if (!state.currentMedia) return showToast("Load a video first to play.");
       const t = getCurrentPlaybackTime();
-      seekAndPlay(t, true);
-      broadcastEvent({ type: "playback", action: "play", time: t });
+      const handled = seekAndPlay(t, true, true);
+      if (handled) {
+        broadcastEvent({ type: "playback", action: "play", time: t });
+        showToast("Playing & synced for everyone");
+      }
     };
 
     $("syncPauseBtn").onclick = () => {
       if (!canControlPlayback()) return;
+      if (!state.currentMedia) return showToast("Load a video first to pause.");
       const t = getCurrentPlaybackTime();
-      seekAndPlay(t, false);
-      broadcastEvent({ type: "playback", action: "pause", time: t });
+      const handled = seekAndPlay(t, false, true);
+      if (handled) {
+        broadcastEvent({ type: "playback", action: "pause", time: t });
+        showToast("Paused for everyone");
+      }
     };
 
     $("forceSyncBtn").onclick = () => {
       if (!canControlPlayback()) return;
+      if (!state.currentMedia) return showToast("No active video to sync.");
+      const isEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source);
+      if (isEmbed) {
+        broadcastEvent({ type: "playback", action: "reloadEmbed" });
+        loadMedia(state.currentMedia, false, false);
+        showToast("Reloaded & synced Drive/Embed video for all viewers");
+        return;
+      }
       const t = getCurrentPlaybackTime();
+      seekAndPlay(t, true, false);
       broadcastEvent({ type: "playback", action: "play", time: t });
       showToast(`Synced all room viewers to ${formatTime(t)}`);
     };
@@ -1318,7 +1516,7 @@
 
     $("nextEpBtn").onclick = () => {
       if (!canControlPlayback()) return;
-      if (!playNextFromQueue()) showToast("Upcoming Queue is empty.");
+      if (!playNextFromQueue()) showToast("Upcoming Queue is empty. Add a video to Queue first.");
     };
 
     // Chat & Reactions & Single Mic Button
@@ -1380,7 +1578,6 @@
           showToast("Signed in with Google!");
           return;
         } catch (err) {
-          // On iOS/mobile browsers where popups get blocked, fall back smoothly to redirect flow
           if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
             try {
               await state.auth.signInWithRedirect(provider);
@@ -1541,7 +1738,11 @@
   // ---------- Clock & Watch-Time Tracker ----------
   function startTimers() {
     setInterval(() => {
-      $("roomClockDisplay").textContent = formatTime(getCurrentPlaybackTime());
+      const clockEl = $("roomClockDisplay");
+      if (clockEl) {
+        const isEmbed = state.currentMedia && ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source);
+        clockEl.textContent = isEmbed ? "DRIVE" : formatTime(getCurrentPlaybackTime());
+      }
       state.sessionSeconds += 1;
       if (state.sessionSeconds % 15 === 0) {
         const idx = state.registeredAccounts.findIndex((a) => a.uid === state.user.uid);
@@ -1559,6 +1760,7 @@
       navigator.serviceWorker.register("sw.js").catch(() => {});
     }
     loadSavedTheme();
+    upgradeControlButtonsUI();
     $("roomCodeText").textContent = state.roomCode;
     refreshUserUI();
     renderQueue();

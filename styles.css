@@ -1,5 +1,5 @@
 /* =========================================================
-   CINEJAMOX — Netflix-Inspired Watch Party Stylesheet (v2.3 Pro)
+   CINEJAMOX — Netflix-Inspired Watch Party Stylesheet (v2.4 Pro)
    - Universal 16:9 Intrinsic Video Frame (Fixes iOS/Android Drive half-screen)
    - Professional Cinema Transport Dock & Crisp SVG Controls
    - Fully Aligned Responsive Layout across iPhone, iPad, Android & Desktop
@@ -609,22 +609,27 @@ input:focus, textarea:focus, .select-input:focus {
 
 .exit-fullscreen-btn {
   position: absolute;
-  top: max(14px, env(safe-area-inset-top));
-  left: max(14px, env(safe-area-inset-left));
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
   z-index: 9600;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  background: rgba(12, 12, 18, 0.88);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  gap: 5px;
+  background: rgba(12, 12, 18, 0.72);
+  color: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 999px;
-  padding: 8px 14px;
-  font-size: 0.8rem;
-  font-weight: 700;
+  padding: 5px 10px;
+  font-size: 0.7rem;
+  font-weight: 600;
   cursor: pointer;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: opacity 0.2s ease, background 0.2s ease;
+}
+.exit-fullscreen-btn .ctrl-svg {
+  width: 12px;
+  height: 12px;
 }
 
 .exit-fullscreen-btn:hover {
@@ -1562,19 +1567,26 @@ input:focus, textarea:focus, .select-input:focus {
 
 .fs-chat-toggle-btn {
   position: absolute;
-  top: max(14px, env(safe-area-inset-top));
-  right: max(14px, env(safe-area-inset-right));
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
   z-index: 9600;
-  background: rgba(12, 12, 18, 0.85);
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(12, 12, 18, 0.72);
+  color: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 999px;
-  padding: 7px 13px;
-  font-size: 0.76rem;
-  font-weight: 700;
+  padding: 5px 10px;
+  font-size: 0.7rem;
+  font-weight: 600;
   cursor: pointer;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* In fullscreen mode, don't crop Drive iframe vertically so native bottom controls stay aligned */
+.player-stage.is-fullscreen.is-gdrive-mode #externalIframe {
+  top: 0;
+  height: 100% !important;
+  min-height: 100%;
 }
 
 .fs-chat-toggle-btn.is-off {

@@ -1,5 +1,5 @@
 /* =========================================================
-   CINEJAMOX — Complete Watch Party Engine (v2.3 Pro)
+   CINEJAMOX — Complete Watch Party Engine (v2.4 Pro)
    Fixes:
    - Universal 16:9 Google Drive / iOS / Android / Desktop playback
    - Professional SVG transport controls & responsive alignment

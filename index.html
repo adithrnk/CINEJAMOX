@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#e50914" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CINEJAMOX" />
+  <title>CINEJAMOX — Private Watch Party</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="apple-touch-icon" href="assets/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="netflix-red">
+  <!-- Cinematic Splash Screen -->
+  <div id="splashScreen" class="splash-screen">
+    <div class="splash-content">
+      <div class="splash-logo">CINEJAMOX</div>
+      <p class="splash-tagline">PRIVATE CINEMA • SYNCED EVERYWHERE</p>
+      <button id="enterAppBtn" class="btn btn-primary btn-glow">
+        <span class="play-triangle">▶</span> Tap to Enter with Sound
+      </button>
+      <span class="splash-note">Audio unlock enabled for iPhone, iPad, Android, Mac &amp; Windows</span>
+    </div>
+  </div>
+
+  <!-- Auth / Sign-In Modal -->
+  <div id="authModal" class="modal-overlay hidden">
+    <div class="modal-card auth-card">
+      <div class="modal-header">
+        <div>
+          <span class="brand-mini">CINEJAMOX</span>
+          <h2>Sign In to Your Cinema</h2>
+        </div>
+        <button class="icon-btn close-modal" data-close="authModal" aria-label="Close">✕</button>
+      </div>
+      <div class="auth-body">
+        <button id="googleSignInBtn" class="btn btn-google full-width">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12S6.7 21.6 12 21.6c6.9 0 9.6-4.8 9.6-7.3 0-.5-.1-.9-.1-1.3H12z"/>
+          </svg>
+          Continue with Google
+        </button>
+
+        <div class="divider"><span>or sign in with email</span></div>
+
+        <form id="emailAuthForm" class="stack-form">
+          <label>
+            <span>Display Name</span>
+            <input type="text" id="authNameInput" placeholder="Your screen name" required />
+          </label>
+          <label>
+            <span>Email Address</span>
+            <input type="email" id="authEmailInput" placeholder="you@example.com" required />
+          </label>
+          <label>
+            <span>Password</span>
+            <input type="password" id="authPasswordInput" placeholder="••••••••" minlength="6" required />
+          </label>
+          <div class="auth-actions">
+            <button type="submit" class="btn btn-primary full-width">Sign In / Create Account</button>
+          </div>
+        </form>
+        <p class="hint-text">Tip: Sign in with your owner email configured in <code>config.js</code> to unlock the 👑 BOSS Admin Console.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Single-Page App Shell -->
+  <div id="appShell" class="app-shell">
+    <!-- Top Navbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-logo" id="brandHomeBtn" title="CINEJAMOX Home">CINEJAMOX</div>
+        <div class="room-pill" id="roomPill" title="Click to copy Room Code">
+          <span class="live-dot"></span>
+          <span>ROOM:</span>
+          <strong id="roomCodeText">CJX-01</strong>
+          <span class="copy-tag">COPY</span>
+        </div>
+        <button id="joinRoomOpenBtn" class="btn btn-ghost btn-sm">Switch / Join Room</button>
+      </div>
+
+      <div class="topbar-right">
+        <button id="installPwaBtn" class="btn btn-ghost btn-sm hidden" title="Install App">
+          ⬇ Install App
+        </button>
+
+        <button id="themeModalBtn" class="icon-btn" title="Theme & Background Customization" aria-label="Customize Theme">
+          🎨
+        </button>
+
+        <button id="aiBotBtn" class="icon-btn" title="AI Assistant" aria-label="AI Assistant">
+          ✨
+        </button>
+
+        <button id="notifBtn" class="icon-btn notif-btn" title="Updates & Notifications" aria-label="Notifications">
+          🔔
+          <span id="notifBadge" class="notif-badge">3</span>
+        </button>
+
+        <button id="adminPanelBtn" class="btn btn-boss btn-sm hidden" title="BOSS Admin Console">
+          👑 BOSS
+        </button>
+
+        <button id="profileTriggerBtn" class="user-chip" title="Edit Profile / Sign In">
+          <img id="navUserAvatar" src="assets/icon.svg" alt="Avatar" class="avatar-sm" />
+          <span id="navUserName">Guest</span>
+          <span id="navBossTag" class="boss-pill hidden">👑 BOSS</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Workspace -->
+    <main class="workspace">
+      <!-- Left: Player + Controls + Source Switcher + Queue -->
+      <section class="theater-column">
+        <!-- Source Selector Bar -->
+        <div class="source-bar">
+          <div class="source-tabs" role="tablist">
+            <button class="source-tab active" data-source="youtube">YouTube</button>
+            <button class="source-tab" data-source="gdrive">Google Drive</button>
+            <button class="source-tab" data-source="local">Local (3GB)</button>
+            <button class="source-tab" data-source="terabox">Terabox</button>
+            <button class="source-tab" data-source="jiohotstar">JioHotstar</button>
+            <button class="source-tab" data-source="mxplayer">MX Player</button>
+          </div>
+          <div class="source-tools">
+            <button id="ytAccountBtn" class="btn btn-ghost btn-xs" title="Connect YouTube / Google Account">YT Account</button>
+          </div>
+        </div>
+
+        <!-- Source Input Bar -->
+        <div class="source-input-panel" id="sourceInputPanel">
+          <!-- Standard URL / YouTube Search Row -->
+          <div id="urlSourceControls" class="input-row">
+            <input type="text" id="mediaUrlInput" placeholder="Paste YouTube URL / search query, or Google Drive link..." autocomplete="off" />
+            <button id="ytSearchBtn" class="btn btn-ghost">🔍 Search YT</button>
+            <button id="loadMediaBtn" class="btn btn-primary">▶ Load</button>
+            <button id="addQueueBtn" class="btn btn-ghost">+ Queue</button>
+          </div>
+
+          <!-- Local 3GB File Upload Row -->
+          <div id="localSourceControls" class="input-row hidden">
+            <label class="file-upload-label">
+              <input type="file" id="localFileInput" accept="video/*,.mp4,.webm,.mov,.mkv" hidden />
+              <span class="btn btn-primary">📁 Choose Video File (Max 3 GB)</span>
+            </label>
+            <span id="localFileMeta" class="file-meta">No file selected • Best with MP4/WebM for instant playback</span>
+          </div>
+
+          <!-- In-Room YouTube Search Results Tray -->
+          <div id="ytSearchResults" class="yt-results hidden"></div>
+        </div>
+
+        <!-- Now Playing Status Strip (Placed cleanly ABOVE the video frame so nothing overlaps the video) -->
+        <div id="nowPlayingOverlay" class="now-playing-bar">
+          <span id="nowPlayingSource" class="source-badge">YOUTUBE</span>
+          <span id="nowPlayingTitle" class="now-playing-title">Ready to Watch — Paste a link or load a video</span>
+          <span id="syncStatusPill" class="sync-pill">● Synced</span>
+        </div>
+
+        <!-- Video Stage -->
+        <div class="player-stage" id="playerStage">
+          <!-- Exit Fullscreen Floating Button (Visible only in Fullscreen mode) -->
+          <button id="exitFullscreenBtn" class="exit-fullscreen-btn hidden" title="Exit Fullscreen" aria-label="Exit Fullscreen">✕ Exit</button>
+
+          <!-- Dynamic Player Containers -->
+          <div id="youtubePlayerWrap" class="player-frame">
+            <div id="youtubePlayer"></div>
+          </div>
+
+          <div id="iframePlayerWrap" class="player-frame hidden">
+            <iframe id="externalIframe" allowfullscreen webkitallowfullscreen mozallowfullscreen allow="autoplay; encrypted-media; picture-in-picture; fullscreen"></iframe>
+            <div id="ottFallbackBanner" class="ott-banner hidden">
+              <p id="ottBannerMsg">Some OTT platforms block in-page embedding due to DRM. Launch synced companion tab if video doesn't appear.</p>
+              <a id="ottExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open Companion Tab ↗</a>
+            </div>
+          </div>
+
+          <div id="localPlayerWrap" class="player-frame hidden">
+            <video id="localVideoPlayer" controls playsinline></video>
+          </div>
+
+          <div id="emptyStage" class="empty-stage">
+            <div class="empty-glow">CINEJAMOX</div>
+            <p>Load from YouTube, Google Drive, Terabox, JioHotstar, MX Player, or a Local 3GB File to watch together in sync.</p>
+            <div class="quick-demo-btns">
+              <button class="btn btn-primary btn-sm" id="quickDemoYtBtn">▶ Play Sample Trailer</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Master Sync Transport Bar -->
+        <div class="transport-bar">
+          <div class="transport-left">
+            <button id="syncPlayBtn" class="btn btn-primary btn-sm">▶ Play Sync</button>
+            <button id="syncPauseBtn" class="btn btn-ghost btn-sm">⏸ Pause</button>
+            <button id="prevEpBtn" class="btn btn-ghost btn-sm" title="Play Previous Video">⏮ Prev</button>
+            <button id="nextEpBtn" class="btn btn-ghost btn-sm" title="Play Next Queued Video">⏭ Next</button>
+            <button id="forceSyncBtn" class="btn btn-ghost btn-sm" title="Re-sync all viewers to current timestamp">⟳ Sync All</button>
+            <button id="fullscreenBtn" class="btn btn-ghost btn-sm" title="Toggle Fullscreen Video">⛶ Fullscreen</button>
+          </div>
+          <div class="transport-right">
+            <label class="toggle-inline" title="Auto-play next queued video">
+              <input type="checkbox" id="autoPlayNextToggle" checked />
+              <span>Auto-Next</span>
+            </label>
+            <span id="roomClockDisplay" class="clock-chip">00:00</span>
+          </div>
+        </div>
+
+        <!-- Bottom Panel: Upcoming Queue Only -->
+        <div class="media-lower-panel">
+          <div class="lower-header">
+            <span class="lower-title">📋 Upcoming Queue (<span id="queueCount">0</span>)</span>
+          </div>
+
+          <div id="queuePanel" class="lower-content">
+            <div id="queueList" class="queue-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Participants + Live Room Chat + Single Mic Button -->
+      <aside class="social-sidebar">
+        <!-- Participants Header & Strip -->
+        <div class="participants-box">
+          <div class="panel-title-row">
+            <h3>Room Viewers</h3>
+            <span id="participantCountBadge" class="count-badge">1 / 4</span>
+          </div>
+          <div id="participantsList" class="participants-list"></div>
+        </div>
+
+        <!-- Live Chat Feed -->
+        <div class="chat-box">
+          <div class="panel-title-row">
+            <h3>Live Room Chat</h3>
+            <span id="voiceStatusText" class="voice-status">Mic Muted</span>
+          </div>
+          <div id="chatMessages" class="chat-messages"></div>
+
+          <!-- Quick Reactions -->
+          <div class="reaction-strip">
+            <button class="react-btn" data-react="🔥">🔥</button>
+            <button class="react-btn" data-react="😂">😂</button>
+            <button class="react-btn" data-react="❤️">❤️</button>
+            <button class="react-btn" data-react="😱">😱</button>
+            <button class="react-btn" data-react="🍿">🍿</button>
+            <button class="react-btn" data-react="👏">👏</button>
+          </div>
+
+          <!-- Chat Input + Single Mute/Unmute Mic Button -->
+          <form id="chatForm" class="chat-input-bar">
+            <button type="button" id="micToggleBtn" class="mic-btn muted" title="Unmute Microphone" aria-label="Toggle Microphone">
+              <!-- Muted (White Crossed Icon) -->
+              <svg id="micMutedIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+                <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path>
+                <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+              </svg>
+              <!-- Live / Unmuted (Green Mic Icon) -->
+              <svg id="micLiveIcon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                <line x1="12" y1="19" x2="12" y2="23"></line>
+                <line x1="8" y1="23" x2="16" y2="23"></line>
+              </svg>
+            </button>
+
+            <input type="text" id="chatInput" placeholder="Message room..." autocomplete="off" />
+            <button type="submit" class="btn btn-primary btn-send" aria-label="Send">➤</button>
+          </form>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Switch / Create Room Modal -->
+  <div id="roomModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Private Room (2–4 Viewers)</h2>
+        <button class="icon-btn close-modal" data-close="roomModal">✕</button>
+      </div>
+      <div class="stack-form">
+        <label>
+          <span>Join Existing Room Code</span>
+          <input type="text" id="joinRoomCodeInput" placeholder="e.g. CJX-84" maxlength="10" />
+        </label>
+        <div class="row-gap">
+          <button id="joinRoomConfirmBtn" class="btn btn-primary full-width">Join Room</button>
+          <button id="createNewRoomBtn" class="btn btn-ghost full-width">Create New Room</button>
+        </div>
+        <div class="share-link-box">
+          <span>Shareable Room Link</span>
+          <div class="input-row">
+            <input type="text" id="shareRoomUrlInput" readonly />
+            <button id="copyShareUrlBtn" class="btn btn-ghost btn-sm">Copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile Editor Modal -->
+  <div id="profileModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Your Profile</h2>
+        <button class="icon-btn close-modal" data-close="profileModal">✕</button>
+      </div>
+      <form id="profileForm" class="stack-form">
+        <div class="profile-avatar-editor">
+          <img id="profilePreviewImg" src="assets/icon.svg" alt="Profile Preview" class="avatar-lg" />
+          <div class="stack-sm">
+            <label class="btn btn-ghost btn-sm">
+              Upload Photo
+              <input type="file" id="profilePhotoFile" accept="image/*" hidden />
+            </label>
+            <input type="url" id="profilePhotoUrl" placeholder="Or paste image URL..." />
+          </div>
+        </div>
+        <label>
+          <span>Display Name</span>
+          <input type="text" id="profileNameInput" maxlength="28" required />
+        </label>
+        <label>
+          <span>Bio</span>
+          <textarea id="profileBioInput" rows="3" maxlength="140" placeholder="Movie lover, night owl..."></textarea>
+        </label>
+        <div class="row-gap">
+          <button type="submit" class="btn btn-primary full-width">Save Profile</button>
+          <button type="button" id="openAuthFromProfileBtn" class="btn btn-ghost full-width">Switch Account / Sign Out</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Theme & Background Customization Modal -->
+  <div id="themeModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Theme & Background Studio</h2>
+        <button class="icon-btn close-modal" data-close="themeModal">✕</button>
+      </div>
+      <div class="stack-form">
+        <div>
+          <span class="label-title">Color Theme Presets</span>
+          <div class="theme-swatches">
+            <button class="swatch active" data-set-theme="netflix-red" style="--swatch:#e50914">Netflix Red</button>
+            <button class="swatch" data-set-theme="midnight-cyan" style="--swatch:#06b6d4">Midnight Cyan</button>
+            <button class="swatch" data-set-theme="royal-gold" style="--swatch:#f59e0b">Royal Gold</button>
+            <button class="swatch" data-set-theme="violet-pulse" style="--swatch:#a855f7">Violet Pulse</button>
+            <button class="swatch" data-set-theme="emerald-neon" style="--swatch:#10b981">Emerald Neon</button>
+          </div>
+        </div>
+
+        <label>
+          <span>Custom Accent Color</span>
+          <input type="color" id="customAccentPicker" value="#e50914" />
+        </label>
+
+        <label>
+          <span>Custom Background Image URL (Optional)</span>
+          <input type="url" id="customBgUrlInput" placeholder="https://... (leave empty for dark cinema gradient)" />
+        </label>
+
+        <div class="row-gap">
+          <button id="applyThemeBtn" class="btn btn-primary full-width">Apply Look</button>
+          <button id="resetThemeBtn" class="btn btn-ghost full-width">Reset Default</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Chatbot Modal -->
+  <div id="aiModal" class="modal-overlay hidden">
+    <div class="modal-card ai-card">
+      <div class="modal-header">
+        <div>
+          <span class="brand-mini">CINEJAMOX AI</span>
+          <h2>Cinema Assistant</h2>
+        </div>
+        <button class="icon-btn close-modal" data-close="aiModal">✕</button>
+      </div>
+      <div id="aiChatHistory" class="ai-chat-history"></div>
+      <form id="aiChatForm" class="chat-input-bar">
+        <input type="text" id="aiChatInput" placeholder="Ask about movies or room help..." autocomplete="off" />
+        <button type="submit" class="btn btn-primary btn-send">➤</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Notifications Bell Modal -->
+  <div id="notifModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>Updates & Notifications</h2>
+        <button class="icon-btn close-modal" data-close="notifModal">✕</button>
+      </div>
+      <div id="notifList" class="notif-list"></div>
+      <button id="markAllReadBtn" class="btn btn-ghost full-width">Mark All as Read</button>
+    </div>
+  </div>
+
+  <!-- BOSS Admin Console Modal -->
+  <div id="adminModal" class="modal-overlay hidden">
+    <div class="modal-card admin-card">
+      <div class="modal-header">
+        <div>
+          <span class="boss-pill">👑 BOSS ADMIN CONSOLE</span>
+          <h2>Platform Control & Insights</h2>
+        </div>
+        <button class="icon-btn close-modal" data-close="adminModal">✕</button>
+      </div>
+
+      <div class="admin-tabs">
+        <button class="admin-tab active" data-admin-tab="insights">📊 Time Insights</button>
+        <button class="admin-tab" data-admin-tab="accounts">👥 Registered Accounts</button>
+        <button class="admin-tab" data-admin-tab="controls">🛡️ Room Controls</button>
+      </div>
+
+      <!-- Tab 1: Time Insights -->
+      <div id="adminTabInsights" class="admin-panel">
+        <div class="stats-grid" id="adminStatsGrid"></div>
+        <h4>Watch Time Breakdown by User</h4>
+        <div id="adminTimeBars" class="time-bars"></div>
+      </div>
+
+      <!-- Tab 2: Registered Accounts -->
+      <div id="adminTabAccounts" class="admin-panel hidden">
+        <div id="adminAccountsList" class="accounts-list"></div>
+      </div>
+
+      <!-- Tab 3: Room Controls & Announcements -->
+      <div id="adminTabControls" class="admin-panel hidden">
+        <div class="stack-form">
+          <label class="toggle-row">
+            <input type="checkbox" id="hostLockToggle" />
+            <span>Lock playback controls to BOSS only</span>
+          </label>
+          <div class="row-gap">
+            <button id="adminMuteAllBtn" class="btn btn-ghost full-width">🔇 Mute All Viewers</button>
+            <button id="adminClearChatBtn" class="btn btn-ghost full-width">🧹 Clear Room Chat</button>
+          </div>
+          <div class="input-row">
+            <input type="text" id="adminBroadcastInput" placeholder="Send announcement to Bell Notifications..." />
+            <button id="adminBroadcastBtn" class="btn btn-primary">Broadcast</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- Optional Firebase SDKs (Loaded safely only if online) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
+  <script src="https://www.youtube.com/iframe_api" defer></script>
+  <script src="config.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

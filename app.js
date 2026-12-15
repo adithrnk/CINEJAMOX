@@ -1,5 +1,5 @@
 /* =========================================================
-   CINEJAMOX — Complete Watch Party Engine (v2.1 Pro)
+   CINEJAMOX — Complete Watch Party Engine (v2.3 Pro)
    Fixes:
    - Universal 16:9 Google Drive / iOS / Android / Desktop playback
    - Professional SVG transport controls & responsive alignment
@@ -66,6 +66,8 @@
     firebaseAuthActive: false,
     firebaseActive: false,
     isFullscreen: false,
+    fsChatEnabled: true,
+    fsLastOverlayMsgId: null,
     db: null,
     auth: null,
     channel: null,
@@ -199,13 +201,18 @@
 
   function updateTransportStateForSource() {
     const src = state.currentMedia?.source || state.activeSource;
+    const isGdrive = src === "gdrive";
     const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(src);
+    const stage = $("playerStage");
+    const transportBar = document.querySelector(".transport-bar");
     const playBtn = $("syncPlayBtn");
     const pauseBtn = $("syncPauseBtn");
     const fsBtn = $("fullscreenBtn");
 
-    if (playBtn) playBtn.classList.toggle("is-embed-hint", isExternalEmbed);
-    if (pauseBtn) pauseBtn.classList.toggle("is-embed-hint", isExternalEmbed);
+    if (stage) stage.classList.toggle("is-gdrive-mode", isGdrive);
+    if (transportBar) transportBar.classList.toggle("embed-controls-mode", isExternalEmbed);
+    if (playBtn) playBtn.classList.toggle("hidden", isExternalEmbed);
+    if (pauseBtn) pauseBtn.classList.toggle("hidden", isExternalEmbed);
     if (fsBtn) fsBtn.classList.toggle("is-highlighted-fs", isExternalEmbed);
   }
 
@@ -302,7 +309,15 @@
 
     roomRef.child("messages").limitToLast(60).on("value", (snap) => {
       const val = snap.val() || {};
-      state.messages = Object.values(val);
+      const list = Object.values(val);
+      const latest = list[list.length - 1];
+      if (latest && latest.id && latest.id !== state.fsLastOverlayMsgId) {
+        state.fsLastOverlayMsgId = latest.id;
+        if (latest.uid !== state.user.uid) {
+          showFullscreenChatSlide(latest);
+        }
+      }
+      state.messages = list;
       renderChat();
     });
 
@@ -352,6 +367,7 @@
     } else if (packet.type === "chat" && packet.message) {
       state.messages.push(packet.message);
       renderChat();
+      showFullscreenChatSlide(packet.message);
     } else if (packet.type === "playback") {
       applyRemotePlayback(packet);
     } else if (packet.type === "queue") {
@@ -396,6 +412,68 @@
     broadcastEvent({ type: "presence", user: me });
   }
 
+  // ---------- Fullscreen Slow-Sliding Chat Overlay ----------
+  function ensureFullscreenChatOverlay() {
+    const stage = $("playerStage");
+    if (!stage) return null;
+
+    let overlay = $("fsChatOverlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "fsChatOverlay";
+      overlay.className = "fs-chat-overlay";
+      overlay.setAttribute("aria-live", "polite");
+      stage.appendChild(overlay);
+    }
+
+    let toggleBtn = $("fsChatToggleBtn");
+    if (!toggleBtn) {
+      toggleBtn = document.createElement("button");
+      toggleBtn.id = "fsChatToggleBtn";
+      toggleBtn.type = "button";
+      toggleBtn.className = "fs-chat-toggle-btn hidden";
+      toggleBtn.textContent = "💬 Chat: ON";
+      toggleBtn.onclick = () => {
+        state.fsChatEnabled = !state.fsChatEnabled;
+        toggleBtn.textContent = state.fsChatEnabled ? "💬 Chat: ON" : "💬 Chat: OFF";
+        toggleBtn.classList.toggle("is-off", !state.fsChatEnabled);
+        if (!state.fsChatEnabled && overlay) overlay.innerHTML = "";
+      };
+      stage.appendChild(toggleBtn);
+    }
+
+    return overlay;
+  }
+
+  function showFullscreenChatSlide(msg) {
+    if (!state.isFullscreen || !state.fsChatEnabled || !msg || msg.system) return;
+    const overlay = ensureFullscreenChatOverlay();
+    if (!overlay) return;
+
+    const pill = document.createElement("div");
+    pill.className = "fs-chat-slide-item";
+
+    // Distribute across 2 clean top lanes so simultaneous messages don't overlap
+    const lane = overlay.children.length % 2;
+    pill.style.top = `${lane * 44}px`;
+
+    // Comfortable reading speed: longer messages slide slower (11s to 18s)
+    const textLen = (msg.text || "").length;
+    const durationSec = Math.min(18, Math.max(11, 10 + Math.round(textLen * 0.12)));
+    pill.style.animationDuration = `${durationSec}s`;
+
+    pill.innerHTML = `
+      <img src="${escapeHtml(msg.avatar || "assets/icon.svg")}" alt="" class="fs-chat-avatar" />
+      <span class="fs-chat-name">${escapeHtml(msg.name || "Guest")}${msg.isBoss ? " 👑" : ""}:</span>
+      <span class="fs-chat-text">${escapeHtml(msg.text || "")}</span>
+    `;
+
+    overlay.appendChild(pill);
+    pill.addEventListener("animationend", () => pill.remove(), { once: true });
+    // Safety cleanup in case animationend is skipped
+    setTimeout(() => { if (pill.parentNode) pill.remove(); }, (durationSec + 1) * 1000);
+  }
+
   // ---------- Fullscreen Mode (iOS / iPad / Android / Desktop) ----------
   function setPlayerFullscreen(enable) {
     const stage = $("playerStage");
@@ -408,7 +486,9 @@
     if (state.isFullscreen) {
       stage.classList.add("is-fullscreen");
       document.body.classList.add("player-fullscreen-lock");
+      ensureFullscreenChatOverlay();
       if (exitBtn) exitBtn.classList.remove("hidden");
+      if ($("fsChatToggleBtn")) $("fsChatToggleBtn").classList.remove("hidden");
       if (fsBtn) fsBtn.innerHTML = `${ICONS.exitFullscreen}<span class="btn-label">Exit</span>`;
 
       try {
@@ -425,6 +505,8 @@
       stage.classList.remove("is-fullscreen");
       document.body.classList.remove("player-fullscreen-lock");
       if (exitBtn) exitBtn.classList.add("hidden");
+      if ($("fsChatToggleBtn")) $("fsChatToggleBtn").classList.add("hidden");
+      if ($("fsChatOverlay")) $("fsChatOverlay").innerHTML = "";
       if (fsBtn) fsBtn.innerHTML = `${ICONS.fullscreen}<span class="btn-label">Fullscreen</span>`;
 
       try {
@@ -1038,8 +1120,10 @@
           time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
         };
 
+    state.fsLastOverlayMsgId = msg.id;
     state.messages.push(msg);
     renderChat();
+    showFullscreenChatSlide(msg);
     broadcastEvent({ type: "chat", message: msg });
   }
 

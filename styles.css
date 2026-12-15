@@ -1,5 +1,5 @@
 /* =========================================================
-   CINEJAMOX — Netflix-Inspired Watch Party Stylesheet (v2.1 Pro)
+   CINEJAMOX — Netflix-Inspired Watch Party Stylesheet (v2.3 Pro)
    - Universal 16:9 Intrinsic Video Frame (Fixes iOS/Android Drive half-screen)
    - Professional Cinema Transport Dock & Crisp SVG Controls
    - Fully Aligned Responsive Layout across iPhone, iPad, Android & Desktop
@@ -664,6 +664,13 @@ input:focus, textarea:focus, .select-input:focus {
 
 .player-frame video {
   object-fit: contain;
+}
+
+/* Crop Google Drive's built-in top header bar (~56-60px) so video sits flush at top of 16:9 frame */
+.player-stage.is-gdrive-mode #externalIframe {
+  top: -60px;
+  height: calc(100% + 60px) !important;
+  min-height: calc(100% + 60px);
 }
 
 .ott-banner {
@@ -1340,7 +1347,7 @@ input:focus, textarea:focus, .select-input:focus {
 /* Toasts */
 .toast-container {
   position: fixed;
-  bottom: 18px;
+  top: max(68px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
   z-index: 9700;
@@ -1349,6 +1356,7 @@ input:focus, textarea:focus, .select-input:focus {
   gap: 8px;
   width: max-content;
   max-width: calc(100vw - 24px);
+  pointer-events: none;
 }
 
 .toast {
@@ -1412,11 +1420,24 @@ input:focus, textarea:focus, .select-input:focus {
     gap: 9px;
     padding: 10px;
   }
+  .player-stage.is-gdrive-mode #externalIframe {
+    top: -56px;
+    height: calc(100% + 56px) !important;
+    min-height: calc(100% + 56px);
+  }
+
   .transport-left {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
     gap: 6px;
     width: 100%;
+  }
+  .transport-bar.embed-controls-mode .transport-left {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .transport-bar.embed-controls-mode .transport-left .ctrl-btn .btn-label {
+    display: inline;
+    font-size: 0.74rem;
   }
   .transport-left .ctrl-btn {
     padding: 0 4px;
@@ -1457,4 +1478,106 @@ input:focus, textarea:focus, .select-input:focus {
   .social-sidebar {
     height: calc(100vh - 70px);
   }
+}
+
+
+/* =========================================================
+   FULLSCREEN SLOW-SLIDING CHAT OVERLAY (Cinematic Ticker)
+   ========================================================= */
+.fs-chat-overlay {
+  position: absolute;
+  top: max(56px, calc(env(safe-area-inset-top) + 46px));
+  left: 0;
+  right: 0;
+  height: 92px;
+  z-index: 9550;
+  pointer-events: none;
+  overflow: hidden;
+  display: none;
+}
+
+.player-stage.is-fullscreen .fs-chat-overlay {
+  display: block;
+}
+
+.fs-chat-slide-item {
+  position: absolute;
+  left: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 7px;
+  border-radius: 999px;
+  background: rgba(10, 10, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+  will-change: transform, opacity;
+  animation-name: fsChatSlideAcross;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+.fs-chat-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  flex-shrink: 0;
+}
+
+.fs-chat-name {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #fbbf24;
+  flex-shrink: 0;
+}
+
+.fs-chat-text {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+@keyframes fsChatSlideAcross {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(calc(-100vw - 100% - 40px));
+    opacity: 0;
+  }
+}
+
+.fs-chat-toggle-btn {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(14px, env(safe-area-inset-right));
+  z-index: 9600;
+  background: rgba(12, 12, 18, 0.85);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.fs-chat-toggle-btn.is-off {
+  opacity: 0.6;
+  color: var(--text-muted);
 }

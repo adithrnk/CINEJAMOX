@@ -1,8 +1,8 @@
 /* =========================================================
-   CINEJAMOX — Netflix-Inspired Watch Party Stylesheet (v2.4 Pro)
+   CINEJAMOX — Netflix-Inspired Watch Party Stylesheet (v2.6 Pro)
    - Universal 16:9 Intrinsic Video Frame (Fixes iOS/Android Drive half-screen)
    - Professional Cinema Transport Dock & Crisp SVG Controls
-   - Fully Aligned Responsive Layout across iPhone, iPad, Android & Desktop
+   - Fullscreen Floating Mic, Keyboard Chat Bar & Top Sliding Ticker
    ========================================================= */
 
 :root {
@@ -578,9 +578,6 @@ input:focus, textarea:focus, .select-input:focus {
 
 /* =========================================================
    UNIVERSAL 16:9 PLAYER STAGE
-   Uses intrinsic padding-top: 56.25% + block positioning
-   to completely eliminate iOS Safari/Chrome Google Drive
-   half-screen & floating seek-bar iframe bugs across all devices.
    ========================================================= */
 .player-stage {
   position: relative;
@@ -671,7 +668,6 @@ input:focus, textarea:focus, .select-input:focus {
   object-fit: contain;
 }
 
-/* Crop Google Drive's built-in top header bar (~56-60px) so video sits flush at top of 16:9 frame */
 .player-stage.is-gdrive-mode #externalIframe {
   top: -60px;
   height: calc(100% + 60px) !important;
@@ -726,7 +722,7 @@ input:focus, textarea:focus, .select-input:focus {
 .quick-demo-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 
 /* =========================================================
-   PRO CINEMA TRANSPORT DOCK (Aligned, Sleek & Responsive)
+   PRO CINEMA TRANSPORT DOCK
    ========================================================= */
 .transport-bar {
   display: flex;
@@ -800,7 +796,6 @@ input:focus, textarea:focus, .select-input:focus {
   box-shadow: 0 0 14px rgba(229, 9, 20, 0.25);
 }
 
-/* Sleek iOS/Netflix Toggle Switch for Auto-Next */
 .toggle-inline.pro-switch-wrap {
   display: inline-flex;
   align-items: center;
@@ -952,7 +947,7 @@ input:focus, textarea:focus, .select-input:focus {
   flex-shrink: 0;
 }
 
-/* Social Sidebar (Participants + Chat + Voice Mic) */
+/* Social Sidebar */
 .social-sidebar {
   display: flex;
   flex-direction: column;
@@ -1377,7 +1372,7 @@ input:focus, textarea:focus, .select-input:focus {
 }
 
 /* =========================================================
-   RESPONSIVE ALIGNMENT (iPad, Android Tablets, iPhone & Landscape)
+   RESPONSIVE ALIGNMENT
    ========================================================= */
 @media (max-width: 1024px) {
   .workspace {
@@ -1418,7 +1413,6 @@ input:focus, textarea:focus, .select-input:focus {
     font-size: 0.78rem;
   }
 
-  /* Clean 2-Row Aligned Cinema Transport Bar on Mobile */
   .transport-bar {
     flex-direction: column;
     align-items: stretch;
@@ -1485,13 +1479,12 @@ input:focus, textarea:focus, .select-input:focus {
   }
 }
 
-
 /* =========================================================
    FULLSCREEN SLOW-SLIDING CHAT OVERLAY (Cinematic Ticker)
    ========================================================= */
 .fs-chat-overlay {
   position: absolute;
-  top: max(56px, calc(env(safe-area-inset-top) + 46px));
+  top: max(54px, calc(env(safe-area-inset-top) + 46px));
   left: 0;
   right: 0;
   height: 92px;
@@ -1565,21 +1558,135 @@ input:focus, textarea:focus, .select-input:focus {
   }
 }
 
-.fs-chat-toggle-btn {
+/* =========================================================
+   FULLSCREEN CONTROLS CLUSTER (Mic + Floating Keyboard + Chat ON/OFF)
+   ========================================================= */
+.fs-controls-cluster {
   position: absolute;
   top: max(10px, env(safe-area-inset-top));
   right: max(10px, env(safe-area-inset-right));
-  z-index: 9600;
-  background: rgba(12, 12, 18, 0.72);
-  color: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  z-index: 9620;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fs-ctrl-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
   border-radius: 999px;
-  padding: 5px 10px;
-  font-size: 0.7rem;
+  background: rgba(12, 12, 18, 0.76);
+  color: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease;
+}
+
+.fs-ctrl-pill:active {
+  transform: scale(0.95);
+}
+
+.fs-ctrl-pill .ctrl-svg {
+  width: 14px;
+  height: 14px;
+}
+
+.fs-mic-btn {
+  width: 32px;
+  padding: 0;
+}
+
+.fs-mic-btn.muted {
+  background: rgba(12, 12, 18, 0.78);
+  color: #ffffff;
+}
+
+.fs-mic-btn.live {
+  background: var(--green-live);
+  border-color: var(--green-live);
+  color: #06210f;
+  box-shadow: 0 0 14px rgba(34, 197, 94, 0.75);
+  animation: micPulse 1.8s infinite;
+}
+
+.fs-kb-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.fs-chat-toggle-btn.is-off {
+  opacity: 0.6;
+  color: var(--text-muted);
+}
+
+/* Floating Fullscreen Chat Input Bar (Bottom Overlay, Non-Blocking) */
+.fs-chat-input-bar {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9630;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: min(92vw, 480px);
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: rgba(12, 12, 18, 0.84);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+}
+
+.fs-chat-input-bar input {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  color: #ffffff;
+  font-size: 0.84rem;
+  padding: 6px 10px;
+  outline: none;
+  box-shadow: none;
+}
+
+.fs-chat-input-bar input:focus {
+  border: 0;
+  box-shadow: none;
+}
+
+.fs-chat-send-btn,
+.fs-chat-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.fs-chat-send-btn {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.fs-chat-close-btn {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
 }
 
 /* In fullscreen mode, don't crop Drive iframe vertically so native bottom controls stay aligned */
@@ -1589,7 +1696,168 @@ input:focus, textarea:focus, .select-input:focus {
   min-height: 100%;
 }
 
-.fs-chat-toggle-btn.is-off {
-  opacity: 0.6;
+
+/* =========================================================
+   BOSS ADMIN UPGRADES: MAINTENANCE MODE, STATUS DOTS & GUEST IPs
+   ========================================================= */
+.admin-maintenance-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
+.maint-bar-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.84rem;
+}
+
+.admin-section-heading {
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--text-muted);
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--border);
+}
+
+.status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.status-dot.is-online {
+  background: var(--green-live);
+  box-shadow: 0 0 8px var(--green-live);
+}
+
+.status-dot.is-offline {
+  background: #6b7280;
+}
+
+.status-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.status-pill.online {
+  background: rgba(34, 197, 94, 0.16);
+  color: var(--green-live);
+}
+
+.status-pill.offline {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+}
+
+.guest-ip-pill {
+  display: inline-block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  font-family: monospace;
+  background: rgba(6, 182, 212, 0.16);
+  color: #22d3ee;
+  padding: 2px 6px;
+  border-radius: 5px;
+  margin-left: 5px;
+}
+
+.online-sub {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--green-live);
+}
+
+.admin-extra-controls {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+/* Fullscreen Site Maintenance Overlay (Non-BOSS Users) */
+.maintenance-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: radial-gradient(circle at center, #1b0608 0%, #06060a 75%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.maintenance-card {
+  max-width: 460px;
+  width: 100%;
+  background: rgba(18, 18, 26, 0.94);
+  border: 1px solid rgba(229, 9, 20, 0.4);
+  border-radius: var(--radius-lg);
+  padding: 32px 24px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.8);
+}
+
+.maintenance-icon {
+  font-size: 2.8rem;
+  margin-bottom: 10px;
+}
+
+.maintenance-brand {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 2.2rem;
+  letter-spacing: 0.14em;
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+
+.maintenance-card h2 {
+  font-size: 1.25rem;
+  margin-bottom: 10px;
+  color: #ffffff;
+}
+
+.maintenance-card p {
+  font-size: 0.88rem;
+  color: #d1d5db;
+  line-height: 1.5;
+}
+
+.maintenance-sub {
+  margin-top: 10px;
+  font-size: 0.82rem !important;
+  color: var(--text-muted) !important;
+}
+
+/* BOSS Reminder Banner when Maintenance Mode is Active */
+.boss-maintenance-banner {
+  position: fixed;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9800;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(245, 158, 11, 0.95);
+  color: #111;
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 8px 14px;
+  border-radius: 999px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
 }

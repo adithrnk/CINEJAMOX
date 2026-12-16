@@ -1,13 +1,12 @@
 /* =========================================================
-   CINEJAMOX — Complete Watch Party Engine (v2.5 Sync Pro)
+   CINEJAMOX — Complete Watch Party Engine (v2.7 Final BOSS Admin, Voice & Sync Pro)
    Fixes:
-   - True Real-Time Room Sync: Play, Pause, Forward & Backward
-     sync across all room participants (YouTube & Local Video)
-   - No Autoplay on video load (cues paused until anyone clicks Play)
-   - No Tap-to-Unmute overlay; clean native controls
-   - Per-device clientId (works even if same account is on 2 devices)
-   - Latency / drift compensation & infinite-loop protection
-   - Clean Firebase listener cleanup on room switch
+   - Real-Time WebRTC Mesh Voice Chat (hear & talk across all devices in room)
+   - Fullscreen Floating Mic Button (synced with sidebar mic)
+   - Fullscreen Floating Chat / Keyboard Input Bar (type without leaving video)
+   - Fullscreen Top Sliding Chat Ticker with Profile Avatar + Chat ON/OFF toggle
+   - True Real-Time Room Sync: Play, Pause, Forward & Backward (YouTube & Local)
+   - No Autoplay on video load, No Tap-to-Unmute overlay
    ========================================================= */
 
 (() => {
@@ -15,13 +14,21 @@
   const MAX_USERS = CFG.maxRoomUsers || 4;
   const MAX_LOCAL_BYTES = CFG.maxLocalFileSizeBytes || (3 * 1024 * 1024 * 1024);
 
-  // Unique per-device/tab ID so even same user on iPad + iPhone stays in sync
+  // Unique per-device/tab ID so even same user on iPad + iPhone stays in sync & voice
   const CLIENT_ID = "c_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
 
+  const RTC_CONFIG = {
+    iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" },
+      { urls: "stun:stun2.l.google.com:19302" }
+    ]
+  };
+
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "Welcome to CINEJAMOX v2.5! Real-time Play, Pause & Seek sync upgraded for all devices.", time: "Just now", read: false },
-    { id: "n2", text: "Voice Chat Ready: Use the single Mic button in chat (Green = Live, White Crossed = Muted).", time: "Today", read: false },
-    { id: "n3", text: "Tap Fullscreen on the bottom-right below the video for clean edge-to-edge viewing on any device.", time: "Today", read: false }
+    { id: "n1", text: "Welcome to CINEJAMOX v2.6! Live WebRTC Voice Chat & Fullscreen Floating Chat upgraded.", time: "Just now", read: false },
+    { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
+    { id: "n3", text: "In Fullscreen, use the Keyboard button to chat while watching, and toggle Chat ON/OFF anytime.", time: "Today", read: false }
   ];
 
   // Crisp professional SVG icon set
@@ -35,7 +42,11 @@
     exitFullscreen: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>`,
     search: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`,
     plus: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`,
-    playNext: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h12M3 12h12M3 18h8"/><path d="m17 14 4 3-4 3v-6z" fill="currentColor"/></svg>`
+    playNext: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h12M3 12h12M3 18h8"/><path d="m17 14 4 3-4 3v-6z" fill="currentColor"/></svg>`,
+    micLive: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
+    micMuted: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
+    keyboard: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/></svg>`,
+    send: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`
   };
 
   // ---------- Application State ----------
@@ -62,8 +73,20 @@
     participants: {},
     messages: [],
     hostLocked: false,
+    chatLocked: false,
+    maintenanceMode: false,
+    guestSessions: {},
+    clientIp: "Detecting...",
+    globalListenersBound: false,
+    lastForceReloadAt: 0,
     micActive: false,
     localStream: null,
+    // WebRTC Voice Mesh state
+    rtcPeers: {},          // peerClientId -> RTCPeerConnection
+    rtcAudioEls: {},       // peerClientId -> HTMLAudioElement
+    rtcPendingIce: {},     // peerClientId -> RTCIceCandidateInit[]
+    rtcSignalRef: null,
+    voicePeersRef: null,
     localObjectUrl: null,
     ytPlayer: null,
     ytReady: false,
@@ -80,6 +103,7 @@
     firebaseActive: false,
     isFullscreen: false,
     fsChatEnabled: true,
+    fsChatInputOpen: false,
     fsLastOverlayMsgId: null,
     db: null,
     auth: null,
@@ -274,8 +298,244 @@
     } catch {}
   }
 
+  // ---------- WebRTC Real-Time Voice Chat Engine ----------
+  function ensureRemoteAudioContainer() {
+    let box = $("remoteAudioContainer");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "remoteAudioContainer";
+      box.style.display = "none";
+      document.body.appendChild(box);
+    }
+    return box;
+  }
+
+  function unlockRemoteAudioPlayback() {
+    Object.values(state.rtcAudioEls).forEach((el) => {
+      if (el && el.paused && el.srcObject) {
+        el.play().catch(() => {});
+      }
+    });
+  }
+
+  function sendRtcSignal(targetClientId, payload) {
+    if (!state.firebaseActive || !state.db || !targetClientId) return;
+    const ref = state.db.ref(`rooms/${state.roomCode}/rtcSignals/${targetClientId}`);
+    ref.push({
+      from: state.clientId,
+      ts: Date.now(),
+      ...payload
+    });
+  }
+
+  function cleanupPeerConnection(peerId) {
+    const pc = state.rtcPeers[peerId];
+    if (pc) {
+      try { pc.onicecandidate = null; pc.ontrack = null; pc.onconnectionstatechange = null; pc.close(); } catch {}
+      delete state.rtcPeers[peerId];
+    }
+    const audioEl = state.rtcAudioEls[peerId];
+    if (audioEl) {
+      try { audioEl.srcObject = null; audioEl.remove(); } catch {}
+      delete state.rtcAudioEls[peerId];
+    }
+    delete state.rtcPendingIce[peerId];
+  }
+
+  function cleanupAllVoiceConnections() {
+    Object.keys(state.rtcPeers).forEach(cleanupPeerConnection);
+    if (state.rtcSignalRef) {
+      try { state.rtcSignalRef.off(); } catch {}
+      try { state.rtcSignalRef.remove(); } catch {}
+      state.rtcSignalRef = null;
+    }
+    if (state.voicePeersRef) {
+      try { state.voicePeersRef.off(); } catch {}
+      try { state.voicePeersRef.child(state.clientId).remove(); } catch {}
+      state.voicePeersRef = null;
+    }
+  }
+
+  function getOrCreatePeerConnection(peerId) {
+    if (state.rtcPeers[peerId]) return state.rtcPeers[peerId];
+
+    const pc = new RTCPeerConnection(RTC_CONFIG);
+    state.rtcPeers[peerId] = pc;
+
+    // Attach local mic track if already active
+    if (state.localStream) {
+      state.localStream.getAudioTracks().forEach((track) => {
+        pc.addTrack(track, state.localStream);
+      });
+    } else {
+      // Ensure we can receive audio even before turning on our own mic
+      try { pc.addTransceiver("audio", { direction: "recvonly" }); } catch {}
+    }
+
+    pc.onicecandidate = (ev) => {
+      if (ev.candidate) {
+        sendRtcSignal(peerId, {
+          signalType: "ice",
+          candidate: ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate
+        });
+      }
+    };
+
+    pc.ontrack = (ev) => {
+      const stream = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
+      const container = ensureRemoteAudioContainer();
+      let audioEl = state.rtcAudioEls[peerId];
+      if (!audioEl) {
+        audioEl = document.createElement("audio");
+        audioEl.autoplay = true;
+        audioEl.playsInline = true;
+        audioEl.setAttribute("playsinline", "");
+        audioEl.volume = 1.0;
+        container.appendChild(audioEl);
+        state.rtcAudioEls[peerId] = audioEl;
+      }
+      audioEl.srcObject = stream;
+      audioEl.play().catch(() => {});
+    };
+
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+        cleanupPeerConnection(peerId);
+      }
+    };
+
+    return pc;
+  }
+
+  async function initiateRtcOffer(peerId) {
+    try {
+      const pc = getOrCreatePeerConnection(peerId);
+      const offer = await pc.createOffer({ offerToReceiveAudio: true });
+      await pc.setLocalDescription(offer);
+      sendRtcSignal(peerId, {
+        signalType: "offer",
+        sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : { type: offer.type, sdp: offer.sdp }
+      });
+    } catch (err) {
+      console.warn("WebRTC offer error:", err);
+    }
+  }
+
+  async function handleIncomingRtcSignal(sig) {
+    if (!sig || !sig.from || sig.from === state.clientId) return;
+    const peerId = sig.from;
+
+    try {
+      if (sig.signalType === "offer" && sig.sdp) {
+        const pc = getOrCreatePeerConnection(peerId);
+        await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+        if (state.rtcPendingIce[peerId]) {
+          for (const c of state.rtcPendingIce[peerId]) {
+            await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+          }
+          delete state.rtcPendingIce[peerId];
+        }
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        sendRtcSignal(peerId, {
+          signalType: "answer",
+          sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : { type: answer.type, sdp: answer.sdp }
+        });
+      } else if (sig.signalType === "answer" && sig.sdp) {
+        const pc = state.rtcPeers[peerId];
+        if (!pc) return;
+        if (pc.signalingState === "have-local-offer") {
+          await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+          if (state.rtcPendingIce[peerId]) {
+            for (const c of state.rtcPendingIce[peerId]) {
+              await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+            }
+            delete state.rtcPendingIce[peerId];
+          }
+        }
+      } else if (sig.signalType === "ice" && sig.candidate) {
+        const pc = state.rtcPeers[peerId];
+        if (pc && pc.remoteDescription) {
+          await pc.addIceCandidate(new RTCIceCandidate(sig.candidate)).catch(() => {});
+        } else {
+          if (!state.rtcPendingIce[peerId]) state.rtcPendingIce[peerId] = [];
+          state.rtcPendingIce[peerId].push(sig.candidate);
+        }
+      }
+    } catch (err) {
+      console.warn("WebRTC signal handling error:", err);
+    }
+  }
+
+  async function attachLocalTrackToAllPeers() {
+    if (!state.localStream) return;
+    const audioTrack = state.localStream.getAudioTracks()[0];
+    if (!audioTrack) return;
+
+    const peerIds = Object.keys(state.rtcPeers);
+    for (const peerId of peerIds) {
+      const pc = state.rtcPeers[peerId];
+      if (!pc) continue;
+      const senders = pc.getSenders();
+      const audioSender = senders.find((s) => s.track && s.track.kind === "audio");
+      if (audioSender) {
+        await audioSender.replaceTrack(audioTrack).catch(() => {});
+      } else {
+        try {
+          pc.addTrack(audioTrack, state.localStream);
+          await initiateRtcOffer(peerId);
+        } catch {}
+      }
+    }
+  }
+
+  function initVoiceSignaling() {
+    if (!state.firebaseActive || !state.db) return;
+
+    cleanupAllVoiceConnections();
+
+    const roomRef = state.db.ref("rooms/" + state.roomCode);
+    state.voicePeersRef = roomRef.child("voicePeers");
+    state.rtcSignalRef = roomRef.child(`rtcSignals/${state.clientId}`);
+
+    // Register this device as a voice-ready peer
+    const myPeerRef = state.voicePeersRef.child(state.clientId);
+    myPeerRef.set({ uid: state.user.uid, name: state.user.name, joinedAt: Date.now() });
+    myPeerRef.onDisconnect().remove();
+    state.rtcSignalRef.onDisconnect().remove();
+
+    // Listen for incoming WebRTC signals addressed to this device
+    state.rtcSignalRef.on("child_added", (snap) => {
+      const sig = snap.val();
+      snap.ref.remove().catch(() => {});
+      handleIncomingRtcSignal(sig);
+    });
+
+    // Connect to all other devices in the room
+    state.voicePeersRef.on("value", (snap) => {
+      const peers = snap.val() || {};
+      const activeIds = Object.keys(peers).filter((id) => id !== state.clientId);
+
+      // Clean up disconnected peers
+      Object.keys(state.rtcPeers).forEach((pid) => {
+        if (!peers[pid]) cleanupPeerConnection(pid);
+      });
+
+      // Establish WebRTC connection with each active peer (smaller clientId initiates offer)
+      activeIds.forEach((peerId) => {
+        if (!state.rtcPeers[peerId]) {
+          getOrCreatePeerConnection(peerId);
+          if (state.clientId < peerId) {
+            initiateRtcOffer(peerId);
+          }
+        }
+      });
+    });
+  }
+
   // ---------- Firebase & Local Sync Engine ----------
   function detachFirebaseRoomListeners() {
+    cleanupAllVoiceConnections();
     if (state.activeRoomRef) {
       try {
         state.activeRoomRef.child("participants").off();
@@ -331,6 +591,9 @@
             state.db = firebase.database();
             state.firebaseActive = true;
             bindFirebaseRoomListeners();
+            bindGlobalAdminListeners();
+            initVoiceSignaling();
+            syncGlobalAccountStatus();
           } catch (dbErr) {
             console.warn("Firebase Realtime Database unavailable, using local sync:", dbErr);
           }
@@ -341,6 +604,195 @@
     }
 
     syncPresenceToRoom();
+  }
+
+
+  // ---------- Client IP & Device Info (for Guest Tracking) ----------
+  function getDeviceLabel() {
+    const ua = navigator.userAgent || "";
+    if (/iPad/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return "iPad";
+    if (/iPhone/i.test(ua)) return "iPhone";
+    if (/Android/i.test(ua)) return "Android";
+    if (/Windows/i.test(ua)) return "Windows";
+    if (/Mac/i.test(ua)) return "Mac";
+    return "Web";
+  }
+
+  async function detectClientIp() {
+    try {
+      const res = await fetch("https://api.ipify.org?format=json");
+      const data = await res.json();
+      if (data && data.ip) {
+        state.clientIp = data.ip;
+        syncGlobalAccountStatus();
+        return;
+      }
+    } catch {}
+    state.clientIp = "Local-" + state.clientId.slice(-6).toUpperCase();
+    syncGlobalAccountStatus();
+  }
+
+  function formatWatchTimeDetailed(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m`;
+    return `${s}s`;
+  }
+
+  function isRegisteredUser() {
+    return !!(state.user.email && state.user.email.includes("@") && state.user.email !== "guest@local");
+  }
+
+  function syncGlobalAccountStatus() {
+    if (!state.firebaseActive || !state.db) return;
+    const now = Date.now();
+    const device = getDeviceLabel();
+
+    if (isRegisteredUser()) {
+      const safeKey = state.user.uid.replace(/[.#$\[\]\/]/g, "_");
+      const ref = state.db.ref(`global/registeredAccounts/${safeKey}`);
+      const existing = state.registeredAccounts.find((a) => a.uid === state.user.uid || a.email === state.user.email);
+      const totalSec = Math.max((existing?.watchSeconds || 0), state.sessionSeconds);
+
+      ref.update({
+        uid: state.user.uid,
+        name: state.user.name,
+        email: state.user.email,
+        avatar: state.user.avatar || "assets/icon.svg",
+        isBoss: state.user.isBoss,
+        online: true,
+        roomCode: state.roomCode,
+        device,
+        ip: state.clientIp,
+        watchSeconds: totalSec,
+        lastSeen: "Online",
+        lastSeenAt: now
+      });
+      ref.onDisconnect().update({
+        online: false,
+        lastSeen: "Offline",
+        lastSeenAt: firebase.database.ServerValue.TIMESTAMP
+      });
+    } else {
+      const gRef = state.db.ref(`global/guestSessions/${state.clientId}`);
+      gRef.update({
+        clientId: state.clientId,
+        uid: state.user.uid,
+        name: state.user.name || "Cinema Guest",
+        ip: state.clientIp,
+        device,
+        roomCode: state.roomCode,
+        online: true,
+        watchSeconds: state.sessionSeconds,
+        lastSeen: "Online",
+        lastSeenAt: now
+      });
+      gRef.onDisconnect().update({
+        online: false,
+        lastSeen: "Offline",
+        lastSeenAt: firebase.database.ServerValue.TIMESTAMP
+      });
+    }
+  }
+
+  function bindGlobalAdminListeners() {
+    if (!state.firebaseActive || !state.db || state.globalListenersBound) return;
+    state.globalListenersBound = true;
+
+    // Live Registered Accounts across all devices
+    state.db.ref("global/registeredAccounts").on("value", (snap) => {
+      const val = snap.val() || {};
+      const list = Object.values(val);
+      if (list.length) {
+        state.registeredAccounts = list;
+        saveLS("cjx_accounts", list);
+        if (!$("adminModal")?.classList.contains("hidden")) {
+          renderAdminDashboard();
+        }
+      }
+    });
+
+    // Live Guest Sessions with IP addresses
+    state.db.ref("global/guestSessions").on("value", (snap) => {
+      state.guestSessions = snap.val() || {};
+      if (!$("adminModal")?.classList.contains("hidden")) {
+        renderAdminDashboard();
+      }
+    });
+
+    // Global Maintenance Mode listener
+    state.db.ref("global/maintenance").on("value", (snap) => {
+      const m = snap.val();
+      state.maintenanceMode = !!(m && m.enabled);
+      applyMaintenanceOverlay();
+      const sw = $("adminMaintenanceToggle");
+      if (sw) sw.checked = state.maintenanceMode;
+    });
+  }
+
+  function applyMaintenanceOverlay() {
+    let overlay = $("maintenanceOverlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "maintenanceOverlay";
+      overlay.className = "maintenance-overlay hidden";
+      overlay.innerHTML = `
+        <div class="maintenance-card">
+          <div class="maintenance-icon">🛠️</div>
+          <div class="maintenance-brand">CINEJAMOX</div>
+          <h2>Website Under Maintenance</h2>
+          <p>Website is currently under maintenance. It will be back up and running shortly.</p>
+          <p class="maintenance-sub">സൈറ്റ് ഇപ്പോൾ മെയിന്റനൻസിലാണ്. ഉടൻ തന്നെ ശരിയാകുന്നതായിരിക്കും.</p>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+    }
+
+    let bossBanner = $("bossMaintenanceBanner");
+    if (!bossBanner) {
+      bossBanner = document.createElement("div");
+      bossBanner.id = "bossMaintenanceBanner";
+      bossBanner.className = "boss-maintenance-banner hidden";
+      bossBanner.innerHTML = `
+        <span>🛠️ Maintenance Mode is ON (Viewers are blocked)</span>
+        <button type="button" id="bossDisableMaintQuickBtn" class="btn btn-xs btn-primary">Turn OFF</button>
+      `;
+      document.body.appendChild(bossBanner);
+      bossBanner.querySelector("#bossDisableMaintQuickBtn").onclick = () => setMaintenanceMode(false);
+    }
+
+    if (state.maintenanceMode) {
+      if (state.user.isBoss) {
+        overlay.classList.add("hidden");
+        bossBanner.classList.remove("hidden");
+      } else {
+        overlay.classList.remove("hidden");
+        bossBanner.classList.add("hidden");
+        // Pause active media for non-boss viewers
+        try { if (state.ytPlayer?.pauseVideo) state.ytPlayer.pauseVideo(); } catch {}
+        try { $("localVideoPlayer")?.pause(); } catch {}
+      }
+    } else {
+      overlay.classList.add("hidden");
+      bossBanner.classList.add("hidden");
+    }
+  }
+
+  function setMaintenanceMode(enable) {
+    state.maintenanceMode = !!enable;
+    applyMaintenanceOverlay();
+    const sw = $("adminMaintenanceToggle");
+    if (sw) sw.checked = state.maintenanceMode;
+    if (state.firebaseActive && state.db) {
+      state.db.ref("global/maintenance").set({
+        enabled: state.maintenanceMode,
+        updatedBy: state.user.name,
+        updatedAt: Date.now()
+      });
+    }
+    showToast(state.maintenanceMode ? "🛠️ Maintenance Mode ENABLED for all users" : "✅ Maintenance Mode DISABLED — Site is live");
   }
 
   function bindFirebaseRoomListeners() {
@@ -359,7 +811,7 @@
       const latest = list[list.length - 1];
       if (latest && latest.id && latest.id !== state.fsLastOverlayMsgId) {
         state.fsLastOverlayMsgId = latest.id;
-        if (latest.uid !== state.user.uid) {
+        if (latest.uid !== state.user.uid || (latest.clientId && latest.clientId !== state.clientId)) {
           showFullscreenChatSlide(latest);
         }
       }
@@ -384,10 +836,24 @@
       const ctrl = snap.val();
       if (!ctrl) return;
       state.hostLocked = !!ctrl.hostLocked;
+      state.chatLocked = !!ctrl.chatLocked;
       if ($("hostLockToggle")) $("hostLockToggle").checked = state.hostLocked;
+      if ($("chatLockToggle")) $("chatLockToggle").checked = state.chatLocked;
       if (ctrl.muteAllAt && ctrl.muteAllAt > (state.lastMuteAll || 0)) {
         state.lastMuteAll = ctrl.muteAllAt;
         if (state.micActive && !state.user.isBoss) toggleMic(false);
+      }
+      if (ctrl.clearChatAt && ctrl.clearChatAt > (state.lastClearChatAt || 0)) {
+        state.lastClearChatAt = ctrl.clearChatAt;
+        state.messages = [];
+        renderChat();
+      }
+      if (ctrl.forceReloadAt && ctrl.forceReloadAt > (state.lastForceReloadAt || 0)) {
+        state.lastForceReloadAt = ctrl.forceReloadAt;
+        if (!state.user.isBoss && Date.now() - ctrl.forceReloadAt < 15000) {
+          showToast("BOSS refreshed the room...");
+          setTimeout(() => window.location.reload(), 900);
+        }
       }
     });
   }
@@ -454,6 +920,7 @@
 
     const me = {
       uid: state.user.uid,
+      clientId: state.clientId,
       name: state.user.name,
       bio: state.user.bio,
       avatar: state.user.avatar,
@@ -474,11 +941,40 @@
     broadcastEvent({ type: "presence", user: me });
   }
 
-  // ---------- Fullscreen Slow-Sliding Chat Overlay ----------
+  // ---------- Fullscreen Overlay: Sliding Chat + Mic + Floating Keyboard ----------
+  function updateFsMicButtonUI() {
+    const fsMic = $("fsMicToggleBtn");
+    if (!fsMic) return;
+    fsMic.classList.toggle("live", state.micActive);
+    fsMic.classList.toggle("muted", !state.micActive);
+    fsMic.innerHTML = state.micActive ? ICONS.micLive : ICONS.micMuted;
+    fsMic.title = state.micActive ? "Mute Microphone" : "Unmute Microphone";
+  }
+
+  function toggleFullscreenChatInput(forceOpen) {
+    const bar = $("fsChatInputBar");
+    const kbBtn = $("fsKeyboardBtn");
+    const input = $("fsChatInput");
+    if (!bar) return;
+
+    state.fsChatInputOpen = typeof forceOpen === "boolean" ? forceOpen : !state.fsChatInputOpen;
+    bar.classList.toggle("hidden", !state.fsChatInputOpen);
+    if (kbBtn) kbBtn.classList.toggle("active", state.fsChatInputOpen);
+
+    if (state.fsChatInputOpen && input) {
+      setTimeout(() => {
+        try { input.focus(); } catch {}
+      }, 60);
+    } else if (input) {
+      try { input.blur(); } catch {}
+    }
+  }
+
   function ensureFullscreenChatOverlay() {
     const stage = $("playerStage");
     if (!stage) return null;
 
+    // 1. Top Sliding Chat Ticker
     let overlay = $("fsChatOverlay");
     if (!overlay) {
       overlay = document.createElement("div");
@@ -488,22 +984,88 @@
       stage.appendChild(overlay);
     }
 
-    let toggleBtn = $("fsChatToggleBtn");
-    if (!toggleBtn) {
-      toggleBtn = document.createElement("button");
+    // 2. Top-Right Controls Cluster: Mic + Keyboard + Chat ON/OFF
+    let controls = $("fsControlsCluster");
+    if (!controls) {
+      controls = document.createElement("div");
+      controls.id = "fsControlsCluster";
+      controls.className = "fs-controls-cluster hidden";
+
+      // Mic Button
+      const micBtn = document.createElement("button");
+      micBtn.id = "fsMicToggleBtn";
+      micBtn.type = "button";
+      micBtn.className = "fs-ctrl-pill fs-mic-btn muted";
+      micBtn.innerHTML = ICONS.micMuted;
+      micBtn.title = "Toggle Voice Mic";
+      micBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleMic();
+      };
+
+      // Floating Keyboard / Chat Input Trigger
+      const kbBtn = document.createElement("button");
+      kbBtn.id = "fsKeyboardBtn";
+      kbBtn.type = "button";
+      kbBtn.className = "fs-ctrl-pill fs-kb-btn";
+      kbBtn.innerHTML = `${ICONS.keyboard}<span>Type</span>`;
+      kbBtn.title = "Open Floating Chat Keyboard";
+      kbBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleFullscreenChatInput();
+      };
+
+      // Chat ON/OFF Toggle
+      const toggleBtn = document.createElement("button");
       toggleBtn.id = "fsChatToggleBtn";
       toggleBtn.type = "button";
-      toggleBtn.className = "fs-chat-toggle-btn hidden";
+      toggleBtn.className = "fs-ctrl-pill fs-chat-toggle-btn";
       toggleBtn.textContent = "💬 Chat: ON";
-      toggleBtn.onclick = () => {
+      toggleBtn.onclick = (e) => {
+        e.stopPropagation();
         state.fsChatEnabled = !state.fsChatEnabled;
         toggleBtn.textContent = state.fsChatEnabled ? "💬 Chat: ON" : "💬 Chat: OFF";
         toggleBtn.classList.toggle("is-off", !state.fsChatEnabled);
         if (!state.fsChatEnabled && overlay) overlay.innerHTML = "";
       };
-      stage.appendChild(toggleBtn);
+
+      controls.appendChild(micBtn);
+      controls.appendChild(kbBtn);
+      controls.appendChild(toggleBtn);
+      stage.appendChild(controls);
     }
 
+    // 3. Floating Bottom Chat Input Bar (pops mobile keyboard without blocking video)
+    let inputBar = $("fsChatInputBar");
+    if (!inputBar) {
+      inputBar = document.createElement("form");
+      inputBar.id = "fsChatInputBar";
+      inputBar.className = "fs-chat-input-bar hidden";
+      inputBar.innerHTML = `
+        <input type="text" id="fsChatInput" placeholder="Type a message while watching..." autocomplete="off" />
+        <button type="submit" class="fs-chat-send-btn" title="Send">${ICONS.send}</button>
+        <button type="button" id="fsChatCloseBtn" class="fs-chat-close-btn" title="Close">✕</button>
+      `;
+
+      inputBar.onsubmit = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const inp = $("fsChatInput");
+        const txt = (inp?.value || "").trim();
+        if (!txt) return;
+        pushChatMessage(txt);
+        inp.value = "";
+      };
+
+      inputBar.querySelector("#fsChatCloseBtn").onclick = (e) => {
+        e.stopPropagation();
+        toggleFullscreenChatInput(false);
+      };
+
+      stage.appendChild(inputBar);
+    }
+
+    updateFsMicButtonUI();
     return overlay;
   }
 
@@ -547,7 +1109,7 @@
       document.body.classList.add("player-fullscreen-lock");
       ensureFullscreenChatOverlay();
       if (exitBtn) exitBtn.classList.remove("hidden");
-      if ($("fsChatToggleBtn")) $("fsChatToggleBtn").classList.remove("hidden");
+      if ($("fsControlsCluster")) $("fsControlsCluster").classList.remove("hidden");
       if (fsBtn) fsBtn.innerHTML = `${ICONS.exitFullscreen}<span class="btn-label">Exit</span>`;
 
       try {
@@ -563,8 +1125,9 @@
     } else {
       stage.classList.remove("is-fullscreen");
       document.body.classList.remove("player-fullscreen-lock");
+      toggleFullscreenChatInput(false);
       if (exitBtn) exitBtn.classList.add("hidden");
-      if ($("fsChatToggleBtn")) $("fsChatToggleBtn").classList.add("hidden");
+      if ($("fsControlsCluster")) $("fsControlsCluster").classList.add("hidden");
       if ($("fsChatOverlay")) $("fsChatOverlay").innerHTML = "";
       if (fsBtn) fsBtn.innerHTML = `${ICONS.fullscreen}<span class="btn-label">Fullscreen</span>`;
 
@@ -610,7 +1173,6 @@
       if (state.playHistory.length > 20) state.playHistory.shift();
     }
 
-    // No autoplay by default on fresh load; only play if explicitly true (e.g. remote sync playing)
     const shouldPlay = media.playing === true;
     const startTime = typeof media.time === "number" ? media.time : 0;
 
@@ -630,7 +1192,6 @@
     $("localPlayerWrap").classList.add("hidden");
     $("ottFallbackBanner").classList.add("hidden");
 
-    // Stop previous players cleanly
     try { if (state.ytPlayer && typeof state.ytPlayer.stopVideo === "function") state.ytPlayer.stopVideo(); } catch {}
     const extFrame = $("externalIframe");
     if (extFrame) extFrame.src = "about:blank";
@@ -744,7 +1305,6 @@
                 e.target.playVideo();
               }
 
-              // Execute any remote playback command that arrived while YT player was initializing
               if (state.pendingRemoteCmd) {
                 const cmd = state.pendingRemoteCmd;
                 state.pendingRemoteCmd = null;
@@ -771,7 +1331,6 @@
       return;
     }
 
-    // Ignore state transitions triggered by remote sync updates
     if (isSyncSuppressed()) {
       try {
         state.lastYtPollTime = state.ytPlayer.getCurrentTime() || 0;
@@ -815,7 +1374,6 @@
     }
   }
 
-  // Detect Forward / Backward seeking inside YouTube player (both while playing & paused)
   function startYouTubeSeekWatcher() {
     setInterval(() => {
       if (!state.currentMedia || state.currentMedia.source !== "youtube") return;
@@ -906,12 +1464,10 @@
   function applyRemotePlayback(packet) {
     if (!packet) return;
 
-    // Deduplicate identical packets
     const packetKey = `${packet.clientId || packet.sender}_${packet.action}_${packet.ts}`;
     if (packetKey === state.lastAppliedPacketKey) return;
     state.lastAppliedPacketKey = packetKey;
 
-    // Calculate network latency compensation for active playback
     const isPlayingState = packet.action === "play" || (packet.action === "seek" && packet.playing === true) || (packet.action === "load" && packet.playing === true);
     const rawTime = typeof packet.time === "number" ? packet.time : 0;
     const latencySec = isPlayingState && packet.ts ? Math.max(0, (Date.now() - packet.ts) / 1000) : 0;
@@ -919,7 +1475,6 @@
 
     suppressSyncFor(1400);
 
-    // If packet includes a different media than what we have loaded, load it first
     const incomingMedia = packet.media;
     const mediaMismatch = incomingMedia && (
       !state.currentMedia ||
@@ -943,7 +1498,6 @@
       return;
     }
 
-    // If YouTube player is still initializing, queue this command for onReady
     if (state.currentMedia?.source === "youtube" && !state.ytReady && !state.ytFallbackMode) {
       state.pendingRemoteCmd = packet;
       return;
@@ -999,7 +1553,6 @@
       return true;
     }
 
-    // Google Drive & External OTT Embeds (browser Same-Origin Policy blocks external JS play/pause)
     if (userInitiated) {
       showToast("Tap directly inside the Drive/Embed video player to Play or Pause.");
     }
@@ -1357,11 +1910,16 @@
   }
 
   function pushChatMessage(text, isSystem = false) {
+    if (!isSystem && state.chatLocked && !state.user.isBoss) {
+      showToast("Chat is currently locked by BOSS.");
+      return;
+    }
     const msg = isSystem
       ? { id: Date.now() + Math.random(), system: true, text }
       : {
           id: Date.now() + Math.random(),
           uid: state.user.uid,
+          clientId: state.clientId,
           name: state.user.name,
           avatar: state.user.avatar,
           isBoss: state.user.isBoss,
@@ -1403,8 +1961,9 @@
     box.scrollTop = box.scrollHeight;
   }
 
-  // ---------- Single Mute/Unmute Voice Mic Button ----------
+  // ---------- Single Mute/Unmute Voice Mic Button (Synced with Fullscreen + WebRTC) ----------
   async function toggleMic(forceState) {
+    unlockRemoteAudioPlayback();
     const target = typeof forceState === "boolean" ? forceState : !state.micActive;
     const btn = $("micToggleBtn");
     const mutedIcon = $("micMutedIcon");
@@ -1414,18 +1973,30 @@
     if (target) {
       try {
         if (!state.localStream) {
-          state.localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          state.localStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true
+            }
+          });
         }
         state.localStream.getAudioTracks().forEach((t) => (t.enabled = true));
         state.micActive = true;
-        btn.classList.remove("muted");
-        btn.classList.add("live");
-        btn.title = "Mute Microphone";
-        mutedIcon.classList.add("hidden");
-        liveIcon.classList.remove("hidden");
-        statusTxt.textContent = "Mic Live";
-        statusTxt.classList.add("live");
-        showToast("Microphone is LIVE");
+        if (btn) {
+          btn.classList.remove("muted");
+          btn.classList.add("live");
+          btn.title = "Mute Microphone";
+        }
+        if (mutedIcon) mutedIcon.classList.add("hidden");
+        if (liveIcon) liveIcon.classList.remove("hidden");
+        if (statusTxt) {
+          statusTxt.textContent = "Mic Live";
+          statusTxt.classList.add("live");
+        }
+        updateFsMicButtonUI();
+        await attachLocalTrackToAllPeers();
+        showToast("Microphone is LIVE — Room can hear you");
       } catch {
         showToast("Microphone permission denied or unavailable.");
         return;
@@ -1435,13 +2006,18 @@
         state.localStream.getAudioTracks().forEach((t) => (t.enabled = false));
       }
       state.micActive = false;
-      btn.classList.remove("live");
-      btn.classList.add("muted");
-      btn.title = "Unmute Microphone";
-      liveIcon.classList.add("hidden");
-      mutedIcon.classList.remove("hidden");
-      statusTxt.textContent = "Mic Muted";
-      statusTxt.classList.remove("live");
+      if (btn) {
+        btn.classList.remove("live");
+        btn.classList.add("muted");
+        btn.title = "Unmute Microphone";
+      }
+      if (liveIcon) liveIcon.classList.add("hidden");
+      if (mutedIcon) mutedIcon.classList.remove("hidden");
+      if (statusTxt) {
+        statusTxt.textContent = "Mic Muted";
+        statusTxt.classList.remove("live");
+      }
+      updateFsMicButtonUI();
     }
 
     syncPresenceToRoom();
@@ -1466,6 +2042,8 @@
     saveLS("cjx_accounts", state.registeredAccounts);
 
     refreshUserUI();
+    syncGlobalAccountStatus();
+    applyMaintenanceOverlay();
   }
 
   function refreshUserUI() {
@@ -1484,41 +2062,175 @@
     }
   }
 
+  function ensureEnhancedAdminUI() {
+    // 1. Maintenance Mode Switch Bar inside Admin Modal (above tabs)
+    const adminCard = $("adminModal")?.querySelector(".admin-card");
+    const adminTabs = adminCard?.querySelector(".admin-tabs");
+    if (adminCard && adminTabs && !$("adminMaintenanceBar")) {
+      const mBar = document.createElement("div");
+      mBar.id = "adminMaintenanceBar";
+      mBar.className = "admin-maintenance-bar";
+      mBar.innerHTML = `
+        <div class="maint-bar-info">
+          <strong>🛠️ Site Maintenance Mode</strong>
+          <span class="muted-text">Blocks all non-BOSS visitors with a Maintenance screen while you update files.</span>
+        </div>
+        <label class="pro-switch-wrap">
+          <input type="checkbox" id="adminMaintenanceToggle" ${state.maintenanceMode ? "checked" : ""} />
+          <span>${state.maintenanceMode ? "ON" : "OFF"}</span>
+        </label>
+      `;
+      adminCard.insertBefore(mBar, adminTabs);
+      const sw = mBar.querySelector("#adminMaintenanceToggle");
+      sw.onchange = (e) => {
+        setMaintenanceMode(e.target.checked);
+        mBar.querySelector("label span").textContent = e.target.checked ? "ON" : "OFF";
+      };
+    }
+
+    // 2. Extra Room Controls inside #adminTabControls
+    const ctrlTab = $("adminTabControls");
+    if (ctrlTab && !$("adminExtraControlsWrap")) {
+      const extra = document.createElement("div");
+      extra.id = "adminExtraControlsWrap";
+      extra.className = "admin-extra-controls";
+      extra.innerHTML = `
+        <label class="toggle-row" style="margin-top:8px;">
+          <input type="checkbox" id="chatLockToggle" ${state.chatLocked ? "checked" : ""} />
+          <span>🔒 Lock Room Chat (BOSS Only)</span>
+        </label>
+        <div class="row-gap" style="margin-top:10px; flex-wrap:wrap;">
+          <button type="button" id="adminForceSyncBtn" class="btn btn-ghost btn-sm">🔄 Force Sync All</button>
+          <button type="button" id="adminClearQueueBtn" class="btn btn-ghost btn-sm">🗑️ Clear Queue</button>
+          <button type="button" id="adminReloadRoomBtn" class="btn btn-ghost btn-sm">⚡ Reload All Viewers</button>
+        </div>
+      `;
+      ctrlTab.appendChild(extra);
+
+      extra.querySelector("#chatLockToggle").onchange = (e) => {
+        state.chatLocked = e.target.checked;
+        broadcastEvent({ type: "control", data: { chatLocked: state.chatLocked } });
+        showToast(state.chatLocked ? "Chat locked to BOSS only" : "Chat unlocked for everyone");
+      };
+
+      extra.querySelector("#adminForceSyncBtn").onclick = () => {
+        $("forceSyncBtn")?.click();
+      };
+
+      extra.querySelector("#adminClearQueueBtn").onclick = () => {
+        state.queue = [];
+        renderQueue();
+        broadcastEvent({ type: "queue", queue: [] });
+        showToast("Upcoming queue cleared for everyone");
+      };
+
+      extra.querySelector("#adminReloadRoomBtn").onclick = () => {
+        broadcastEvent({ type: "control", data: { forceReloadAt: Date.now() } });
+        showToast("Sent reload command to all non-BOSS viewers");
+      };
+    }
+  }
+
   function renderAdminDashboard() {
-    const totalSec = state.registeredAccounts.reduce((acc, u) => acc + (u.watchSeconds || 0), 0);
+    ensureEnhancedAdminUI();
+
+    const mToggle = $("adminMaintenanceToggle");
+    if (mToggle) {
+      mToggle.checked = state.maintenanceMode;
+      const lbl = mToggle.parentElement?.querySelector("span");
+      if (lbl) lbl.textContent = state.maintenanceMode ? "ON" : "OFF";
+    }
+
+    const regList = state.registeredAccounts.filter((u) => u.email && u.email !== "guest@local");
+    const guestList = Object.values(state.guestSessions || {});
+    const onlineReg = regList.filter((u) => u.online).length;
+    const onlineGuests = guestList.filter((g) => g.online).length;
+
+    const totalRegSec = regList.reduce((acc, u) => acc + (u.watchSeconds || 0), 0);
+    const totalGuestSec = guestList.reduce((acc, g) => acc + (g.watchSeconds || 0), 0);
+    const totalSec = totalRegSec + totalGuestSec;
+
     $("adminStatsGrid").innerHTML = `
-      <div class="stat-card"><span>Registered Users</span><strong>${state.registeredAccounts.length}</strong></div>
-      <div class="stat-card"><span>Active Room Viewers</span><strong>${Object.keys(state.participants).length} / ${MAX_USERS}</strong></div>
-      <div class="stat-card"><span>Total Watch Time</span><strong>${formatDurationHuman(totalSec)}</strong></div>
+      <div class="stat-card"><span>Registered Accounts</span><strong>${regList.length} <small class="online-sub">(${onlineReg} online)</small></strong></div>
+      <div class="stat-card"><span>Guest Viewers</span><strong>${guestList.length} <small class="online-sub">(${onlineGuests} online)</small></strong></div>
+      <div class="stat-card"><span>Total Watch Time</span><strong>${formatWatchTimeDetailed(totalSec)}</strong></div>
     `;
 
-    const maxSec = Math.max(60, ...state.registeredAccounts.map((u) => u.watchSeconds || 0));
-    $("adminTimeBars").innerHTML = state.registeredAccounts
-      .map((u) => {
-        const pct = Math.max(6, Math.round(((u.watchSeconds || 0) / maxSec) * 100));
-        return `
-          <div class="time-bar-row">
-            <div style="display:flex;justify-content:space-between;">
-              <span>${escapeHtml(u.name)} ${u.isBoss ? "👑" : ""}</span>
-              <strong>${formatDurationHuman(u.watchSeconds)}</strong>
-            </div>
-            <div class="time-bar-track"><div class="time-bar-fill" style="width:${pct}%"></div></div>
-          </div>
-        `;
-      })
-      .join("");
+    // Detailed Time Insights (Registered + Guests combined, sorted by watch time)
+    const allInsights = [
+      ...regList.map((u) => ({
+        name: u.name || "User",
+        tag: u.isBoss ? "👑 BOSS" : "Google/Email",
+        online: !!u.online,
+        room: u.roomCode || "-",
+        watchSeconds: u.watchSeconds || 0
+      })),
+      ...guestList.map((g) => ({
+        name: `${g.name || "Guest"} (${g.ip || "IP"})`,
+        tag: `Guest • ${g.device || "Web"}`,
+        online: !!g.online,
+        room: g.roomCode || "-",
+        watchSeconds: g.watchSeconds || 0
+      }))
+    ].sort((a, b) => b.watchSeconds - a.watchSeconds);
 
-    $("adminAccountsList").innerHTML = state.registeredAccounts
-      .map((u) => `
-        <div class="account-row">
-          <div>
-            <strong>${escapeHtml(u.name)}</strong> ${u.isBoss ? `<span class="boss-pill">👑 BOSS</span>` : ""}
-            <div class="muted-text">${escapeHtml(u.email)} • ${formatDurationHuman(u.watchSeconds)} watched</div>
-          </div>
-          <span class="muted-text">${escapeHtml(u.lastSeen)}</span>
-        </div>
-      `)
-      .join("");
+    const maxSec = Math.max(60, ...allInsights.map((u) => u.watchSeconds || 0));
+    $("adminTimeBars").innerHTML = allInsights.length
+      ? allInsights
+          .map((u) => {
+            const pct = Math.max(6, Math.round(((u.watchSeconds || 0) / maxSec) * 100));
+            return `
+              <div class="time-bar-row">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <span><span class="status-dot ${u.online ? "is-online" : "is-offline"}"></span>${escapeHtml(u.name)} <small class="muted-text">(${escapeHtml(u.tag)} • Room ${escapeHtml(u.room)})</small></span>
+                  <strong>${formatWatchTimeDetailed(u.watchSeconds)}</strong>
+                </div>
+                <div class="time-bar-track"><div class="time-bar-fill" style="width:${pct}%"></div></div>
+              </div>
+            `;
+          })
+          .join("")
+      : `<div class="muted-text">No watch-time insights recorded yet.</div>`;
+
+    // Registered Accounts + Guest Accounts Section inside #adminAccountsList
+    const regHtml = regList.length
+      ? regList
+          .sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0))
+          .map((u) => `
+            <div class="account-row">
+              <div>
+                <span class="status-dot ${u.online ? "is-online" : "is-offline"}"></span>
+                <strong>${escapeHtml(u.name)}</strong> ${u.isBoss ? `<span class="boss-pill">👑 BOSS</span>` : ""}
+                <div class="muted-text">${escapeHtml(u.email)} • ${formatWatchTimeDetailed(u.watchSeconds)} watched • Room ${escapeHtml(u.roomCode || "-")}</div>
+              </div>
+              <span class="status-pill ${u.online ? "online" : "offline"}">${u.online ? "Online" : "Offline"}</span>
+            </div>
+          `)
+          .join("")
+      : `<div class="muted-text">No Google/Email registered accounts yet.</div>`;
+
+    const guestHtml = guestList.length
+      ? guestList
+          .sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0))
+          .map((g) => `
+            <div class="account-row">
+              <div>
+                <span class="status-dot ${g.online ? "is-online" : "is-offline"}"></span>
+                <strong>${escapeHtml(g.name || "Cinema Guest")}</strong> <span class="guest-ip-pill">IP: ${escapeHtml(g.ip || "Unknown")}</span>
+                <div class="muted-text">${escapeHtml(g.device || "Web")} • ${formatWatchTimeDetailed(g.watchSeconds)} watched • Room ${escapeHtml(g.roomCode || "-")}</div>
+              </div>
+              <span class="status-pill ${g.online ? "online" : "offline"}">${g.online ? "Online" : "Offline"}</span>
+            </div>
+          `)
+          .join("")
+      : `<div class="muted-text">No guest viewers detected yet.</div>`;
+
+    $("adminAccountsList").innerHTML = `
+      <div class="admin-section-heading">Registered Accounts (${regList.length})</div>
+      ${regHtml}
+      <div class="admin-section-heading" style="margin-top:14px;">Guest Viewers & IP Activity (${guestList.length})</div>
+      ${guestHtml}
+    `;
   }
 
   // ---------- Notifications Bell ----------
@@ -1603,7 +2315,7 @@
     const q = prompt.toLowerCase();
     let reply = "I can help with watch-party controls, movie picks, or playback tips! Enable the Gemini API on your key in config.js for full live AI answers.";
     if (q.includes("mic") || q.includes("voice")) {
-      reply = "Tap the single Mic button next to the chat input. Green means your mic is LIVE; White crossed-out means muted.";
+      reply = "Tap the Mic button in chat or fullscreen. Green means your mic is LIVE and everyone in the room can hear you; White crossed-out means muted.";
     } else if (q.includes("local") || q.includes("3gb") || q.includes("upload")) {
       reply = "Switch to the 'Local (3GB)' tab and choose an MP4 or WebM file. For MKV files, Google Drive streaming works smoothly across all phones.";
     } else if (q.includes("boss") || q.includes("admin")) {
@@ -1635,7 +2347,11 @@
 
   // ---------- Event Wiring ----------
   function bindEvents() {
+    // Unlock remote WebRTC audio on first user interaction anywhere on page
+    document.addEventListener("pointerdown", unlockRemoteAudioPlayback, { passive: true });
+
     $("enterAppBtn").onclick = () => {
+      unlockRemoteAudioPlayback();
       playCinematicIntroSound();
       $("splashScreen").classList.add("fade-out");
       setTimeout(() => $("splashScreen").classList.add("hidden"), 650);
@@ -1779,7 +2495,11 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && state.isFullscreen) {
-        setPlayerFullscreen(false);
+        if (state.fsChatInputOpen) {
+          toggleFullscreenChatInput(false);
+        } else {
+          setPlayerFullscreen(false);
+        }
       }
     });
 
@@ -1848,7 +2568,7 @@
       loadMedia({ source: "youtube", url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", title: "Big Buck Bunny — 4K Cinema Demo", playing: false }, true);
     };
 
-    // Transport Controls (Fully functional across YouTube, Local, Queue & Embeds)
+    // Transport Controls
     $("syncPlayBtn").onclick = () => {
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to play.");
@@ -2112,7 +2832,10 @@
     $("adminClearChatBtn").onclick = () => {
       state.messages = [];
       renderChat();
-      broadcastEvent({ type: "control", data: { clearChat: true } });
+      if (state.firebaseActive && state.db) {
+        state.db.ref(`rooms/${state.roomCode}/messages`).remove().catch(() => {});
+      }
+      broadcastEvent({ type: "control", data: { clearChat: true, clearChatAt: Date.now() } });
       showToast("Room chat cleared");
     };
 
@@ -2153,9 +2876,10 @@
       if (state.sessionSeconds % 15 === 0) {
         const idx = state.registeredAccounts.findIndex((a) => a.uid === state.user.uid);
         if (idx >= 0) {
-          state.registeredAccounts[idx].watchSeconds += 15;
+          state.registeredAccounts[idx].watchSeconds = (state.registeredAccounts[idx].watchSeconds || 0) + 15;
           saveLS("cjx_accounts", state.registeredAccounts);
         }
+        syncGlobalAccountStatus();
       }
     }, 1000);
   }
@@ -2175,6 +2899,7 @@
     initSyncBackend();
     startTimers();
     startYouTubeSeekWatcher();
+    detectClientIp();
     pushChatMessage(`Welcome to room ${state.roomCode}. Up to ${MAX_USERS} viewers supported.`, true);
   }
 

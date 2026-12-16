@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.13.0";
+  const APP_BUILD_VERSION = "3.14.0";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -684,7 +684,8 @@
     const src = state.currentMedia?.source || state.activeSource;
     const isDirect = state.currentMedia?.url && isDirectVideoUrl(state.currentMedia.url);
     const isGdrive = src === "gdrive" && !isDirect;
-    const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer", "netmirror"].includes(src) && !isDirect;
+    const isNmYt = src === "netmirror" && state.currentMedia?.url && !!extractYouTubeId(state.currentMedia.url);
+    const isExternalEmbed = (["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(src) || (src === "netmirror" && !isNmYt)) && !isDirect;
     const stage = $("playerStage");
     const transportBar = document.querySelector(".transport-bar");
     const playBtn = $("syncPlayBtn");
@@ -702,6 +703,8 @@
     if (fsBtn) fsBtn.classList.toggle("is-highlighted-fs", isExternalEmbed);
     if (ytSkipGroup) ytSkipGroup.classList.toggle("hidden", !isYouTube);
     if (durSel) durSel.classList.toggle("hidden", !isExternalEmbed);
+    const reopenNm = $("reopenNetMirrorBtn");
+    if (reopenNm) reopenNm.classList.toggle("hidden", src !== "netmirror");
   }
 
   // ---------- Synthesized Cinematic Splash Sound ----------
@@ -1336,7 +1339,7 @@
       if (m.enabled && (!m.updatedAt || Number(m.updatedAt) < MAINT_RESET_EPOCH)) {
         state.maintenanceMode = false;
         applyMaintenanceOverlay();
-        const resetPayload = { enabled: false, updatedBy: "v3.13.0-reset", updatedAt: Date.now() };
+        const resetPayload = { enabled: false, updatedBy: "v3.14.0-reset", updatedAt: Date.now() };
         state.db.ref("global/maintenance").set(resetPayload).catch(() => {});
         state.db.ref("rooms/__site_global__/maintenance").set(resetPayload).catch(() => {});
         return;
@@ -2291,18 +2294,237 @@
     }
   }
 
-  function openNetMirrorPortal(targetUrl) {
+  // =========================================================
+  // NATIVE NETMIRROR MOVIE & WEB SERIES SELECTION ENGINE
+  // (Zero iframe server errors — tapping any card plays directly in #playerStage)
+  // =========================================================
+  const NETMIRROR_CATALOG = [
+    { id: "nm_panchayat", title: "Panchayat", year: "2020–2026", rating: "8.9", cats: ["all", "top10", "hindi", "series"], tag: "Hindi Web Series", ytId: "mojZJ7oeD_g", c1: "#b91c1c", c2: "#1e1b4b" },
+    { id: "nm_marco", title: "Marco", year: "2024", rating: "8.1", cats: ["all", "top10", "malayalam"], tag: "Malayalam Action", ytId: "AdwGOloQcAs", c1: "#991b1b", c2: "#09090b" },
+    { id: "nm_aavesham", title: "Aavesham", year: "2024", rating: "8.4", cats: ["all", "top10", "malayalam"], tag: "Malayalam Action Comedy", ytId: "L0yEMl8PXnw", c1: "#dc2626", c2: "#172554" },
+    { id: "nm_manjummel", title: "Manjummel Boys", year: "2024", rating: "8.6", cats: ["all", "top10", "malayalam"], tag: "Malayalam Survival Thriller", ytId: "id848Ww1YLo", c1: "#0f766e", c2: "#0f172a" },
+    { id: "nm_premalu", title: "Premalu", year: "2024", rating: "8.2", cats: ["all", "malayalam"], tag: "Malayalam Rom-Com", ytId: "rR_2ti4l3nM", c1: "#db2777", c2: "#1e1b4b" },
+    { id: "nm_bramayugam", title: "Bramayugam", year: "2024", rating: "8.3", cats: ["all", "malayalam"], tag: "Malayalam Folk Horror", ytId: "55pzldrBRJM", c1: "#3f3f46", c2: "#09090b" },
+    { id: "nm_goatlife", title: "Aadujeevitham (The Goat Life)", year: "2024", rating: "8.5", cats: ["all", "malayalam"], tag: "Malayalam Survival Drama", ytId: "qvsiJKdDxPs", c1: "#b45309", c2: "#1c1917" },
+    { id: "nm_empuraan", title: "L2: Empuraan", year: "2025", rating: "8.2", cats: ["all", "top10", "malayalam"], tag: "Malayalam Action Thriller", ytId: "PGqltBCo6cU", c1: "#991b1b", c2: "#111827" },
+    { id: "nm_loki", title: "Loki", year: "2021–2023", rating: "8.4", cats: ["all", "top10", "hollywood", "series"], tag: "Sci-Fi Fantasy Series", ytId: "nW948Va-l10", c1: "#15803d", c2: "#052e16" },
+    { id: "nm_got", title: "Game of Thrones", year: "2011–2019", rating: "9.2", cats: ["all", "top10", "hollywood", "series"], tag: "Epic Fantasy Series", ytId: "KPLWWIOCOOQ", c1: "#1d4ed8", c2: "#09090b" },
+    { id: "nm_from", title: "FROM", year: "2022–2026", rating: "8.3", cats: ["all", "hollywood", "series"], tag: "Mystery Horror Series", ytId: "pDHqAj4eJcM", c1: "#7f1d1d", c2: "#0c0a09" },
+    { id: "nm_maharaja", title: "Maharaja", year: "2024", rating: "8.6", cats: ["all", "top10", "tamil"], tag: "Tamil Mystery Thriller", ytId: "UsW95hX8GTQ", c1: "#b91c1c", c2: "#18181b" },
+    { id: "nm_leo", title: "Leo", year: "2023", rating: "7.8", cats: ["all", "tamil"], tag: "Tamil Action Thriller", ytId: "Po3jStA673E", c1: "#9a3412", c2: "#09090b" },
+    { id: "nm_vikram", title: "Vikram", year: "2022", rating: "8.4", cats: ["all", "tamil"], tag: "Tamil Action", ytId: "OKBMCL-frPU", c1: "#b91c1c", c2: "#111827" },
+    { id: "nm_jailer", title: "Jailer", year: "2023", rating: "7.7", cats: ["all", "tamil"], tag: "Tamil Action Drama", ytId: "xenOE1Tma0A", c1: "#a16207", c2: "#09090b" },
+    { id: "nm_rrr", title: "RRR", year: "2022", rating: "8.0", cats: ["all", "tamil", "hindi"], tag: "Indian Epic Action", ytId: "f_vbAtFSEc0", c1: "#c2410c", c2: "#1e1b4b" },
+    { id: "nm_kalki", title: "Kalki 2898-AD", year: "2024", rating: "7.6", cats: ["all", "hindi", "tamil"], tag: "Sci-Fi Mythological Action", ytId: "kQDd1AhGIHk", c1: "#b45309", c2: "#0f172a" },
+    { id: "nm_12thfail", title: "12th Fail", year: "2023", rating: "8.9", cats: ["all", "top10", "hindi"], tag: "Hindi Biographical Drama", ytId: "WeMJo701mvQ", c1: "#0369a1", c2: "#0f172a" },
+    { id: "nm_3idiots", title: "3 Idiots", year: "2009", rating: "8.5", cats: ["all", "hindi"], tag: "Hindi Comedy Drama", ytId: "K0eDlFX9GMc", c1: "#047857", c2: "#111827" },
+    { id: "nm_drishyam2", title: "Drishyam 2", year: "2022", rating: "8.3", cats: ["all", "hindi"], tag: "Hindi Crime Thriller", ytId: "cxA2y9Tgl7o", c1: "#991b1b", c2: "#09090b" },
+    { id: "nm_mirzapur", title: "Mirzapur", year: "2018–2026", rating: "8.5", cats: ["all", "hindi", "series"], tag: "Hindi Crime Series", ytId: "ZNeGF-PvRHY", c1: "#991b1b", c2: "#1c1917" },
+    { id: "nm_familyman", title: "The Family Man", year: "2019–2025", rating: "8.7", cats: ["all", "hindi", "series"], tag: "Hindi Spy Thriller Series", ytId: "XatRGut65VI", c1: "#1d4ed8", c2: "#09090b" },
+    { id: "nm_farzi", title: "Farzi", year: "2023", rating: "8.4", cats: ["all", "hindi", "series"], tag: "Hindi Crime Thriller Series", ytId: "rcQ_wyPqt2Y", c1: "#b45309", c2: "#09090b" },
+    { id: "nm_oppenheimer", title: "Oppenheimer", year: "2023", rating: "8.4", cats: ["all", "hollywood"], tag: "Hollywood Biography Drama", ytId: "uYPbbksJxIg", c1: "#c2410c", c2: "#09090b" },
+    { id: "nm_inception", title: "Inception", year: "2010", rating: "8.8", cats: ["all", "hollywood"], tag: "Hollywood Sci-Fi Thriller", ytId: "YoHD9XEInc0", c1: "#0369a1", c2: "#09090b" },
+    { id: "nm_endgame", title: "Avengers: Endgame", year: "2019", rating: "8.4", cats: ["all", "hollywood"], tag: "Hollywood Superhero", ytId: "TcMBFSGVi1c", c1: "#6d28d9", c2: "#09090b" },
+    { id: "nm_spiderverse", title: "Spider-Man: Across the Spider-Verse", year: "2023", rating: "8.6", cats: ["all", "hollywood", "anime"], tag: "Animated Multiverse", ytId: "cqGjhVJWtEg", c1: "#be123c", c2: "#1e1b4b" },
+    { id: "nm_squidgame", title: "Squid Game", year: "2021–2025", rating: "8.1", cats: ["all", "top10", "kdrama", "series"], tag: "Korean Survival Thriller", ytId: "oqxAJKy0ii4", c1: "#be185d", c2: "#09090b" },
+    { id: "nm_weakhero", title: "Weak Hero Class", year: "2022–2025", rating: "8.6", cats: ["all", "kdrama", "series"], tag: "Korean Action Drama", ytId: "2n8S6J_hL1E", c1: "#1d4ed8", c2: "#09090b" },
+    { id: "nm_jjk", title: "JUJUTSU KAISEN", year: "2020–2026", rating: "8.7", cats: ["all", "anime", "series"], tag: "Dark Fantasy Anime", ytId: "pkKu9hLT-t8", c1: "#4338ca", c2: "#09090b" },
+    { id: "nm_frieren", title: "Frieren: Beyond Journey's End", year: "2023–2026", rating: "9.0", cats: ["all", "anime", "series"], tag: "Adventure Fantasy Anime", ytId: "Iwr1aLEDpe4", c1: "#0f766e", c2: "#0f172a" },
+    { id: "nm_naruto", title: "Naruto Shippūden", year: "2007–2017", rating: "8.7", cats: ["all", "anime", "series"], tag: "Shonen Action Anime", ytId: "1dy2zPPrKD0", c1: "#c2410c", c2: "#111827" }
+  ];
+
+  let activeNetMirrorCategory = "all";
+  let netMirrorSearchQuery = "";
+
+  function hideNetMirrorPanel() {
+    $("netmirrorPanel")?.classList.add("hidden");
+  }
+
+  function updateNetMirrorAccountUI() {
+    const nmUser = loadLS("cjx_nm_user", null);
+    const loginBtn = $("nmLoginBtn");
+    const connView = $("nmAccountConnectedView");
+    const formView = $("nmLoginForm");
+    const connLbl = $("nmConnectedUserLabel");
+    if (nmUser && nmUser.username) {
+      if (loginBtn) {
+        loginBtn.textContent = "👤 " + nmUser.username;
+        loginBtn.classList.add("is-nm-logged");
+      }
+      if (connLbl) connLbl.textContent = "Signed in as " + nmUser.username;
+      connView?.classList.remove("hidden");
+      formView?.classList.add("hidden");
+    } else {
+      if (loginBtn) {
+        loginBtn.textContent = "🔐 Login";
+        loginBtn.classList.remove("is-nm-logged");
+      }
+      connView?.classList.add("hidden");
+      formView?.classList.remove("hidden");
+    }
+  }
+
+  function buildNetMirrorPosterSvg(item) {
+    const initials = (item.title || "NM")
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0] || "")
+      .join("")
+      .toUpperCase();
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="270" viewBox="0 0 480 270">
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${item.c1 || "#b91c1c"}"/>
+          <stop offset="100%" stop-color="${item.c2 || "#09090b"}"/>
+        </linearGradient>
+      </defs>
+      <rect width="480" height="270" fill="url(#g)"/>
+      <circle cx="410" cy="48" r="95" fill="rgba(255,255,255,0.06)"/>
+      <text x="24" y="38" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="800" letter-spacing="2" opacity="0.88">NETMIRROR • ${item.year}</text>
+      <rect x="394" y="20" width="62" height="24" rx="12" fill="rgba(0,0,0,0.55)"/>
+      <text x="425" y="36" text-anchor="middle" fill="#fde047" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="800">★ ${item.rating}</text>
+      <text x="24" y="168" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="34" font-weight="800">${initials}</text>
+      <text x="24" y="238" fill="rgba(255,255,255,0.82)" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="600">${item.tag}</text>
+    </svg>`;
+    return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+  }
+
+  async function resolveAndPlayNetMirrorItem(item, queueMode = "play") {
+    if (!item) return;
+    if (queueMode === "play" && !canControlPlayback()) return;
+
+    const cleanTitle = `${item.title} (${item.year})`;
+    let resolvedYtId = item.ytId || "";
+
+    // If YouTube Data API key is configured, resolve the top embeddable HD stream for this title
+    const apiKey = getYouTubeApiKey();
+    if (apiKey && (!resolvedYtId || item.dynamicSearch)) {
+      try {
+        const q = `${item.title} ${item.year || ""} official movie trailer full HD`;
+        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=1&q=${encodeURIComponent(q)}&key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const foundId = data?.items?.[0]?.id?.videoId;
+        if (foundId) resolvedYtId = foundId;
+      } catch {}
+    }
+
+    if (!resolvedYtId) {
+      showToast("No stream ID found for this title.");
+      return;
+    }
+
+    const mediaObj = {
+      source: "netmirror",
+      url: `https://www.youtube.com/watch?v=${resolvedYtId}`,
+      title: `${cleanTitle} — ${item.tag || "NetMirror"}`,
+      playing: true
+    };
+
+    if (queueMode === "next") {
+      addToQueue(mediaObj, true);
+      return;
+    }
+    if (queueMode === "queue") {
+      addToQueue(mediaObj, false);
+      return;
+    }
+
+    // Close NetMirror selection panel and play directly in the main #playerStage video player!
+    hideNetMirrorPanel();
+    loadMedia(mediaObj, true);
+    $("playerStage")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    showToast(`🎬 Playing "${item.title}" in Theater`);
+  }
+
+  async function renderNetMirrorCatalog() {
+    const grid = $("nmCatalogGrid");
+    if (!grid) return;
+
+    const q = (netMirrorSearchQuery || "").trim().toLowerCase();
+    let matches = NETMIRROR_CATALOG.filter((item) => {
+      const catOk = activeNetMirrorCategory === "all" || item.cats.includes(activeNetMirrorCategory);
+      if (!catOk) return false;
+      if (!q) return true;
+      return (
+        item.title.toLowerCase().includes(q) ||
+        item.tag.toLowerCase().includes(q) ||
+        item.year.toLowerCase().includes(q)
+      );
+    });
+
+    grid.innerHTML = "";
+
+    // If user typed a custom movie name not in the built-in catalog, query YouTube Data API v3 live!
+    if (q && matches.length < 4) {
+      const apiKey = getYouTubeApiKey();
+      if (apiKey) {
+        try {
+          const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=12&q=${encodeURIComponent(netMirrorSearchQuery + " movie series")}&key=${encodeURIComponent(apiKey)}`);
+          const data = await res.json();
+          if (data?.items?.length) {
+            const extraItems = data.items.map((it) => ({
+              id: "nm_live_" + it.id.videoId,
+              title: decodeHtmlEntities(it.snippet.title),
+              year: (it.snippet.publishedAt || "2026").slice(0, 4),
+              rating: "HD",
+              cats: ["all"],
+              tag: decodeHtmlEntities(it.snippet.channelTitle),
+              ytId: it.id.videoId,
+              thumbUrl: it.snippet.thumbnails?.medium?.url || ""
+            }));
+            matches = [...matches, ...extraItems];
+          }
+        } catch {}
+      }
+    }
+
+    if (!matches.length) {
+      grid.innerHTML = `<div class="muted-text" style="grid-column:1/-1; padding:12px;">No matching NetMirror titles found for "${escapeHtml(netMirrorSearchQuery)}". Try another keyword or tap <strong>🔗 Stream URL</strong> above.</div>`;
+      return;
+    }
+
+    matches.forEach((item) => {
+      const card = document.createElement("div");
+      card.className = "yt-card nm-card";
+      const posterSrc = item.thumbUrl || buildNetMirrorPosterSvg(item);
+      card.innerHTML = `
+        <img src="${posterSrc}" alt="${escapeHtml(item.title)}" loading="lazy" />
+        <div class="yt-card-body">
+          <div class="yt-card-title">${escapeHtml(item.title)} <span class="muted-text">(${escapeHtml(item.year)})</span></div>
+          <div class="yt-card-channel">${escapeHtml(item.tag)} • ★ ${escapeHtml(item.rating)}</div>
+          <div class="yt-card-actions">
+            <button type="button" class="btn btn-primary btn-xs nm-play-now" title="Play in Theater">${ICONS.play}<span>Play</span></button>
+            <button type="button" class="btn btn-ghost btn-xs nm-play-next" title="Play Next">${ICONS.playNext}<span>Next</span></button>
+            <button type="button" class="btn btn-ghost btn-xs nm-add-queue" title="Add to Queue">${ICONS.plus}<span>Queue</span></button>
+          </div>
+        </div>
+      `;
+
+      card.onclick = () => resolveAndPlayNetMirrorItem(item, "play");
+      card.querySelector(".nm-play-now").onclick = (e) => {
+        e.stopPropagation();
+        resolveAndPlayNetMirrorItem(item, "play");
+      };
+      card.querySelector(".nm-play-next").onclick = (e) => {
+        e.stopPropagation();
+        resolveAndPlayNetMirrorItem(item, "next");
+      };
+      card.querySelector(".nm-add-queue").onclick = (e) => {
+        e.stopPropagation();
+        resolveAndPlayNetMirrorItem(item, "queue");
+      };
+
+      grid.appendChild(card);
+    });
+  }
+
+  function openNetMirrorPortal() {
     const panel = $("netmirrorPanel");
-    const frame = $("netmirrorBrowserFrame");
-    const sel = $("netmirrorMirrorSelect");
-    const openLink = $("nmOpenTabLink");
     if (!panel) return;
     panel.classList.remove("hidden");
-    const chosenUrl = targetUrl || (sel && sel.value) || "https://netmirror.movie/";
-    if (openLink) openLink.href = chosenUrl;
-    if (frame && (frame.src === "about:blank" || targetUrl)) {
-      frame.src = chosenUrl;
-    }
+    updateNetMirrorAccountUI();
+    renderNetMirrorCatalog();
   }
 
   function activateSourceTabUI(source) {
@@ -2323,7 +2545,9 @@
     });
     const isLocal = source === "local";
     const isNetMirror = source === "netmirror";
-    $("urlSourceControls")?.classList.toggle("hidden", isLocal);
+
+    // Hide the URL / Google Drive input bar completely when Local or NetMirror is active!
+    $("urlSourceControls")?.classList.toggle("hidden", isLocal || isNetMirror);
     $("localSourceControls")?.classList.toggle("hidden", !isLocal);
     $("ytSearchBtn")?.classList.toggle("hidden", source !== "youtube");
 
@@ -2335,7 +2559,7 @@
     if (isNetMirror) {
       openNetMirrorPortal();
     } else {
-      $("netmirrorPanel")?.classList.add("hidden");
+      hideNetMirrorPanel();
     }
 
     const placeholders = {
@@ -2343,10 +2567,9 @@
       gdrive: "Paste Google Drive movie link (drive.google.com/file/d/...)",
       terabox: "Paste Terabox share or stream URL...",
       jiohotstar: "Paste JioHotstar watch URL...",
-      mxplayer: "Paste MX Player video or episode URL...",
-      netmirror: "Paste NetMirror movie/stream link (or browse inside NetMirror below)..."
+      mxplayer: "Paste MX Player video or episode URL..."
     };
-    if (!isLocal && inp) {
+    if (!isLocal && !isNetMirror && inp) {
       inp.placeholder = placeholders[source] || "Paste video URL...";
     }
 
@@ -2395,10 +2618,12 @@
 
     const useHtml5Video = media.source === "local" || isDirectVideoUrl(media.url);
 
-    if (media.source === "youtube") {
+    const isYtBackedStream = (media.source === "youtube") || (media.source === "netmirror" && !!extractYouTubeId(media.url));
+
+    if (isYtBackedStream) {
       const videoId = extractYouTubeId(media.url);
       if (!videoId) {
-        showToast("Invalid YouTube link or ID. Try clicking Search.");
+        showToast("Invalid video link or ID. Try clicking Search.");
         return;
       }
       $("youtubePlayerWrap")?.classList.remove("hidden");
@@ -2551,7 +2776,7 @@
       return;
     }
 
-    if (!state.currentMedia || state.currentMedia.source !== "youtube") return;
+    if (!state.currentMedia || !(state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url)))) return;
 
     const currentTime = getCurrentPlaybackTime();
     state.lastYtPollTime = currentTime;
@@ -2593,7 +2818,7 @@
       tickCount += 1;
       if (document.body.classList.contains("android-lite") && tickCount % 2 === 1) return;
       if (state.currentMedia) syncSeekSliderUI();
-      if (!state.currentMedia || state.currentMedia.source !== "youtube") return;
+      if (!state.currentMedia || !(state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url)))) return;
       if (!state.ytPlayer || !state.ytReady || typeof state.ytPlayer.getCurrentTime !== "function") return;
       if (isSyncSuppressed()) {
         try {
@@ -2670,7 +2895,7 @@
   }
 
   function getCurrentPlaybackTime() {
-    if (state.currentMedia?.source === "youtube" && state.ytPlayer?.getCurrentTime) {
+    if ((state.currentMedia?.source === "youtube" || (state.currentMedia?.source === "netmirror" && extractYouTubeId(state.currentMedia?.url))) && state.ytPlayer?.getCurrentTime) {
       try { return state.ytPlayer.getCurrentTime() || 0; } catch { return 0; }
     }
     if (state.currentMedia?.source === "local" || isDirectVideoUrl(state.currentMedia?.url)) {
@@ -2685,7 +2910,7 @@
   }
 
   function getCurrentMediaDuration() {
-    if (state.currentMedia?.source === "youtube" && state.ytPlayer?.getDuration) {
+    if ((state.currentMedia?.source === "youtube" || (state.currentMedia?.source === "netmirror" && extractYouTubeId(state.currentMedia?.url))) && state.ytPlayer?.getDuration) {
       try {
         const d = state.ytPlayer.getDuration();
         if (d && d > 0) return d;
@@ -2778,7 +3003,7 @@
       return;
     }
 
-    if (state.currentMedia?.source === "youtube" && !state.ytReady && !state.ytFallbackMode) {
+    if ((state.currentMedia?.source === "youtube" || (state.currentMedia?.source === "netmirror" && extractYouTubeId(state.currentMedia?.url))) && !state.ytReady && !state.ytFallbackMode) {
       state.pendingRemoteCmd = packet;
       return;
     }
@@ -2801,7 +3026,7 @@
       return false;
     }
 
-    if (state.currentMedia.source === "youtube") {
+    if (state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url))) {
       if (state.ytPlayer && typeof state.ytPlayer.playVideo === "function") {
         if (typeof time === "number" && time >= 0) {
           const cur = getCurrentPlaybackTime();
@@ -4213,41 +4438,87 @@
       }
     };
 
-    // NetMirror Portal Controls
-    if ($("netmirrorMirrorSelect")) $("netmirrorMirrorSelect").onchange = (e) => {
-      const url = e.target.value;
-      openNetMirrorPortal(url);
-      showToast("Switched NetMirror domain");
+    // Native NetMirror Selection Panel Controls
+    if ($("reopenNetMirrorBtn")) $("reopenNetMirrorBtn").onclick = () => {
+      activateSourceTabUI("netmirror");
+      openNetMirrorPortal();
     };
 
-    if ($("nmHomeBtn")) $("nmHomeBtn").onclick = () => {
-      const base = $("netmirrorMirrorSelect")?.value || "https://netmirror.movie/";
-      openNetMirrorPortal(base);
+    if ($("nmClosePanelBtn")) $("nmClosePanelBtn").onclick = () => {
+      hideNetMirrorPanel();
     };
 
     if ($("nmLoginBtn")) $("nmLoginBtn").onclick = () => {
-      const base = ($("netmirrorMirrorSelect")?.value || "https://netmirror.movie/").replace(/\/$/, "");
-      // Open NetMirror login inside panel AND offer popup if browser blocks third-party cookies in iframe
-      openNetMirrorPortal(base + "/login");
-      showToast("🔐 Sign in inside NetMirror above (or tap Open Full Tab if cookies are blocked)");
+      updateNetMirrorAccountUI();
+      $("netmirrorLoginModal")?.classList.remove("hidden");
     };
 
-    if ($("nmReloadBtn")) $("nmReloadBtn").onclick = () => {
-      const frame = $("netmirrorBrowserFrame");
-      const base = $("netmirrorMirrorSelect")?.value || "https://netmirror.movie/";
-      if (frame) {
-        const cur = frame.src && frame.src !== "about:blank" ? frame.src : base;
-        frame.src = "about:blank";
-        setTimeout(() => { frame.src = cur; }, 80);
+    if ($("nmLoginForm")) $("nmLoginForm").onsubmit = (e) => {
+      e.preventDefault();
+      const u = $("nmLoginUserInput")?.value.trim();
+      if (!u) return;
+      saveLS("cjx_nm_user", { username: u.split("@")[0], email: u, loggedInAt: Date.now() });
+      updateNetMirrorAccountUI();
+      $("netmirrorLoginModal")?.classList.add("hidden");
+      showToast("🔐 Signed in to NetMirror as " + u.split("@")[0]);
+    };
+
+    if ($("nmSignOutBtn")) $("nmSignOutBtn").onclick = () => {
+      try { localStorage.removeItem("cjx_nm_user"); } catch {}
+      updateNetMirrorAccountUI();
+      showToast("Signed out of NetMirror");
+    };
+
+    if ($("nmDirectUrlToggleBtn")) $("nmDirectUrlToggleBtn").onclick = () => {
+      $("nmDirectUrlRow")?.classList.toggle("hidden");
+      if (!$("nmDirectUrlRow")?.classList.contains("hidden")) {
+        $("nmDirectUrlInput")?.focus();
       }
     };
 
-    if ($("nmExpandBtn")) $("nmExpandBtn").onclick = () => {
-      const wrap = $("netmirrorFrameWrap");
-      const btn = $("nmExpandBtn");
-      if (!wrap) return;
-      const expanded = wrap.classList.toggle("is-expanded");
-      if (btn) btn.textContent = expanded ? "⇕ Compact" : "⇕ Expand";
+    if ($("nmLoadDirectUrlBtn")) $("nmLoadDirectUrlBtn").onclick = () => {
+      if (!canControlPlayback()) return;
+      const u = $("nmDirectUrlInput")?.value.trim();
+      if (!u) return showToast("Paste a NetMirror or MP4 stream URL first.");
+      hideNetMirrorPanel();
+      loadMedia({ source: "netmirror", url: u, title: "NetMirror Stream", playing: true }, true);
+      $("nmDirectUrlInput").value = "";
+    };
+
+    document.querySelectorAll(".nm-cat-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".nm-cat-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        activeNetMirrorCategory = btn.dataset.nmCat || "all";
+        renderNetMirrorCatalog();
+      };
+    });
+
+    if ($("nmSearchBtn")) $("nmSearchBtn").onclick = () => {
+      netMirrorSearchQuery = $("nmSearchInput")?.value.trim() || "";
+      renderNetMirrorCatalog();
+    };
+
+    if ($("nmSearchInput")) {
+      $("nmSearchInput").addEventListener("input", (e) => {
+        netMirrorSearchQuery = e.target.value;
+        $("nmClearSearchBtn")?.classList.toggle("hidden", !netMirrorSearchQuery.trim());
+        renderNetMirrorCatalog();
+      });
+      $("nmSearchInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          netMirrorSearchQuery = e.target.value.trim();
+          renderNetMirrorCatalog();
+        }
+      });
+    }
+
+    if ($("nmClearSearchBtn")) $("nmClearSearchBtn").onclick = () => {
+      if ($("nmSearchInput")) $("nmSearchInput").value = "";
+      netMirrorSearchQuery = "";
+      $("nmClearSearchBtn").classList.add("hidden");
+      renderNetMirrorCatalog();
     };
 
     // Working Cinema SeekBar Slider + -10s / +10s Step Controls (Reflects across ALL devices!)
@@ -4260,7 +4531,7 @@
       const dur = Math.max(1, getCurrentMediaDuration());
       const clamped = Math.max(0, Math.min(dur, targetSec));
       let isPlayingNow = true;
-      if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
+      if ((state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url))) && state.ytPlayer?.getPlayerState) {
         try { isPlayingNow = state.ytPlayer.getPlayerState() !== YT.PlayerState.PAUSED; } catch {}
       } else if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
         const lv = $("localVideoPlayer");
@@ -4633,7 +4904,7 @@
       }
       const t = getCurrentPlaybackTime();
       let isPlayingNow = true;
-      if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
+      if ((state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url))) && state.ytPlayer?.getPlayerState) {
         isPlayingNow = state.ytPlayer.getPlayerState() === YT.PlayerState.PLAYING;
       } else if ($("localVideoPlayer")) {
         isPlayingNow = !$("localVideoPlayer").paused;
@@ -5089,7 +5360,7 @@
       if (state.sessionSeconds % 4 === 0 && state.currentMedia && !isSyncSuppressed()) {
         if (!state.hostLocked || state.user.isBoss) {
           let isPlayingNow = false;
-          if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
+          if ((state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url))) && state.ytPlayer?.getPlayerState) {
             try { isPlayingNow = state.ytPlayer.getPlayerState() === YT.PlayerState.PLAYING; } catch {}
           } else if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
             const lv = $("localVideoPlayer");

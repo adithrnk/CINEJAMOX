@@ -3544,3 +3544,81 @@ body.android-lite .fs-chat-slide-item {
     height: 320px;
   }
 }
+
+
+/* =========================================================
+   v3.14 NATIVE NETMIRROR MOVIE SELECTION HUB STYLES
+   ========================================================= */
+.nm-subtitle {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.nm-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px 6px;
+  background: rgba(14, 14, 21, 0.96);
+}
+
+.nm-direct-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 8px;
+  background: rgba(20, 20, 30, 0.96);
+  border-bottom: 1px solid var(--border);
+}
+
+.nm-category-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 6px 10px 8px;
+  background: rgba(14, 14, 21, 0.96);
+  border-bottom: 1px solid var(--border);
+}
+
+.nm-category-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.nm-cat-btn {
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.nm-cat-btn:hover {
+  color: #ffffff;
+  border-color: var(--border-strong);
+}
+
+.nm-cat-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.nm-catalog-grid {
+  padding: 10px;
+  margin-top: 0;
+  max-height: 410px;
+}
+
+.btn.is-nm-logged {
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #86efac;
+}

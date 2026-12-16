@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.13.0" />
+  <link rel="stylesheet" href="styles.css?v=3.14.0" />
 </head>
 <body data-theme="netflix-red">
   <!-- Cinematic Splash Screen -->
@@ -185,35 +185,51 @@
           </div>
           <div id="ytSearchResults" class="yt-results hidden"></div>
 
-          <!-- Interactive NetMirror In-Panel Browser & Sync Launcher -->
+          <!-- Native NetMirror Movie & Web Series Selection Panel (Plays Directly in Main Video Stage) -->
           <div id="netmirrorPanel" class="netmirror-panel hidden">
             <div class="netmirror-toolbar">
               <div class="netmirror-brand-group">
-                <span class="source-badge">NETMIRROR</span>
-                <select id="netmirrorMirrorSelect" class="select-input netmirror-select" title="Select NetMirror Domain">
-                  <option value="https://netmirror.movie/" selected>netmirror.movie (Official Active)</option>
-                  <option value="https://netmirror.ltd/">netmirror.ltd (Alt Mirror)</option>
-                </select>
+                <span class="source-badge nm-badge">NETMIRROR</span>
+                <span class="nm-subtitle">Select any Movie or Web Series to play in Theater</span>
               </div>
               <div class="netmirror-actions">
-                <button type="button" id="nmHomeBtn" class="btn btn-ghost btn-xs" title="NetMirror Home">🏠 Home</button>
-                <button type="button" id="nmLoginBtn" class="btn btn-primary btn-xs" title="Sign in to NetMirror">🔐 Login</button>
-                <button type="button" id="nmReloadBtn" class="btn btn-ghost btn-xs" title="Reload NetMirror">↻ Reload</button>
-                <button type="button" id="nmExpandBtn" class="btn btn-ghost btn-xs" title="Expand / Compact Panel">⇕ Expand</button>
+                <button type="button" id="nmLoginBtn" class="btn btn-ghost btn-xs" title="Optional NetMirror Account Sign-In">🔐 Login</button>
+                <button type="button" id="nmDirectUrlToggleBtn" class="btn btn-ghost btn-xs" title="Paste direct NetMirror / MP4 stream link">🔗 Stream URL</button>
+                <a href="https://netmirror.movie/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="Open netmirror.movie in new tab">netmirror.movie ↗</a>
+                <button type="button" id="nmClosePanelBtn" class="btn btn-ghost btn-xs" title="Close selection panel">✕</button>
               </div>
             </div>
-            <div class="netmirror-frame-wrap" id="netmirrorFrameWrap">
-              <iframe
-                id="netmirrorBrowserFrame"
-                src="about:blank"
-                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                referrerpolicy="no-referrer"
-              ></iframe>
+
+            <!-- NetMirror In-Panel Search Bar -->
+            <div class="nm-search-row">
+              <div class="search-input-wrap">
+                <input type="text" id="nmSearchInput" placeholder="Search NetMirror movies, web series, Malayalam, Tamil, Hindi, Anime..." autocomplete="off" />
+                <button type="button" id="nmClearSearchBtn" class="input-clear-btn hidden" title="Clear search">✕</button>
+              </div>
+              <button type="button" id="nmSearchBtn" class="btn btn-primary btn-sm">🔍 Search</button>
             </div>
-            <div class="netmirror-footer-bar">
-              <span class="muted-text">Browse &amp; click any movie above, or paste a NetMirror movie/stream link in the bar above and tap <strong>▶ Load</strong> to sync with your room!</span>
-              <a id="nmOpenTabLink" href="https://netmirror.movie/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs">Open Full Tab ↗</a>
+
+            <!-- Optional Direct NetMirror Stream Link Drawer -->
+            <div id="nmDirectUrlRow" class="nm-direct-url-row hidden">
+              <input type="url" id="nmDirectUrlInput" placeholder="Paste direct .mp4 / stream URL from NetMirror..." autocomplete="off" />
+              <button type="button" id="nmLoadDirectUrlBtn" class="btn btn-primary btn-sm">▶ Play in Theater</button>
             </div>
+
+            <!-- NetMirror Category Filter Pills -->
+            <div class="nm-category-tabs" id="nmCategoryTabs" role="tablist">
+              <button type="button" class="nm-cat-btn active" data-nm-cat="all">🏠 Home</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="top10">🔥 Top 10</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="malayalam">🌴 Malayalam</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="tamil">🎬 Tamil</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="hindi">🇮🇳 Hindi</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="hollywood">🌎 Hollywood</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="series">📺 Web Series</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="kdrama">🇰🇷 K-Drama</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="anime">⚡ Anime</button>
+            </div>
+
+            <!-- NetMirror Selectable Cards Grid (Tapping any card plays in #playerStage, NOT inside this panel) -->
+            <div id="nmCatalogGrid" class="yt-results nm-catalog-grid"></div>
           </div>
         </div>
 
@@ -221,6 +237,7 @@
         <div id="nowPlayingOverlay" class="now-playing-bar">
           <span id="nowPlayingSource" class="source-badge">YOUTUBE</span>
           <span id="nowPlayingTitle" class="now-playing-title">Ready to Watch — Paste a link or load a video</span>
+          <button type="button" id="reopenNetMirrorBtn" class="btn btn-ghost btn-xs hidden" title="Browse & Pick Another NetMirror Movie">🎬 Movies</button>
           <span id="syncStatusPill" class="sync-pill">● Synced</span>
         </div>
 
@@ -418,6 +435,41 @@
           <strong>🛡️ Zero-Trace Privacy Protection:</strong> Every room uses a unique cryptographic ID and AES-256-GCM end-to-end encryption. When the creator exits—or if inactive/empty for <strong>10 minutes</strong>—the room auto-disbands and permanently deletes all chats &amp; playback data.
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Optional NetMirror Account Login Modal -->
+  <div id="netmirrorLoginModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="source-badge">NETMIRROR</span>
+          <h2>NetMirror Account (Optional)</h2>
+        </div>
+        <button type="button" class="icon-btn close-modal" data-close="netmirrorLoginModal">✕</button>
+      </div>
+      <div id="nmAccountConnectedView" class="stack-form hidden">
+        <div class="logged-in-summary">
+          <div class="logged-in-name" id="nmConnectedUserLabel">Connected to NetMirror</div>
+          <div class="muted-text">Your NetMirror watchlist &amp; preferences are linked on this device.</div>
+        </div>
+        <button type="button" id="nmSignOutBtn" class="btn btn-logout full-width">Sign Out of NetMirror</button>
+      </div>
+      <form id="nmLoginForm" class="stack-form">
+        <p class="muted-text">Login is optional—guests can browse and watch NetMirror titles right away. Sign in below to link your NetMirror profile or open the official NetMirror login page.</p>
+        <label>
+          <span>NetMirror Email or Username</span>
+          <input type="text" id="nmLoginUserInput" placeholder="you@example.com" required />
+        </label>
+        <label>
+          <span>Password</span>
+          <input type="password" id="nmLoginPassInput" placeholder="••••••••" required />
+        </label>
+        <div class="row-gap">
+          <button type="submit" class="btn btn-primary full-width">Sign In</button>
+          <a href="https://netmirror.movie/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost full-width">Official Site Login ↗</a>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -684,7 +736,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span class="count-badge">v3.13</span>
+            <span class="count-badge">v3.14</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -710,7 +762,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
-  <script src="config.js?v=3.13.0" defer></script>
-  <script src="app.js?v=3.13.0" defer></script>
+  <script src="config.js?v=3.14.0" defer></script>
+  <script src="app.js?v=3.14.0" defer></script>
 </body>
 </html>

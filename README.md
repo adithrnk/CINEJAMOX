@@ -1,4 +1,4 @@
-# CINEJAMOX (v3.16) — Synchronized Private Watch Party Platform
+# CINEJAMOX (v3.17) — Synchronized Private Watch Party Platform
 
 **CINEJAMOX** is a modern, lightweight, single-page watch party web application designed for synchronized multi-device cinema across **iPhone, iPad, Android, Mac, and Windows**. Built for direct hosting on **GitHub Pages** with **Firebase Realtime Database**, **Firebase Authentication**, and **Google Cloud APIs**.
 
@@ -6,8 +6,8 @@
 
 ## Key Features
 
-- **Zero-Trace Privacy & AES-256-GCM End-to-End Encryption (v3.16):** Cryptographic API-key-style Room IDs (`CJX-XXXX-XXXX-XXXX`, 60-bit entropy, zero collisions), SHA-256 hashed Firebase buckets, AES-256-GCM encrypted chats/playback/queue, creator-only Exit & Delete Room ID, one-tap Refresh ID, and automatic 10-minute room auto-disband & permanent data deletion.
-- **Smart Old-Android Anti-Lag Engine & Full Visuals on Modern Android (v3.16):** Modern/latest Android phones keep 100% full animations, background motions, and glass effects; Lite Mode activates automatically only on legacy/low-spec Android hardware (Android ≤10, ≤2 GB RAM, ≤4 CPU cores, or sustained <22 FPS lag), with manual toggle in Settings.
+- **Zero-Trace Privacy & AES-256-GCM End-to-End Encryption (v3.17):** Cryptographic API-key-style Room IDs (`CJX-XXXX-XXXX-XXXX`, 60-bit entropy, zero collisions), SHA-256 hashed Firebase buckets, AES-256-GCM encrypted chats/playback/queue, creator-only Exit & Delete Room ID, one-tap Refresh ID, and automatic 10-minute room auto-disband & permanent data deletion.
+- **Smart Old-Android Anti-Lag Engine & Full Visuals on Modern Android (v3.17):** Modern/latest Android phones keep 100% full animations, background motions, and glass effects; Lite Mode activates automatically only on legacy/low-spec Android hardware (Android ≤10, ≤2 GB RAM, ≤4 CPU cores, or sustained <22 FPS lag), with manual toggle in Settings.
 - **Android Simultaneous Video + Fixed-Height Chat:** Sticky video frame with compact integrated Queue button and Room Viewers tab inside the fixed-height Live Chat box.
 - **Real-Time Multi-Device Synchronization:** Instant Play, Pause, Seek (Forward/Backward), Queue, and Auto-Next playback alignment across room viewers (2–4 viewers per private room).
 - **Multi-Source Media Support:**

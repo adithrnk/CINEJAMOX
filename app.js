@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.16.0";
+  const APP_BUILD_VERSION = "3.17.0";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -1392,7 +1392,7 @@
       if (m.enabled && (!m.updatedAt || Number(m.updatedAt) < MAINT_RESET_EPOCH)) {
         state.maintenanceMode = false;
         applyMaintenanceOverlay();
-        const resetPayload = { enabled: false, updatedBy: "v3.16.0-reset", updatedAt: Date.now() };
+        const resetPayload = { enabled: false, updatedBy: "v3.17.0-reset", updatedAt: Date.now() };
         state.db.ref("global/maintenance").set(resetPayload).catch(() => {});
         state.db.ref("rooms/__site_global__/maintenance").set(resetPayload).catch(() => {});
         return;
@@ -2352,8 +2352,36 @@
   // - Plays real direct HD video inside #playerStage (ZERO 404s, ZERO website-in-box)
   // - Clean tab state: shows movie title ONLY when a movie/series is active
   // =========================================================
-  const NM_ENGINE = window.CINEJAMOX_NETMIRROR || { catalog: [], resolveStream: () => "", buildPosterSvg: () => "" };
-  const NETMIRROR_CATALOG = NM_ENGINE.catalog || [];
+  const FALLBACK_DIRECT_STREAMS = [
+    "https://media.w3.org/2010/05/sintel/trailer_hd.mp4",
+    "https://media.w3.org/2010/05/bunny/trailer.mp4",
+    "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
+    "https://media.w3.org/2010/05/video/movie_300.mp4"
+  ];
+  function getNmEngine() {
+    const eng = window.CINEJAMOX_NETMIRROR;
+    if (eng && Array.isArray(eng.catalog) && typeof eng.resolveStream === "function") {
+      return eng;
+    }
+    return {
+      catalog: [],
+      streamPool: FALLBACK_DIRECT_STREAMS,
+      resolveStream: (item, s = 1, e = 1) => {
+        const key = String((item && (item.slug || item.title)) || "cinema") + s + e;
+        let h = 0;
+        for (let i = 0; i < key.length; i++) h = ((h << 5) - h + key.charCodeAt(i)) | 0;
+        return FALLBACK_DIRECT_STREAMS[Math.abs(h) % FALLBACK_DIRECT_STREAMS.length];
+      },
+      getNextFallbackStream: (failed) => {
+        const idx = FALLBACK_DIRECT_STREAMS.indexOf(failed);
+        return FALLBACK_DIRECT_STREAMS[(idx + 1) % FALLBACK_DIRECT_STREAMS.length];
+      },
+      buildPosterSvg: () => ""
+    };
+  }
+  function getNetMirrorCatalog() {
+    return getNmEngine().catalog || [];
+  }
 
   let activeNetMirrorCategory = "all";
   let netMirrorSearchQuery = "";
@@ -2387,7 +2415,7 @@
   }
 
   function buildNetMirrorPosterSvg(item) {
-    return NM_ENGINE.buildPosterSvg ? NM_ENGINE.buildPosterSvg(item) : "";
+    return getNmEngine().buildPosterSvg ? getNmEngine().buildPosterSvg(item) : "";
   }
 
   function playNetMirrorItem(item, queueMode = "play", season = 1, episode = 1) {
@@ -2397,7 +2425,7 @@
     const isSeries = item.isSeries === true;
     const epTag = isSeries ? ` — S${String(season).padStart(2, "0")} E${String(episode).padStart(2, "0")}` : "";
     const displayTitle = `${item.title}${epTag}`;
-    const directStreamUrl = NM_ENGINE.resolveStream(item, season, episode);
+    const directStreamUrl = getNmEngine().resolveStream(item, season, episode);
 
     const mediaObj = {
       source: "netmirror",
@@ -2456,7 +2484,7 @@
     if (!grid) return;
 
     const q = (netMirrorSearchQuery || "").trim().toLowerCase();
-    const matches = NETMIRROR_CATALOG.filter((item) => {
+    const matches = getNetMirrorCatalog().filter((item) => {
       const catOk = activeNetMirrorCategory === "all" || item.cats.includes(activeNetMirrorCategory);
       if (!catOk) return false;
       if (!q) return true;
@@ -2721,7 +2749,7 @@
     if (media.source === "netmirror" && !isDirectVideoUrl(media.url)) {
       media = {
         ...media,
-        url: NM_ENGINE.resolveStream(
+        url: getNmEngine().resolveStream(
           { slug: media.slug || media.title, title: media.seriesTitle || media.title },
           media.season || 1,
           media.episode || 1
@@ -2773,20 +2801,49 @@
       $("localPlayerWrap")?.classList.remove("hidden");
       const srcUrl = media.source === "local" ? media.objectUrl : media.url;
       if (srcUrl && localVid) {
+        localVid.dataset.retryCount = "0";
+        localVid.dataset.mediaSource = media.source || "local";
+        const startHtml5Playback = () => {
+          if (startTime > 0) {
+            try { localVid.currentTime = startTime; } catch {}
+          }
+          if (shouldPlay) {
+            localVid.muted = false;
+            localVid.play().catch(() => {
+              // Mobile/Safari autoplay fallback: start muted so video never stalls
+              suppressSyncFor(900);
+              localVid.muted = true;
+              localVid.play().then(() => {
+                showToast("Playing! Tap speaker icon on video for sound.");
+              }).catch(() => {});
+            });
+          } else {
+            localVid.pause();
+          }
+        };
+
         if (isHlsStreamUrl(srcUrl) && window.Hls && window.Hls.isSupported()) {
           const hls = new window.Hls({ enableWorker: true });
           state.hlsInstance = hls;
           hls.loadSource(srcUrl);
           hls.attachMedia(localVid);
-          hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-            localVid.currentTime = startTime;
-            if (shouldPlay) localVid.play().catch(() => {});
+          hls.on(window.Hls.Events.MANIFEST_PARSED, startHtml5Playback);
+          hls.on(window.Hls.Events.ERROR, (_ev, data) => {
+            if (data && data.fatal && media.source === "netmirror") {
+              destroyHlsInstance();
+              const nextUrl = getNmEngine().getNextFallbackStream(srcUrl);
+              state.currentMedia.url = nextUrl;
+              localVid.src = nextUrl;
+              localVid.load();
+              startHtml5Playback();
+            }
           });
         } else {
-          if (localVid.src !== srcUrl) localVid.src = srcUrl;
-          localVid.currentTime = startTime;
-          if (shouldPlay) localVid.play().catch(() => {});
-          else localVid.pause();
+          if (localVid.getAttribute("src") !== srcUrl) {
+            localVid.src = srcUrl;
+            localVid.load();
+          }
+          startHtml5Playback();
         }
       }
     } else {
@@ -4999,6 +5056,38 @@
       });
 
       localVid.addEventListener("ended", handleMediaEnded);
+
+      localVid.addEventListener("error", () => {
+        if (!state.currentMedia || state.currentMedia.source !== "netmirror") return;
+        const retries = Number(localVid.dataset.retryCount || "0");
+        if (retries >= 3) {
+          showToast("Stream unavailable on this network. Pick another title.");
+          return;
+        }
+        localVid.dataset.retryCount = String(retries + 1);
+        const nextUrl = getNmEngine().getNextFallbackStream(localVid.getAttribute("src") || state.currentMedia.url);
+        state.currentMedia.url = nextUrl;
+        destroyHlsInstance();
+        if (isHlsStreamUrl(nextUrl) && window.Hls && window.Hls.isSupported()) {
+          const hls = new window.Hls({ enableWorker: true });
+          state.hlsInstance = hls;
+          hls.loadSource(nextUrl);
+          hls.attachMedia(localVid);
+          hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+            localVid.play().catch(() => {
+              localVid.muted = true;
+              localVid.play().catch(() => {});
+            });
+          });
+        } else {
+          localVid.src = nextUrl;
+          localVid.load();
+          localVid.play().catch(() => {
+            localVid.muted = true;
+            localVid.play().catch(() => {});
+          });
+        }
+      });
     }
 
     // Quick Demo button
@@ -5913,6 +6002,7 @@
     try { loadSavedTheme(); } catch (e) { console.error("loadSavedTheme error:", e); }
     try { upgradeControlButtonsUI(); } catch (e) { console.error("upgradeControlButtonsUI error:", e); }
     try {
+      activateSourceTabUI("youtube", { skipStageReset: true });
       updateRoomPrivacyUI();
       refreshUserUI();
       renderQueue();

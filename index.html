@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.16.0" />
+  <link rel="stylesheet" href="styles.css?v=3.17.0" />
 </head>
 <body data-theme="netflix-red">
   <!-- Cinematic Splash Screen -->
@@ -254,7 +254,7 @@
           </div>
 
           <div id="localPlayerWrap" class="player-frame hidden">
-            <video id="localVideoPlayer" controls playsinline></video>
+            <video id="localVideoPlayer" controls playsinline webkit-playsinline preload="auto"></video>
           </div>
 
           <div id="emptyStage" class="empty-stage">
@@ -733,7 +733,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span class="count-badge">v3.16</span>
+            <span class="count-badge">v3.17</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -760,8 +760,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
-  <script src="config.js?v=3.16.0" defer></script>
-  <script src="netmirror-engine.js?v=3.16.0" defer></script>
-  <script src="app.js?v=3.16.0" defer></script>
+  <script src="config.js?v=3.17.0" defer></script>
+  <script src="netmirror-engine.js?v=3.17.0" defer></script>
+  <script src="app.js?v=3.17.0" defer></script>
 </body>
 </html>

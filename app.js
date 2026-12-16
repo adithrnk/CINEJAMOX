@@ -1,10 +1,13 @@
 /* =========================================================
-   CINEJAMOX — Complete Watch Party Engine (v2.4 Pro)
+   CINEJAMOX — Complete Watch Party Engine (v2.5 Sync Pro)
    Fixes:
-   - Universal 16:9 Google Drive / iOS / Android / Desktop playback
-   - Professional SVG transport controls & responsive alignment
-   - Working Play/Pause/Prev/Next/Sync/Fullscreen across all sources
-   - YouTube "Play Next" & "+ Queue" while watching + Queue reordering
+   - True Real-Time Room Sync: Play, Pause, Forward & Backward
+     sync across all room participants (YouTube & Local Video)
+   - No Autoplay on video load (cues paused until anyone clicks Play)
+   - No Tap-to-Unmute overlay; clean native controls
+   - Per-device clientId (works even if same account is on 2 devices)
+   - Latency / drift compensation & infinite-loop protection
+   - Clean Firebase listener cleanup on room switch
    ========================================================= */
 
 (() => {
@@ -12,8 +15,11 @@
   const MAX_USERS = CFG.maxRoomUsers || 4;
   const MAX_LOCAL_BYTES = CFG.maxLocalFileSizeBytes || (3 * 1024 * 1024 * 1024);
 
+  // Unique per-device/tab ID so even same user on iPad + iPhone stays in sync
+  const CLIENT_ID = "c_" + Math.random().toString(36).slice(2, 10) + "_" + Date.now().toString(36);
+
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "Welcome to CINEJAMOX v2.1! Upgraded cinema controls, Play Next queue & cross-device Drive player.", time: "Just now", read: false },
+    { id: "n1", text: "Welcome to CINEJAMOX v2.5! Real-time Play, Pause & Seek sync upgraded for all devices.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Use the single Mic button in chat (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Tap Fullscreen on the bottom-right below the video for clean edge-to-edge viewing on any device.", time: "Today", read: false }
   ];
@@ -34,6 +40,7 @@
 
   // ---------- Application State ----------
   const state = {
+    clientId: CLIENT_ID,
     roomCode: getInitialRoomCode(),
     activeSource: "youtube",
     currentMedia: null,
@@ -62,7 +69,13 @@
     ytReady: false,
     ytFallbackMode: false,
     pendingYtVideo: null,
-    syncSuppress: false,
+    pendingRemoteCmd: null,
+    syncSuppressUntil: 0,
+    lastAppliedPacketKey: "",
+    lastYtPollTime: 0,
+    lastYtPollTs: 0,
+    lastYtState: -1,
+    activeRoomRef: null,
     firebaseAuthActive: false,
     firebaseActive: false,
     isFullscreen: false,
@@ -140,6 +153,27 @@
       .replace(/"/g, "&quot;");
   }
 
+  function isSyncSuppressed() {
+    return Date.now() < state.syncSuppressUntil;
+  }
+
+  function suppressSyncFor(ms = 1200) {
+    state.syncSuppressUntil = Math.max(state.syncSuppressUntil, Date.now() + ms);
+  }
+
+  function isDirectVideoUrl(url) {
+    return /\.(mp4|webm|ogg|m4v)(\?.*)?$/i.test((url || "").trim());
+  }
+
+  function sanitizeMediaForSync(media) {
+    if (!media) return null;
+    return {
+      source: media.source,
+      url: media.url || "",
+      title: media.title || "Untitled Video"
+    };
+  }
+
   // ---------- Upgrade Controls to Sleek Professional SVG UI ----------
   function upgradeControlButtonsUI() {
     const setBtn = (id, icon, label, title, extraClass) => {
@@ -161,19 +195,16 @@
     setBtn("loadMediaBtn", ICONS.play, "Load", "Load Video", "action-btn-aligned");
     setBtn("addQueueBtn", ICONS.plus, "Queue", "Add to Queue", "action-btn-aligned");
 
-    // Ensure exit fullscreen button has crisp SVG
     const exitFs = $("exitFullscreenBtn");
     if (exitFs) {
       exitFs.innerHTML = `${ICONS.exitFullscreen}<span>Exit Fullscreen</span>`;
     }
 
-    // Re-structure transport-bar cleanly so Fullscreen sits on bottom-right side
     const transportBar = document.querySelector(".transport-bar");
     const leftGroup = transportBar?.querySelector(".transport-left");
     const rightGroup = transportBar?.querySelector(".transport-right");
     const fsBtn = $("fullscreenBtn");
     if (transportBar && leftGroup && rightGroup && fsBtn) {
-      // Order primary playback buttons cleanly in leftGroup
       const prevBtn = $("prevEpBtn");
       const playBtn = $("syncPlayBtn");
       const pauseBtn = $("syncPauseBtn");
@@ -186,11 +217,9 @@
       if (nextBtn) leftGroup.appendChild(nextBtn);
       if (syncBtn) leftGroup.appendChild(syncBtn);
 
-      // Anchor Fullscreen cleanly at the far right of rightGroup
       rightGroup.appendChild(fsBtn);
     }
 
-    // Upgrade Auto-Next checkbox wrapper for switch styling
     const autoToggle = $("autoPlayNextToggle");
     if (autoToggle && autoToggle.parentElement) {
       autoToggle.parentElement.classList.add("pro-switch-wrap");
@@ -201,8 +230,9 @@
 
   function updateTransportStateForSource() {
     const src = state.currentMedia?.source || state.activeSource;
-    const isGdrive = src === "gdrive";
-    const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(src);
+    const isDirect = state.currentMedia?.url && isDirectVideoUrl(state.currentMedia.url);
+    const isGdrive = src === "gdrive" && !isDirect;
+    const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(src) && !isDirect;
     const stage = $("playerStage");
     const transportBar = document.querySelector(".transport-bar");
     const playBtn = $("syncPlayBtn");
@@ -245,7 +275,22 @@
   }
 
   // ---------- Firebase & Local Sync Engine ----------
+  function detachFirebaseRoomListeners() {
+    if (state.activeRoomRef) {
+      try {
+        state.activeRoomRef.child("participants").off();
+        state.activeRoomRef.child("messages").off();
+        state.activeRoomRef.child("playback").off();
+        state.activeRoomRef.child("queue").off();
+        state.activeRoomRef.child("control").off();
+      } catch {}
+      state.activeRoomRef = null;
+    }
+  }
+
   function initSyncBackend() {
+    detachFirebaseRoomListeners();
+
     try {
       if (state.channel) state.channel.close();
       state.channel = new BroadcastChannel("cinejamox_room_" + state.roomCode);
@@ -301,6 +346,7 @@
   function bindFirebaseRoomListeners() {
     if (!state.firebaseActive || !state.db) return;
     const roomRef = state.db.ref("rooms/" + state.roomCode);
+    state.activeRoomRef = roomRef;
 
     roomRef.child("participants").on("value", (snap) => {
       state.participants = snap.val() || {};
@@ -323,7 +369,9 @@
 
     roomRef.child("playback").on("value", (snap) => {
       const data = snap.val();
-      if (!data || data.sender === state.user.uid) return;
+      if (!data) return;
+      if (data.clientId && data.clientId === state.clientId) return;
+      if (!data.clientId && data.sender === state.user.uid) return;
       applyRemotePlayback(data);
     });
 
@@ -345,7 +393,18 @@
   }
 
   function broadcastEvent(payload) {
-    const packet = { ...payload, sender: state.user.uid, ts: Date.now() };
+    const packet = {
+      ...payload,
+      sender: state.user.uid,
+      senderName: state.user.name,
+      clientId: state.clientId,
+      ts: Date.now()
+    };
+
+    if (payload.type === "playback" && !packet.media && state.currentMedia) {
+      packet.media = sanitizeMediaForSync(state.currentMedia);
+    }
+
     if (state.channel) {
       try { state.channel.postMessage(packet); } catch {}
     }
@@ -360,7 +419,10 @@
   }
 
   function handleIncomingSyncEvent(packet) {
-    if (!packet || packet.sender === state.user.uid) return;
+    if (!packet) return;
+    if (packet.clientId && packet.clientId === state.clientId) return;
+    if (!packet.clientId && packet.sender === state.user.uid) return;
+
     if (packet.type === "presence") {
       state.participants[packet.user.uid] = packet.user;
       renderParticipants();
@@ -453,11 +515,9 @@
     const pill = document.createElement("div");
     pill.className = "fs-chat-slide-item";
 
-    // Distribute across 2 clean top lanes so simultaneous messages don't overlap
     const lane = overlay.children.length % 2;
     pill.style.top = `${lane * 44}px`;
 
-    // Comfortable reading speed: longer messages slide slower (11s to 18s)
     const textLen = (msg.text || "").length;
     const durationSec = Math.min(18, Math.max(11, 10 + Math.round(textLen * 0.12)));
     pill.style.animationDuration = `${durationSec}s`;
@@ -470,7 +530,6 @@
 
     overlay.appendChild(pill);
     pill.addEventListener("animationend", () => pill.remove(), { once: true });
-    // Safety cleanup in case animationend is skipped
     setTimeout(() => { if (pill.parentNode) pill.remove(); }, (durationSec + 1) * 1000);
   }
 
@@ -551,7 +610,17 @@
       if (state.playHistory.length > 20) state.playHistory.shift();
     }
 
-    state.currentMedia = media;
+    // No autoplay by default on fresh load; only play if explicitly true (e.g. remote sync playing)
+    const shouldPlay = media.playing === true;
+    const startTime = typeof media.time === "number" ? media.time : 0;
+
+    state.currentMedia = { ...media, time: startTime, playing: shouldPlay };
+    state.lastYtPollTime = startTime;
+    state.lastYtPollTs = Date.now();
+    state.lastYtState = -1;
+
+    suppressSyncFor(1400);
+
     $("emptyStage").classList.add("hidden");
     $("nowPlayingSource").textContent = (media.source || "VIDEO").toUpperCase();
     $("nowPlayingTitle").textContent = media.title || media.url || "Untitled Video";
@@ -568,6 +637,8 @@
     const localVid = $("localVideoPlayer");
     if (localVid) localVid.pause();
 
+    const useHtml5Video = media.source === "local" || isDirectVideoUrl(media.url);
+
     if (media.source === "youtube") {
       const videoId = extractYouTubeId(media.url);
       if (!videoId) {
@@ -575,13 +646,15 @@
         return;
       }
       $("youtubePlayerWrap").classList.remove("hidden");
-      loadYouTubeVideo(videoId, media.time || 0, media.playing !== false);
-    } else if (media.source === "local") {
+      loadYouTubeVideo(videoId, startTime, shouldPlay);
+    } else if (useHtml5Video) {
       $("localPlayerWrap").classList.remove("hidden");
-      if (media.objectUrl && localVid) {
-        localVid.src = media.objectUrl;
-        localVid.currentTime = media.time || 0;
-        if (media.playing !== false) localVid.play().catch(() => {});
+      const srcUrl = media.source === "local" ? media.objectUrl : media.url;
+      if (srcUrl && localVid) {
+        if (localVid.src !== srcUrl) localVid.src = srcUrl;
+        localVid.currentTime = startTime;
+        if (shouldPlay) localVid.play().catch(() => {});
+        else localVid.pause();
       }
     } else {
       $("iframePlayerWrap").classList.remove("hidden");
@@ -614,24 +687,30 @@
       broadcastEvent({
         type: "playback",
         action: "load",
-        media: { ...media, objectUrl: null },
-        time: media.time || 0,
-        playing: media.playing !== false
+        media: sanitizeMediaForSync(media),
+        time: startTime,
+        playing: shouldPlay
       });
     }
   }
 
-  function loadYouTubeVideo(videoId, startSeconds = 0, autoplay = true) {
+  function loadYouTubeVideo(videoId, startSeconds = 0, autoplay = false) {
     if (window.YT && window.YT.Player) {
       state.ytFallbackMode = false;
-      if (state.ytPlayer && typeof state.ytPlayer.loadVideoById === "function") {
-        state.ytPlayer.loadVideoById({ videoId, startSeconds });
-        if (!autoplay) setTimeout(() => state.ytPlayer.pauseVideo(), 400);
-      } else if (state.ytPlayer) {
+      if (state.ytPlayer && state.ytReady) {
+        suppressSyncFor(1400);
+        if (autoplay && typeof state.ytPlayer.loadVideoById === "function") {
+          state.ytPlayer.loadVideoById({ videoId, startSeconds });
+        } else if (typeof state.ytPlayer.cueVideoById === "function") {
+          state.ytPlayer.cueVideoById({ videoId, startSeconds });
+        } else if (typeof state.ytPlayer.loadVideoById === "function") {
+          state.ytPlayer.loadVideoById({ videoId, startSeconds });
+          setTimeout(() => { try { state.ytPlayer.pauseVideo(); } catch {} }, 350);
+        }
+      } else if (state.ytPlayer && !state.ytReady) {
         state.pendingYtVideo = { videoId, startSeconds, autoplay };
       } else {
         state.pendingYtVideo = null;
-        // Clear any fallback iframe before mounting YT.Player
         const ytEl = $("youtubePlayer");
         if (ytEl && ytEl.tagName !== "IFRAME") ytEl.innerHTML = "";
         state.ytPlayer = new YT.Player("youtubePlayer", {
@@ -653,28 +732,149 @@
               if (state.pendingYtVideo) {
                 const pending = state.pendingYtVideo;
                 state.pendingYtVideo = null;
-                e.target.loadVideoById({ videoId: pending.videoId, startSeconds: pending.startSeconds });
-                if (!pending.autoplay) setTimeout(() => e.target.pauseVideo(), 400);
+                suppressSyncFor(1400);
+                if (pending.autoplay) {
+                  e.target.loadVideoById({ videoId: pending.videoId, startSeconds: pending.startSeconds });
+                } else {
+                  e.target.cueVideoById({ videoId: pending.videoId, startSeconds: pending.startSeconds });
+                }
               } else if (autoplay) {
+                suppressSyncFor(1000);
+                if (startSeconds > 0) e.target.seekTo(startSeconds, true);
                 e.target.playVideo();
               }
+
+              // Execute any remote playback command that arrived while YT player was initializing
+              if (state.pendingRemoteCmd) {
+                const cmd = state.pendingRemoteCmd;
+                state.pendingRemoteCmd = null;
+                applyRemotePlayback(cmd);
+              }
             },
-            onStateChange: (e) => {
-              if (e.data === YT.PlayerState.ENDED) handleMediaEnded();
-            }
+            onStateChange: handleYouTubeStateChange
           }
         });
       }
     } else {
-      // Queue for YT API ready & also mount JS-API-enabled fallback iframe immediately
       state.pendingYtVideo = { videoId, startSeconds, autoplay };
       state.ytFallbackMode = true;
       $("youtubePlayer").innerHTML = `<iframe id="ytFallbackIframe" width="100%" height="100%" src="https://www.youtube.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&playsinline=1&enablejsapi=1&rel=0&start=${Math.floor(startSeconds)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
     }
   }
 
+  function handleYouTubeStateChange(e) {
+    const st = e.data;
+    state.lastYtState = st;
+
+    if (st === YT.PlayerState.ENDED) {
+      handleMediaEnded();
+      return;
+    }
+
+    // Ignore state transitions triggered by remote sync updates
+    if (isSyncSuppressed()) {
+      try {
+        state.lastYtPollTime = state.ytPlayer.getCurrentTime() || 0;
+        state.lastYtPollTs = Date.now();
+      } catch {}
+      return;
+    }
+
+    if (!state.currentMedia || state.currentMedia.source !== "youtube") return;
+
+    const currentTime = getCurrentPlaybackTime();
+    state.lastYtPollTime = currentTime;
+    state.lastYtPollTs = Date.now();
+
+    if (st === YT.PlayerState.PLAYING) {
+      if (!canControlPlayback()) {
+        suppressSyncFor(900);
+        try { state.ytPlayer.pauseVideo(); } catch {}
+        return;
+      }
+      state.currentMedia.playing = true;
+      state.currentMedia.time = currentTime;
+      broadcastEvent({
+        type: "playback",
+        action: "play",
+        media: sanitizeMediaForSync(state.currentMedia),
+        time: currentTime,
+        playing: true
+      });
+    } else if (st === YT.PlayerState.PAUSED) {
+      if (!canControlPlayback()) return;
+      state.currentMedia.playing = false;
+      state.currentMedia.time = currentTime;
+      broadcastEvent({
+        type: "playback",
+        action: "pause",
+        media: sanitizeMediaForSync(state.currentMedia),
+        time: currentTime,
+        playing: false
+      });
+    }
+  }
+
+  // Detect Forward / Backward seeking inside YouTube player (both while playing & paused)
+  function startYouTubeSeekWatcher() {
+    setInterval(() => {
+      if (!state.currentMedia || state.currentMedia.source !== "youtube") return;
+      if (!state.ytPlayer || !state.ytReady || typeof state.ytPlayer.getCurrentTime !== "function") return;
+      if (isSyncSuppressed()) {
+        try {
+          state.lastYtPollTime = state.ytPlayer.getCurrentTime() || 0;
+          state.lastYtPollTs = Date.now();
+        } catch {}
+        return;
+      }
+
+      try {
+        const now = Date.now();
+        const curTime = state.ytPlayer.getCurrentTime() || 0;
+        const pState = state.ytPlayer.getPlayerState();
+        const elapsed = (now - (state.lastYtPollTs || now)) / 1000;
+
+        if (pState === YT.PlayerState.PLAYING) {
+          const expected = state.lastYtPollTime + elapsed;
+          const diff = Math.abs(curTime - expected);
+          if (diff > 1.8 && elapsed < 5) {
+            if (canControlPlayback()) {
+              state.currentMedia.time = curTime;
+              state.currentMedia.playing = true;
+              broadcastEvent({
+                type: "playback",
+                action: "seek",
+                media: sanitizeMediaForSync(state.currentMedia),
+                time: curTime,
+                playing: true
+              });
+            }
+          }
+        } else if (pState === YT.PlayerState.PAUSED) {
+          const diff = Math.abs(curTime - state.lastYtPollTime);
+          if (diff > 1.0) {
+            if (canControlPlayback()) {
+              state.currentMedia.time = curTime;
+              state.currentMedia.playing = false;
+              broadcastEvent({
+                type: "playback",
+                action: "seek",
+                media: sanitizeMediaForSync(state.currentMedia),
+                time: curTime,
+                playing: false
+              });
+            }
+          }
+        }
+
+        state.lastYtPollTime = curTime;
+        state.lastYtPollTs = now;
+      } catch {}
+    }, 500);
+  }
+
   window.onYouTubeIframeAPIReady = () => {
-    state.ytReady = true;
+    state.ytReady = false;
     if (state.pendingYtVideo && state.currentMedia?.source === "youtube" && !state.ytPlayer) {
       const p = state.pendingYtVideo;
       state.pendingYtVideo = null;
@@ -697,34 +897,70 @@
     if (state.currentMedia?.source === "youtube" && state.ytPlayer?.getCurrentTime) {
       try { return state.ytPlayer.getCurrentTime() || 0; } catch { return 0; }
     }
-    if (state.currentMedia?.source === "local") {
+    if (state.currentMedia?.source === "local" || isDirectVideoUrl(state.currentMedia?.url)) {
       return $("localVideoPlayer")?.currentTime || 0;
     }
     return 0;
   }
 
   function applyRemotePlayback(packet) {
-    state.syncSuppress = true;
-    try {
-      if (packet.action === "load" && packet.media) {
-        if (packet.media.source === "local" && !state.localObjectUrl) {
-          showToast(`Host loaded local file "${packet.media.title}". Select the same file locally to sync!`);
+    if (!packet) return;
+
+    // Deduplicate identical packets
+    const packetKey = `${packet.clientId || packet.sender}_${packet.action}_${packet.ts}`;
+    if (packetKey === state.lastAppliedPacketKey) return;
+    state.lastAppliedPacketKey = packetKey;
+
+    // Calculate network latency compensation for active playback
+    const isPlayingState = packet.action === "play" || (packet.action === "seek" && packet.playing === true) || (packet.action === "load" && packet.playing === true);
+    const rawTime = typeof packet.time === "number" ? packet.time : 0;
+    const latencySec = isPlayingState && packet.ts ? Math.max(0, (Date.now() - packet.ts) / 1000) : 0;
+    const targetTime = rawTime + (latencySec < 3600 ? latencySec : 0);
+
+    suppressSyncFor(1400);
+
+    // If packet includes a different media than what we have loaded, load it first
+    const incomingMedia = packet.media;
+    const mediaMismatch = incomingMedia && (
+      !state.currentMedia ||
+      state.currentMedia.url !== incomingMedia.url ||
+      state.currentMedia.source !== incomingMedia.source
+    );
+
+    if (packet.action === "load" || mediaMismatch) {
+      if (incomingMedia) {
+        if (incomingMedia.source === "local" && !state.localObjectUrl) {
+          showToast(`Room loaded local file "${incomingMedia.title}". Select the same file locally to sync!`);
         } else {
-          loadMedia({ ...packet.media, objectUrl: state.localObjectUrl, time: packet.time, playing: packet.playing }, false);
+          loadMedia({
+            ...incomingMedia,
+            objectUrl: state.localObjectUrl,
+            time: targetTime,
+            playing: isPlayingState
+          }, false);
         }
-      } else if (packet.action === "play") {
-        seekAndPlay(packet.time || 0, true, false);
-      } else if (packet.action === "pause") {
-        seekAndPlay(packet.time || 0, false, false);
-      } else if (packet.action === "reloadEmbed" && state.currentMedia) {
-        loadMedia(state.currentMedia, false, false);
       }
-    } finally {
-      setTimeout(() => { state.syncSuppress = false; }, 400);
+      return;
+    }
+
+    // If YouTube player is still initializing, queue this command for onReady
+    if (state.currentMedia?.source === "youtube" && !state.ytReady && !state.ytFallbackMode) {
+      state.pendingRemoteCmd = packet;
+      return;
+    }
+
+    if (packet.action === "play") {
+      seekAndPlay(targetTime, true, false, true);
+    } else if (packet.action === "pause") {
+      seekAndPlay(rawTime, false, false, true);
+    } else if (packet.action === "seek") {
+      seekAndPlay(isPlayingState ? targetTime : rawTime, isPlayingState, false, true);
+    } else if (packet.action === "reloadEmbed" && state.currentMedia) {
+      loadMedia(state.currentMedia, false, false);
     }
   }
 
-  function seekAndPlay(time, play, userInitiated = true) {
+  function seekAndPlay(time, play, userInitiated = true, forceSeek = false) {
     if (!state.currentMedia) {
       if (userInitiated) showToast("Load a video first to use playback controls.");
       return false;
@@ -732,21 +968,33 @@
 
     if (state.currentMedia.source === "youtube") {
       if (state.ytPlayer && typeof state.ytPlayer.playVideo === "function") {
-        if (typeof time === "number" && time > 0) state.ytPlayer.seekTo(time, true);
+        if (typeof time === "number" && time >= 0) {
+          const cur = getCurrentPlaybackTime();
+          if (forceSeek || Math.abs(cur - time) > 0.7) {
+            state.ytPlayer.seekTo(time, true);
+          }
+        }
         play ? state.ytPlayer.playVideo() : state.ytPlayer.pauseVideo();
+        state.lastYtPollTime = typeof time === "number" ? time : getCurrentPlaybackTime();
+        state.lastYtPollTs = Date.now();
         return true;
       }
       if (state.ytFallbackMode) {
+        if (typeof time === "number" && time >= 0) {
+          postYtFallbackCommand("seekTo", [time, true]);
+        }
         postYtFallbackCommand(play ? "playVideo" : "pauseVideo");
         return true;
       }
       return false;
     }
 
-    if (state.currentMedia.source === "local") {
+    if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
       const v = $("localVideoPlayer");
       if (!v) return false;
-      if (typeof time === "number" && Math.abs(v.currentTime - time) > 1.2) v.currentTime = time;
+      if (typeof time === "number" && time >= 0 && (forceSeek || Math.abs(v.currentTime - time) > 0.7)) {
+        v.currentTime = time;
+      }
       play ? v.play().catch(() => {}) : v.pause();
       return true;
     }
@@ -763,7 +1011,7 @@
       const next = state.queue.shift();
       renderQueue();
       broadcastEvent({ type: "queue", queue: state.queue });
-      loadMedia(next, true);
+      loadMedia({ ...next, playing: true }, true);
       showToast(`Playing Next: ${next.title}`);
       return true;
     }
@@ -773,8 +1021,8 @@
   function playPreviousFromHistory() {
     if (state.playHistory.length > 0) {
       const prev = state.playHistory.pop();
-      loadMedia(prev, true, false);
-      showToast(`Playing Previous: ${prev.title}`);
+      loadMedia({ ...prev, playing: false }, true, false);
+      showToast(`Loaded Previous: ${prev.title}`);
       return true;
     }
     showToast("No previous video in history.");
@@ -819,7 +1067,7 @@
         </div>
         <div class="queue-item-actions">
           ${idx > 0 ? `<button type="button" class="btn btn-ghost btn-xs q-up" title="Move to Play Next">↑</button>` : ""}
-          <button type="button" class="btn btn-primary btn-xs q-play" title="Play Now">▶</button>
+          <button type="button" class="btn btn-primary btn-xs q-play" title="Load Now">▶</button>
           <button type="button" class="btn btn-ghost btn-xs q-del" title="Remove">✕</button>
         </div>
       `;
@@ -840,7 +1088,7 @@
         state.queue.splice(idx, 1);
         renderQueue();
         broadcastEvent({ type: "queue", queue: state.queue });
-        loadMedia(item, true);
+        loadMedia({ ...item, playing: false }, true);
       };
 
       row.querySelector(".q-del").onclick = () => {
@@ -972,7 +1220,7 @@
     const directId = extractYouTubeId(query);
     if (directId) {
       if (!canControlPlayback()) return;
-      loadMedia({ source: "youtube", url: `https://www.youtube.com/watch?v=${directId}`, title: query }, true);
+      loadMedia({ source: "youtube", url: `https://www.youtube.com/watch?v=${directId}`, title: query, playing: false }, true);
       hideYtResults();
       return;
     }
@@ -1040,7 +1288,7 @@
           <div class="yt-card-title">${escapeHtml(item.title)}</div>
           <div class="yt-card-channel">${escapeHtml(item.channel)}</div>
           <div class="yt-card-actions">
-            <button type="button" class="btn btn-primary btn-xs yt-play-now" title="Play Now">${ICONS.play}<span>Play</span></button>
+            <button type="button" class="btn btn-primary btn-xs yt-play-now" title="Load in Room">${ICONS.play}<span>Load</span></button>
             <button type="button" class="btn btn-ghost btn-xs yt-play-next" title="Play Next">${ICONS.playNext}<span>Next</span></button>
             <button type="button" class="btn btn-ghost btn-xs yt-add-queue" title="Add to Queue">${ICONS.plus}<span>Queue</span></button>
           </div>
@@ -1050,20 +1298,21 @@
       const mediaObj = {
         source: "youtube",
         url: `https://www.youtube.com/watch?v=${item.id}`,
-        title: item.title
+        title: item.title,
+        playing: false
       };
 
-      const playThisVideo = () => {
+      const loadThisVideo = () => {
         if (!canControlPlayback()) return;
         loadMedia(mediaObj, true);
         hideYtResults();
         $("playerStage")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
       };
 
-      card.onclick = playThisVideo;
+      card.onclick = loadThisVideo;
       card.querySelector(".yt-play-now").onclick = (e) => {
         e.stopPropagation();
-        playThisVideo();
+        loadThisVideo();
       };
       card.querySelector(".yt-play-next").onclick = (e) => {
         e.stopPropagation();
@@ -1378,6 +1627,7 @@
     $("shareRoomUrlInput").value = url.toString();
     state.participants = {};
     state.messages = [];
+    state.lastAppliedPacketKey = "";
     initSyncBackend();
     pushChatMessage(`${state.user.name} joined room ${clean}`, true);
     showToast(`Switched to room ${clean}`);
@@ -1457,7 +1707,7 @@
         searchYouTubeInRoom();
         return;
       }
-      loadMedia({ source: state.activeSource, url: val, title: val }, true);
+      loadMedia({ source: state.activeSource, url: val, title: val, playing: false }, true);
     };
 
     $("addQueueBtn").onclick = () => {
@@ -1533,7 +1783,7 @@
       }
     });
 
-    // Local 3GB File Upload
+    // Local 3GB File Upload + Full Play/Pause/Seek Sync Listeners
     $("localFileInput").onchange = (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -1545,14 +1795,57 @@
       state.localObjectUrl = URL.createObjectURL(file);
       const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
       $("localFileMeta").textContent = `${file.name} (${sizeMb} MB) — Ready`;
-      loadMedia({ source: "local", title: file.name, objectUrl: state.localObjectUrl }, true);
+      loadMedia({ source: "local", title: file.name, objectUrl: state.localObjectUrl, playing: false }, true);
     };
 
-    $("localVideoPlayer").addEventListener("ended", handleMediaEnded);
+    const localVid = $("localVideoPlayer");
+    if (localVid) {
+      localVid.addEventListener("play", () => {
+        if (isSyncSuppressed()) return;
+        if (!canControlPlayback()) {
+          suppressSyncFor(800);
+          localVid.pause();
+          return;
+        }
+        broadcastEvent({
+          type: "playback",
+          action: "play",
+          media: sanitizeMediaForSync(state.currentMedia),
+          time: localVid.currentTime || 0,
+          playing: true
+        });
+      });
+
+      localVid.addEventListener("pause", () => {
+        if (isSyncSuppressed() || localVid.ended) return;
+        if (!canControlPlayback()) return;
+        broadcastEvent({
+          type: "playback",
+          action: "pause",
+          media: sanitizeMediaForSync(state.currentMedia),
+          time: localVid.currentTime || 0,
+          playing: false
+        });
+      });
+
+      localVid.addEventListener("seeked", () => {
+        if (isSyncSuppressed()) return;
+        if (!canControlPlayback()) return;
+        broadcastEvent({
+          type: "playback",
+          action: "seek",
+          media: sanitizeMediaForSync(state.currentMedia),
+          time: localVid.currentTime || 0,
+          playing: !localVid.paused
+        });
+      });
+
+      localVid.addEventListener("ended", handleMediaEnded);
+    }
 
     // Quick Demo button
     $("quickDemoYtBtn").onclick = () => {
-      loadMedia({ source: "youtube", url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", title: "Big Buck Bunny — 4K Cinema Demo" }, true);
+      loadMedia({ source: "youtube", url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", title: "Big Buck Bunny — 4K Cinema Demo", playing: false }, true);
     };
 
     // Transport Controls (Fully functional across YouTube, Local, Queue & Embeds)
@@ -1560,9 +1853,16 @@
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to play.");
       const t = getCurrentPlaybackTime();
-      const handled = seekAndPlay(t, true, true);
+      suppressSyncFor(900);
+      const handled = seekAndPlay(t, true, true, false);
       if (handled) {
-        broadcastEvent({ type: "playback", action: "play", time: t });
+        broadcastEvent({
+          type: "playback",
+          action: "play",
+          media: sanitizeMediaForSync(state.currentMedia),
+          time: t,
+          playing: true
+        });
         showToast("Playing & synced for everyone");
       }
     };
@@ -1571,9 +1871,16 @@
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to pause.");
       const t = getCurrentPlaybackTime();
-      const handled = seekAndPlay(t, false, true);
+      suppressSyncFor(900);
+      const handled = seekAndPlay(t, false, true, false);
       if (handled) {
-        broadcastEvent({ type: "playback", action: "pause", time: t });
+        broadcastEvent({
+          type: "playback",
+          action: "pause",
+          media: sanitizeMediaForSync(state.currentMedia),
+          time: t,
+          playing: false
+        });
         showToast("Paused for everyone");
       }
     };
@@ -1581,16 +1888,30 @@
     $("forceSyncBtn").onclick = () => {
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("No active video to sync.");
-      const isEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source);
+      const isDirect = isDirectVideoUrl(state.currentMedia.url);
+      const isEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source) && !isDirect;
       if (isEmbed) {
-        broadcastEvent({ type: "playback", action: "reloadEmbed" });
+        broadcastEvent({ type: "playback", action: "reloadEmbed", media: sanitizeMediaForSync(state.currentMedia) });
         loadMedia(state.currentMedia, false, false);
         showToast("Reloaded & synced Drive/Embed video for all viewers");
         return;
       }
       const t = getCurrentPlaybackTime();
-      seekAndPlay(t, true, false);
-      broadcastEvent({ type: "playback", action: "play", time: t });
+      let isPlayingNow = true;
+      if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
+        isPlayingNow = state.ytPlayer.getPlayerState() === YT.PlayerState.PLAYING;
+      } else if ($("localVideoPlayer")) {
+        isPlayingNow = !$("localVideoPlayer").paused;
+      }
+      suppressSyncFor(900);
+      seekAndPlay(t, isPlayingNow, false, true);
+      broadcastEvent({
+        type: "playback",
+        action: isPlayingNow ? "play" : "pause",
+        media: sanitizeMediaForSync(state.currentMedia),
+        time: t,
+        playing: isPlayingNow
+      });
       showToast(`Synced all room viewers to ${formatTime(t)}`);
     };
 
@@ -1824,7 +2145,8 @@
     setInterval(() => {
       const clockEl = $("roomClockDisplay");
       if (clockEl) {
-        const isEmbed = state.currentMedia && ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source);
+        const isDirect = state.currentMedia && isDirectVideoUrl(state.currentMedia.url);
+        const isEmbed = state.currentMedia && ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source) && !isDirect;
         clockEl.textContent = isEmbed ? "DRIVE" : formatTime(getCurrentPlaybackTime());
       }
       state.sessionSeconds += 1;
@@ -1852,6 +2174,7 @@
     bindEvents();
     initSyncBackend();
     startTimers();
+    startYouTubeSeekWatcher();
     pushChatMessage(`Welcome to room ${state.roomCode}. Up to ${MAX_USERS} viewers supported.`, true);
   }
 

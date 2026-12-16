@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.3.0";
+  const APP_BUILD_VERSION = "3.3.1";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -832,9 +832,18 @@
       }
     };
 
+    const MAINT_RESET_EPOCH = 1797406475000;
     const handleMaintSnap = (snap) => {
       const m = snap.val();
       if (!m) return;
+      if (m.enabled && (!m.updatedAt || Number(m.updatedAt) < MAINT_RESET_EPOCH)) {
+        state.maintenanceMode = false;
+        applyMaintenanceOverlay();
+        const resetPayload = { enabled: false, updatedBy: "v3.3.1-reset", updatedAt: Date.now() };
+        state.db.ref("global/maintenance").set(resetPayload).catch(() => {});
+        state.db.ref("rooms/__site_global__/maintenance").set(resetPayload).catch(() => {});
+        return;
+      }
       state.maintenanceMode = !!(m && m.enabled);
       applyMaintenanceOverlay();
       const sw = $("adminMaintenanceToggle");
@@ -1064,9 +1073,15 @@
       if (!ctrl) return;
       state.hostLocked = !!ctrl.hostLocked;
       state.chatLocked = !!ctrl.chatLocked;
-      if (typeof ctrl.maintenanceMode === "boolean" && ctrl.maintenanceMode !== state.maintenanceMode) {
-        state.maintenanceMode = ctrl.maintenanceMode;
-        applyMaintenanceOverlay();
+      if (typeof ctrl.maintenanceMode === "boolean") {
+        if (ctrl.maintenanceMode && (!ctrl.maintenanceUpdatedAt || Number(ctrl.maintenanceUpdatedAt) < 1797406475000)) {
+          state.maintenanceMode = false;
+          applyMaintenanceOverlay();
+          roomRef.child("control").update({ maintenanceMode: false, maintenanceUpdatedAt: Date.now() }).catch(() => {});
+        } else if (ctrl.maintenanceMode !== state.maintenanceMode) {
+          state.maintenanceMode = ctrl.maintenanceMode;
+          applyMaintenanceOverlay();
+        }
       }
       if ($("hostLockToggle")) $("hostLockToggle").checked = state.hostLocked;
       if ($("chatLockToggle")) $("chatLockToggle").checked = state.chatLocked;

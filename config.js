@@ -24,7 +24,7 @@ window.CINEJAMOX_CONFIG = {
     enabled: true,
     apiKey: "AIzaSyDoER_XSOD0MhtM1oKAzTjl80JwrzDGfvs",
     authDomain: "jamoxcine.firebaseapp.com",
-    databaseURL: "",
+    databaseURL: "https://jamoxcine-default-rtdb.firebaseio.com",
     projectId: "jamoxcine",
     storageBucket: "jamoxcine.firebasestorage.app",
     messagingSenderId: "510630094974",

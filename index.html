@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.17.0" />
+  <link rel="stylesheet" href="styles.css?v=3.21.0" />
 </head>
 <body data-theme="netflix-red">
   <!-- Cinematic Splash Screen -->
@@ -193,6 +193,8 @@
                 <span class="nm-subtitle">Select any Movie or Web Series to play in Theater</span>
               </div>
               <div class="netmirror-actions">
+                <button type="button" id="nmRefreshCatalogBtn" class="btn btn-ghost btn-xs" title="Refresh live NetMirror catalog">🔄 Refresh</button>
+                <button type="button" id="nmBackendBtn" class="btn btn-ghost btn-xs" title="Backend Worker Server Status (One-Time Owner Setup)">⚡ Server</button>
                 <button type="button" id="nmLoginBtn" class="btn btn-ghost btn-xs" title="Optional NetMirror Account Sign-In">🔐 Login</button>
                 <button type="button" id="nmClosePanelBtn" class="btn btn-ghost btn-xs" title="Close selection panel">✕</button>
               </div>
@@ -207,11 +209,15 @@
               <button type="button" id="nmSearchBtn" class="btn btn-primary btn-sm">🔍 Search</button>
             </div>
 
-            <!-- NetMirror Category Filter Pills -->
+            <!-- NetMirror Category & Platform Filter Pills -->
             <div class="nm-category-tabs" id="nmCategoryTabs" role="tablist">
               <button type="button" class="nm-cat-btn active" data-nm-cat="all">🏠 Home</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="movies">🎞️ Movies</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="series">📺 Web Series</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="docs">🎥 Documentaries</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="netflix">🔴 Netflix</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="prime">🔵 Prime Video</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="hotstar">✨ Hotstar</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="top10">🔥 Top 10</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="malayalam">🌴 Malayalam</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="tamil">🎬 Tamil</button>
@@ -431,6 +437,38 @@
         <div class="privacy-notice-box">
           <strong>🛡️ Zero-Trace Privacy Protection:</strong> Every room uses a unique cryptographic ID and AES-256-GCM end-to-end encryption. When the creator exits—or if inactive/empty for <strong>10 minutes</strong>—the room auto-disbands and permanently deletes all chats &amp; playback data.
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NetMirror One-Time Backend Proxy Setup Modal (Owner Only — Viewers Never Paste Links) -->
+  <div id="nmBackendModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="source-badge">NETMIRROR LIVE SERVER</span>
+          <h2>One-Time Backend Proxy Setup</h2>
+        </div>
+        <button type="button" class="icon-btn close-modal" data-close="nmBackendModal">✕</button>
+      </div>
+      <div class="stack-form">
+        <div class="privacy-notice-box" id="nmBackendStatusBox">
+          <strong>⚡ GitHub Pages + Cloudflare Worker (Zero Link-Pasting):</strong><br/>
+          Viewers never paste movie links. To load live NetMirror movies, posters &amp; HLS streams directly in your HTML5 player on GitHub Pages without browser CORS blocks:<br/>
+          1) Paste <code>cloudflare-worker.js</code> into <strong>Cloudflare Workers</strong> (Free — 100k req/day) and Deploy.<br/>
+          2) Enter your Worker URL once below (or set <code>netmirror.proxyApiBase</code> in <code>config.js</code>).
+        </div>
+
+        <form id="nmProxyConfigForm" class="stack-form">
+          <label>
+            <span>Cloudflare Worker URL (Saved Once for One-Click Playback)</span>
+            <input type="url" id="nmProxyBaseInput" placeholder="https://cinejamox-proxy.yourname.workers.dev" autocomplete="off" />
+          </label>
+          <div class="row-gap">
+            <button type="submit" class="btn btn-primary full-width">🔌 Connect &amp; Sync Live Catalog</button>
+            <button type="button" id="nmClearProxyBtn" class="btn btn-ghost btn-sm">Reset</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>
@@ -733,7 +771,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span class="count-badge">v3.17</span>
+            <span class="count-badge">v3.21</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -760,8 +798,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
-  <script src="config.js?v=3.17.0" defer></script>
-  <script src="netmirror-engine.js?v=3.17.0" defer></script>
-  <script src="app.js?v=3.17.0" defer></script>
+  <script src="config.js?v=3.21.0" defer></script>
+  <script src="netmirror-engine.js?v=3.21.0" defer></script>
+  <script src="app.js?v=3.21.0" defer></script>
 </body>
 </html>

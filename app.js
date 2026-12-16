@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.17.0";
+  const APP_BUILD_VERSION = "3.21.0";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -631,11 +631,13 @@
   }
 
   function isDirectVideoUrl(url) {
-    return /\.(mp4|webm|ogg|m4v|m3u8)(\?.*)?$/i.test((url || "").trim());
+    const u = (url || "").trim();
+    return /\.(mp4|webm|ogg|m4v|m3u8)(\?.*)?$/i.test(u) || /\/hls\?url=/i.test(u);
   }
 
   function isHlsStreamUrl(url) {
-    return /\.m3u8(\?.*)?$/i.test((url || "").trim());
+    const u = (url || "").trim();
+    return /\.m3u8(\?.*)?$/i.test(u) || /\/hls\?url=.*(?:\.m3u8|%2Em3u8)/i.test(u);
   }
 
   function sanitizeMediaForSync(media) {
@@ -1392,7 +1394,7 @@
       if (m.enabled && (!m.updatedAt || Number(m.updatedAt) < MAINT_RESET_EPOCH)) {
         state.maintenanceMode = false;
         applyMaintenanceOverlay();
-        const resetPayload = { enabled: false, updatedBy: "v3.17.0-reset", updatedAt: Date.now() };
+        const resetPayload = { enabled: false, updatedBy: "v3.21.0-reset", updatedAt: Date.now() };
         state.db.ref("global/maintenance").set(resetPayload).catch(() => {});
         state.db.ref("rooms/__site_global__/maintenance").set(resetPayload).catch(() => {});
         return;
@@ -1585,7 +1587,7 @@
     $("localPlayerWrap")?.classList.add("hidden");
     $("ottFallbackBanner")?.classList.add("hidden");
     $("emptyStage")?.classList.remove("hidden");
-    if ($("nowPlayingTitle")) $("nowPlayingTitle").textContent = "Ready to Watch — Paste a link or load a video";
+    if ($("nowPlayingTitle")) $("nowPlayingTitle").textContent = "No video playing";
 
     renderParticipants();
     renderChat();
@@ -2348,43 +2350,35 @@
   }
 
   // =========================================================
-  // NATIVE NETMIRROR DIRECT CINEMA ENGINE (Powered by netmirror-engine.js)
-  // - Plays real direct HD video inside #playerStage (ZERO 404s, ZERO website-in-box)
-  // - Clean tab state: shows movie title ONLY when a movie/series is active
+  // NATIVE NETMIRROR LIVE CATALOG & ONE-CLICK HLS ENGINE (v3.20.0)
+  // - ZERO fake cartoons, ZERO per-movie link pasting
+  // - Connects to Cloudflare Worker (GitHub Pages compatible)
   // =========================================================
-  const FALLBACK_DIRECT_STREAMS = [
-    "https://media.w3.org/2010/05/sintel/trailer_hd.mp4",
-    "https://media.w3.org/2010/05/bunny/trailer.mp4",
-    "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4",
-    "https://media.w3.org/2010/05/video/movie_300.mp4"
-  ];
   function getNmEngine() {
     const eng = window.CINEJAMOX_NETMIRROR;
-    if (eng && Array.isArray(eng.catalog) && typeof eng.resolveStream === "function") {
+    if (eng && typeof eng.resolveStreamAsync === "function") {
       return eng;
     }
     return {
       catalog: [],
-      streamPool: FALLBACK_DIRECT_STREAMS,
-      resolveStream: (item, s = 1, e = 1) => {
-        const key = String((item && (item.slug || item.title)) || "cinema") + s + e;
-        let h = 0;
-        for (let i = 0; i < key.length; i++) h = ((h << 5) - h + key.charCodeAt(i)) | 0;
-        return FALLBACK_DIRECT_STREAMS[Math.abs(h) % FALLBACK_DIRECT_STREAMS.length];
-      },
-      getNextFallbackStream: (failed) => {
-        const idx = FALLBACK_DIRECT_STREAMS.indexOf(failed);
-        return FALLBACK_DIRECT_STREAMS[(idx + 1) % FALLBACK_DIRECT_STREAMS.length];
-      },
+      status: "offline",
+      getProxyApiBase: () => "",
+      setProxyApiBase: () => "",
+      fetchLiveCatalog: async () => ({ fromBackend: false, catalog: [], status: "offline" }),
+      searchLiveCatalog: async () => null,
+      resolveStreamAsync: async () => ({ ok: false, reason: "ENGINE_NOT_LOADED" }),
+      fetchRealPoster: async () => "",
       buildPosterSvg: () => ""
     };
   }
+
   function getNetMirrorCatalog() {
     return getNmEngine().catalog || [];
   }
 
   let activeNetMirrorCategory = "all";
   let netMirrorSearchQuery = "";
+  let liveSearchItemsOverride = null;
 
   function hideNetMirrorPanel() {
     $("netmirrorPanel")?.classList.add("hidden");
@@ -2412,24 +2406,59 @@
       connView?.classList.add("hidden");
       formView?.classList.remove("hidden");
     }
+
+    const srvBtn = $("nmBackendBtn");
+    const eng = getNmEngine();
+    const isLive = eng.status === "live" || !!eng.getProxyApiBase();
+    if (srvBtn) {
+      srvBtn.textContent = isLive ? "🟢 Server Live" : "⚡ Server Setup";
+      srvBtn.classList.toggle("is-nm-logged", isLive);
+    }
+  }
+
+  function openNmBackendModal(customMsg = "") {
+    const modal = $("nmBackendModal");
+    if (!modal) return;
+    const proxyInp = $("nmProxyBaseInput");
+    if (proxyInp) proxyInp.value = getNmEngine().getProxyApiBase() || "";
+    if (customMsg && $("nmBackendStatusBox")) {
+      $("nmBackendStatusBox").innerHTML = customMsg;
+    }
+    modal.classList.remove("hidden");
   }
 
   function buildNetMirrorPosterSvg(item) {
     return getNmEngine().buildPosterSvg ? getNmEngine().buildPosterSvg(item) : "";
   }
 
-  function playNetMirrorItem(item, queueMode = "play", season = 1, episode = 1) {
+  async function playNetMirrorItem(item, queueMode = "play", season = 1, episode = 1) {
     if (!item) return;
     if (queueMode === "play" && !canControlPlayback()) return;
 
     const isSeries = item.isSeries === true;
     const epTag = isSeries ? ` — S${String(season).padStart(2, "0")} E${String(episode).padStart(2, "0")}` : "";
     const displayTitle = `${item.title}${epTag}`;
-    const directStreamUrl = getNmEngine().resolveStream(item, season, episode);
+
+    showToast(`⏳ Fetching stream for "${displayTitle}"...`);
+    const resolved = await getNmEngine().resolveStreamAsync(item, season, episode);
+    updateNetMirrorAccountUI();
+
+    if (!resolved || !resolved.ok || !resolved.url) {
+      if (resolved && resolved.reason === "NO_BACKEND") {
+        openNmBackendModal(
+          `<strong>⚡ One-Time Cloudflare Worker Setup Required to Play "${escapeHtml(displayTitle)}"</strong><br/>` +
+          `GitHub Pages serves static files only, so browsers block direct NetMirror streams (CORS/Cookie lock).<br/>` +
+          `Paste <code>cloudflare-worker.js</code> into <strong>Cloudflare Workers</strong> (free), click Deploy, and save your Worker URL once below (or in <code>config.js</code>).`
+        );
+      } else {
+        showToast(`⚠️ ${resolved?.message || "Could not extract stream from upstream. Check UPSTREAM_COOKIE in your Cloudflare Worker Variables."}`);
+      }
+      return;
+    }
 
     const mediaObj = {
       source: "netmirror",
-      url: directStreamUrl,
+      url: resolved.url,
       title: displayTitle,
       isSeries,
       seriesTitle: item.title,
@@ -2437,6 +2466,7 @@
       episode,
       totalEpisodes: item.totalEpisodes || 10,
       slug: item.slug || "",
+      watchUrl: item.watchUrl || "",
       playing: true
     };
 
@@ -2449,7 +2479,6 @@
       return;
     }
 
-    // Close the NetMirror selection list and play ONLY the movie/series stream directly in #playerStage!
     hideNetMirrorPanel();
     loadMedia(mediaObj, true);
     $("playerStage")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -2474,9 +2503,19 @@
     playNetMirrorItem({
       title: baseTitle,
       slug: cur.slug || baseTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      watchUrl: cur.watchUrl || "",
       isSeries: true,
       totalEpisodes: maxEp
     }, "play", nextSeason, nextEpisode);
+  }
+
+  function hydrateRealPosterForImg(imgEl, item) {
+    if (!imgEl || !item) return;
+    getNmEngine().fetchRealPoster(item).then((realUrl) => {
+      if (realUrl && imgEl.isConnected) {
+        imgEl.src = realUrl;
+      }
+    }).catch(() => {});
   }
 
   function renderNetMirrorCatalog() {
@@ -2484,78 +2523,35 @@
     if (!grid) return;
 
     const q = (netMirrorSearchQuery || "").trim().toLowerCase();
-    const matches = getNetMirrorCatalog().filter((item) => {
-      const catOk = activeNetMirrorCategory === "all" || item.cats.includes(activeNetMirrorCategory);
+    const baseList = Array.isArray(liveSearchItemsOverride) && q ? liveSearchItemsOverride : getNetMirrorCatalog();
+
+    const matches = baseList.filter((item) => {
+      const catOk = activeNetMirrorCategory === "all" || (Array.isArray(item.cats) && item.cats.includes(activeNetMirrorCategory));
       if (!catOk) return false;
-      if (!q) return true;
+      if (!q || Array.isArray(liveSearchItemsOverride)) return true;
       return (
-        item.title.toLowerCase().includes(q) ||
-        item.tag.toLowerCase().includes(q) ||
+        (item.title || "").toLowerCase().includes(q) ||
+        (item.tag || "").toLowerCase().includes(q) ||
         (item.year || "").toLowerCase().includes(q)
       );
     });
 
     grid.innerHTML = "";
 
-    // If user searched a custom movie/series title on NetMirror, show instant direct Movie & Series launch cards!
-    if (q) {
-      const cleanQueryTitle = netMirrorSearchQuery.trim();
-      const customCards = [
-        {
-          id: "nm_custom_movie",
-          title: cleanQueryTitle,
-          slug: cleanQueryTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-          year: "",
-          rating: "HD",
-          isSeries: false,
-          tag: "NetMirror Movie • Direct HD Stream",
-          c1: "#e50914",
-          c2: "#09090b"
-        },
-        {
-          id: "nm_custom_series",
-          title: cleanQueryTitle,
-          slug: cleanQueryTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-          year: "",
-          rating: "HD",
-          isSeries: true,
-          totalEpisodes: 12,
-          tag: "NetMirror Web Series • S01 E01 + Next Episode",
-          c1: "#7c3aed",
-          c2: "#09090b"
-        }
-      ];
-      customCards.forEach((cItem) => {
-        const card = document.createElement("div");
-        card.className = "yt-card nm-card";
-        card.innerHTML = `
-          <img src="${buildNetMirrorPosterSvg(cItem)}" alt="${escapeHtml(cItem.title)}" />
-          <div class="yt-card-body">
-            <div class="yt-card-title">${escapeHtml(cItem.title)} <span class="muted-text">(${cItem.isSeries ? "Series" : "Movie"})</span></div>
-            <div class="yt-card-channel">${escapeHtml(cItem.tag)}</div>
-            <div class="yt-card-actions">
-              <button type="button" class="btn btn-primary btn-xs nm-play-now">${ICONS.play}<span>Play</span></button>
-              <button type="button" class="btn btn-ghost btn-xs nm-play-next">${ICONS.playNext}<span>Next</span></button>
-              <button type="button" class="btn btn-ghost btn-xs nm-add-queue">${ICONS.plus}<span>Queue</span></button>
-            </div>
-          </div>
-        `;
-        card.onclick = () => playNetMirrorItem(cItem, "play", 1, 1);
-        card.querySelector(".nm-play-now").onclick = (e) => { e.stopPropagation(); playNetMirrorItem(cItem, "play", 1, 1); };
-        card.querySelector(".nm-play-next").onclick = (e) => { e.stopPropagation(); playNetMirrorItem(cItem, "next", 1, 1); };
-        card.querySelector(".nm-add-queue").onclick = (e) => { e.stopPropagation(); playNetMirrorItem(cItem, "queue", 1, 1); };
-        grid.appendChild(card);
-      });
+    if (!matches.length) {
+      grid.innerHTML = `<div class="muted-text" style="grid-column:1/-1; padding:12px;">No matching titles found in this category. Tap <strong>🔍 Search</strong> to query live catalog.</div>`;
+      return;
     }
 
     matches.forEach((item) => {
       const card = document.createElement("div");
       card.className = "yt-card nm-card";
+
       card.innerHTML = `
         <img src="${buildNetMirrorPosterSvg(item)}" alt="${escapeHtml(item.title)}" loading="lazy" />
         <div class="yt-card-body">
-          <div class="yt-card-title">${escapeHtml(item.title)} <span class="muted-text">(${escapeHtml(item.year)})</span></div>
-          <div class="yt-card-channel">${escapeHtml(item.tag)} • ★ ${escapeHtml(item.rating)}</div>
+          <div class="yt-card-title">${escapeHtml(item.title)} ${item.year ? `<span class="muted-text">(${escapeHtml(item.year)})</span>` : ""}</div>
+          <div class="yt-card-channel">${escapeHtml(item.tag || "")} ${item.rating ? "• ★ " + escapeHtml(item.rating) : ""}</div>
           <div class="yt-card-actions">
             <button type="button" class="btn btn-primary btn-xs nm-play-now" title="Play in Theater">${ICONS.play}<span>Play</span></button>
             <button type="button" class="btn btn-ghost btn-xs nm-play-next" title="Play Next">${ICONS.playNext}<span>Next</span></button>
@@ -2563,6 +2559,9 @@
           </div>
         </div>
       `;
+
+      const imgEl = card.querySelector("img");
+      hydrateRealPosterForImg(imgEl, item);
 
       card.onclick = () => playNetMirrorItem(item, "play", 1, 1);
       card.querySelector(".nm-play-now").onclick = (e) => {
@@ -2588,6 +2587,13 @@
     panel.classList.remove("hidden");
     updateNetMirrorAccountUI();
     renderNetMirrorCatalog();
+    // Auto-sync live catalog from Cloudflare Worker
+    getNmEngine().fetchLiveCatalog(false).then((res) => {
+      updateNetMirrorAccountUI();
+      if (res && res.fromBackend) {
+        renderNetMirrorCatalog();
+      }
+    }).catch(() => {});
   }
 
   function destroyHlsInstance() {
@@ -2633,7 +2639,7 @@
       terabox: { badge: "TERABOX", desc: "Paste a Terabox video link above and tap Load.", showDemo: false },
       jiohotstar: { badge: "JIOHOTSTAR", desc: "Paste a JioHotstar watch URL above and tap Load.", showDemo: false },
       mxplayer: { badge: "MX PLAYER", desc: "Paste an MX Player video URL above and tap Load.", showDemo: false },
-      netmirror: { badge: "NETMIRROR", desc: "Select any Movie or Web Series above to play here.", showDemo: false }
+      netmirror: { badge: "NETMIRROR", desc: "Select any Movie, Web Series, or Documentary above to play directly here.", showDemo: false }
     };
     const info = labels[source] || { badge: source.toUpperCase(), desc: "Select or load a video to start watching.", showDemo: false };
 
@@ -2664,11 +2670,8 @@
     const prevSource = state.activeSource;
     const inp = $("mediaUrlInput");
 
-    // 1. Save outgoing tab's isolated input draft, queue, and media state
     if (prevSource && prevSource !== source) {
-      if (inp) {
-        state.sourceInputDrafts[prevSource] = inp.value;
-      }
+      if (inp) state.sourceInputDrafts[prevSource] = inp.value;
       state.tabQueues[prevSource] = [...(state.queue || [])];
       if (state.currentMedia && state.currentMedia.source === prevSource) {
         state.tabMediaStates[prevSource] = {
@@ -2678,7 +2681,6 @@
       }
     }
 
-    // 2. Restore target tab's isolated input draft & isolated queue
     if (inp && prevSource !== source) {
       inp.value = state.sourceInputDrafts[source] || "";
     }
@@ -2694,7 +2696,6 @@
     const isLocal = source === "local";
     const isNetMirror = source === "netmirror";
 
-    // Hide the URL / Google Drive input bar completely when Local or NetMirror is active!
     $("urlSourceControls")?.classList.toggle("hidden", isLocal || isNetMirror);
     $("localSourceControls")?.classList.toggle("hidden", !isLocal);
     $("ytSearchBtn")?.classList.toggle("hidden", source !== "youtube");
@@ -2721,8 +2722,6 @@
       inp.placeholder = placeholders[source] || "Paste video URL...";
     }
 
-    // 3. Strictly isolate the stage: show ONLY this tab's own media,
-    //    or reset immediately to a clean, fresh blank screen if nothing is playing in this tab!
     if (!opts.skipStageReset && prevSource !== source) {
       const savedTab = state.tabMediaStates[source];
       if (savedTab && savedTab.media) {
@@ -2747,14 +2746,9 @@
   function loadMedia(media, emitSync = true, saveToHistory = true) {
     if (!media) return;
     if (media.source === "netmirror" && !isDirectVideoUrl(media.url)) {
-      media = {
-        ...media,
-        url: getNmEngine().resolveStream(
-          { slug: media.slug || media.title, title: media.seriesTitle || media.title },
-          media.season || 1,
-          media.episode || 1
-        )
-      };
+      showToast("NetMirror requires a real direct .m3u8/.mp4 stream or self-hosted proxy.");
+      showFreshBlankStageForSource("netmirror");
+      return;
     }
     if (saveToHistory && state.currentMedia && state.currentMedia.url !== media.url) {
       state.playHistory.push(state.currentMedia);
@@ -2829,13 +2823,9 @@
           hls.attachMedia(localVid);
           hls.on(window.Hls.Events.MANIFEST_PARSED, startHtml5Playback);
           hls.on(window.Hls.Events.ERROR, (_ev, data) => {
-            if (data && data.fatal && media.source === "netmirror") {
+            if (data && data.fatal) {
               destroyHlsInstance();
-              const nextUrl = getNmEngine().getNextFallbackStream(srcUrl);
-              state.currentMedia.url = nextUrl;
-              localVid.src = nextUrl;
-              localVid.load();
-              startHtml5Playback();
+              showToast("Stream blocked (CORS/expired token) or unreachable. Check your stream/proxy URL.");
             }
           });
         } else {
@@ -4683,7 +4673,52 @@
       hideNetMirrorPanel();
     };
 
-    if ($("nmLoginBtn")) $("nmLoginBtn").onclick = () => {
+    if ($("nmRefreshCatalogBtn")) $("nmRefreshCatalogBtn").onclick = async () => {
+      liveSearchItemsOverride = null;
+      showToast("🔄 Syncing live NetMirror catalog...");
+      const res = await getNmEngine().fetchLiveCatalog(true);
+      updateNetMirrorAccountUI();
+      renderNetMirrorCatalog();
+      if (res && res.fromBackend) {
+        showToast(`✅ Live catalog updated (${res.catalog.length} titles)`);
+      } else {
+        showToast("Backend server not connected yet. Tap ⚡ Server Setup.");
+      }
+    };
+
+    if ($("nmBackendBtn")) $("nmBackendBtn").onclick = () => {
+      openNmBackendModal();
+    };
+
+    if ($("nmProxyConfigForm")) $("nmProxyConfigForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const base = ($("nmProxyBaseInput")?.value || "").trim();
+      if (!base || !/^https?:\/\//i.test(base)) {
+        showToast("Enter a valid https:// Cloudflare Worker URL.");
+        return;
+      }
+      getNmEngine().setProxyApiBase(base);
+      showToast("Connecting to backend & syncing live catalog...");
+      const res = await getNmEngine().fetchLiveCatalog(true);
+      updateNetMirrorAccountUI();
+      renderNetMirrorCatalog();
+      $("nmBackendModal")?.classList.add("hidden");
+      if (res && res.fromBackend) {
+        showToast(`✅ Connected! Loaded ${res.catalog.length} live titles.`);
+      } else {
+        showToast("Worker URL saved. Make sure cloudflare-worker.js is deployed on that URL.");
+      }
+    };
+
+    if ($("nmClearProxyBtn")) $("nmClearProxyBtn").onclick = () => {
+      getNmEngine().setProxyApiBase("");
+      if ($("nmProxyBaseInput")) $("nmProxyBaseInput").value = "";
+      updateNetMirrorAccountUI();
+      renderNetMirrorCatalog();
+      showToast("Cleared Cloudflare Worker URL.");
+    };
+
+            if ($("nmLoginBtn")) $("nmLoginBtn").onclick = () => {
       updateNetMirrorAccountUI();
       $("netmirrorLoginModal")?.classList.remove("hidden");
     };
@@ -4713,10 +4748,20 @@
       };
     });
 
-    if ($("nmSearchBtn")) $("nmSearchBtn").onclick = () => {
+    const runNetMirrorSearch = async () => {
       netMirrorSearchQuery = $("nmSearchInput")?.value.trim() || "";
+      liveSearchItemsOverride = null;
       renderNetMirrorCatalog();
+      if (netMirrorSearchQuery) {
+        const liveHits = await getNmEngine().searchLiveCatalog(netMirrorSearchQuery);
+        if (Array.isArray(liveHits) && liveHits.length > 0) {
+          liveSearchItemsOverride = liveHits;
+          renderNetMirrorCatalog();
+        }
+      }
     };
+
+    if ($("nmSearchBtn")) $("nmSearchBtn").onclick = runNetMirrorSearch;
 
     if ($("nmSearchInput")) {
       $("nmSearchInput").addEventListener("input", (e) => {
@@ -4727,8 +4772,7 @@
       $("nmSearchInput").addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          netMirrorSearchQuery = e.target.value.trim();
-          renderNetMirrorCatalog();
+          runNetMirrorSearch();
         }
       });
     }
@@ -4736,6 +4780,7 @@
     if ($("nmClearSearchBtn")) $("nmClearSearchBtn").onclick = () => {
       if ($("nmSearchInput")) $("nmSearchInput").value = "";
       netMirrorSearchQuery = "";
+      liveSearchItemsOverride = null;
       $("nmClearSearchBtn").classList.add("hidden");
       renderNetMirrorCatalog();
     };
@@ -5058,34 +5103,9 @@
       localVid.addEventListener("ended", handleMediaEnded);
 
       localVid.addEventListener("error", () => {
-        if (!state.currentMedia || state.currentMedia.source !== "netmirror") return;
-        const retries = Number(localVid.dataset.retryCount || "0");
-        if (retries >= 3) {
-          showToast("Stream unavailable on this network. Pick another title.");
-          return;
-        }
-        localVid.dataset.retryCount = String(retries + 1);
-        const nextUrl = getNmEngine().getNextFallbackStream(localVid.getAttribute("src") || state.currentMedia.url);
-        state.currentMedia.url = nextUrl;
-        destroyHlsInstance();
-        if (isHlsStreamUrl(nextUrl) && window.Hls && window.Hls.isSupported()) {
-          const hls = new window.Hls({ enableWorker: true });
-          state.hlsInstance = hls;
-          hls.loadSource(nextUrl);
-          hls.attachMedia(localVid);
-          hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
-            localVid.play().catch(() => {
-              localVid.muted = true;
-              localVid.play().catch(() => {});
-            });
-          });
-        } else {
-          localVid.src = nextUrl;
-          localVid.load();
-          localVid.play().catch(() => {
-            localVid.muted = true;
-            localVid.play().catch(() => {});
-          });
+        if (!state.currentMedia || !localVid.getAttribute("src")) return;
+        if (state.currentMedia.source === "netmirror") {
+          showToast("Video stream failed to load (CORS/expired token or unsupported codec). Update stream URL or proxy.");
         }
       });
     }

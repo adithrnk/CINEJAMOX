@@ -3411,75 +3411,6 @@ body.android-lite .chat-messages {
   flex-shrink: 0;
 }
 
-/* Interactive NetMirror In-Panel Portal */
-.netmirror-panel {
-  margin-top: 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  background: #0a0a0f;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.netmirror-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 10px;
-  background: rgba(22, 22, 32, 0.96);
-  border-bottom: 1px solid var(--border);
-}
-
-.netmirror-brand-group,
-.netmirror-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.netmirror-select {
-  width: auto !important;
-  height: 28px;
-  padding: 0 8px !important;
-  font-size: 0.74rem !important;
-}
-
-.netmirror-frame-wrap {
-  position: relative;
-  width: 100%;
-  height: 400px;
-  background: #000;
-  overflow: auto;
-  -webkit-overflow-scrolling: touch;
-  transition: height 0.25s ease;
-}
-
-.netmirror-frame-wrap.is-expanded {
-  height: 68vh;
-}
-
-.netmirror-frame-wrap iframe {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  display: block;
-}
-
-.netmirror-footer-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 7px 10px;
-  background: rgba(16, 16, 23, 0.96);
-  border-top: 1px solid var(--border);
-}
-
 /* Android & Cross-Device Fullscreen Top-Layer Parity */
 .player-stage.is-fullscreen,
 .player-stage:fullscreen,
@@ -3540,160 +3471,17 @@ body.android-lite .fs-chat-slide-item {
     padding: 0 6px;
     font-size: 0.66rem;
   }
-  .netmirror-frame-wrap {
-    height: 320px;
-  }
 }
 
 
 /* =========================================================
-   v3.14 NATIVE NETMIRROR MOVIE SELECTION HUB STYLES
+   v3.22 MINIMAL NETMIRROR PASTE-LINK MODE (Matches MX Player)
+   Hides any legacy NetMirror panels, modals, or extra buttons
    ========================================================= */
-.nm-subtitle {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.nm-search-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 10px 6px;
-  background: rgba(14, 14, 21, 0.96);
-}
-
-.nm-direct-url-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px 8px;
-  background: rgba(20, 20, 30, 0.96);
-  border-bottom: 1px solid var(--border);
-}
-
-.nm-category-tabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 6px 10px 8px;
-  background: rgba(14, 14, 21, 0.96);
-  border-bottom: 1px solid var(--border);
-}
-
-.nm-category-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.nm-cat-btn {
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text-muted);
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.nm-cat-btn:hover {
-  color: #ffffff;
-  border-color: var(--border-strong);
-}
-
-.nm-cat-btn.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #ffffff;
-}
-
-.nm-catalog-grid {
-  padding: 10px;
-  margin-top: 0;
-  max-height: 410px;
-}
-
-.btn.is-nm-logged {
-  border-color: rgba(34, 197, 94, 0.45);
-  color: #86efac;
-}
-
-
-/* =========================================================
-   v3.15 NETMIRROR-ONLY SERIES NEXT EPISODE BUTTON & CLEAN TABS
-   ========================================================= */
-.nm-next-ep-btn {
-  height: 32px;
-  padding: 0 11px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  border-radius: 9px;
-  transition: opacity 0.18s ease, background 0.18s ease, border-color 0.18s ease;
-}
-
-/* Darkened / locked when a Movie is playing or no Series is active */
-.nm-next-ep-btn.is-series-locked,
-.nm-next-ep-btn:disabled {
-  background: rgba(10, 10, 15, 0.85) !important;
-  border-color: rgba(255, 255, 255, 0.06) !important;
-  color: rgba(156, 163, 175, 0.38) !important;
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none !important;
-  box-shadow: none !important;
-}
-
-/* Illuminated & active ONLY when a NetMirror Web Series is playing */
-.nm-next-ep-btn.is-series-active {
-  background: var(--accent) !important;
-  border-color: var(--accent) !important;
-  color: #ffffff !important;
-  opacity: 1;
-  cursor: pointer;
-  box-shadow: 0 0 14px var(--accent-glow);
-}
-
-
-/* =========================================================
-   v3.19 REAL OFFICIAL POSTER CARDS & STREAM STATUS BADGES
-   ========================================================= */
-.nm-card {
-  position: relative;
-}
-
-.nm-card img {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  object-position: center 20%;
-  background: #0d0d14;
-}
-
-.nm-stream-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.64rem;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 999px;
-  margin-top: 3px;
-  width: fit-content;
-}
-
-.nm-stream-pill.is-ready {
-  background: rgba(34, 197, 94, 0.16);
-  color: #86efac;
-  border: 1px solid rgba(34, 197, 94, 0.35);
-}
-
-.nm-stream-pill.is-unlinked {
-  background: rgba(245, 158, 11, 0.14);
-  color: #fcd34d;
-  border: 1px solid rgba(245, 158, 11, 0.32);
+#netmirrorPanel,
+#reopenNetMirrorBtn,
+#nmNextEpisodeBtn,
+#netmirrorLoginModal,
+#nmBackendModal {
+  display: none !important;
 }

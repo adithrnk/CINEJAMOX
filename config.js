@@ -10,7 +10,7 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "3.21.0",
+  version: "3.22.0",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
@@ -44,14 +44,5 @@ window.CINEJAMOX_CONFIG = {
       { urls: "stun:stun.l.google.com:19302" },
       { urls: "stun:stun1.l.google.com:19302" }
     ]
-  },
-
-  // NetMirror / Cinema Backend Bridge Configuration (v3.21.0)
-  // Static GitHub Pages sites cannot bypass NetMirror CORS/Referer/Cookie locks directly.
-  // Deploy a self-hosted Cloudflare Worker / Node.js proxy and paste its base URL below
-  // to auto-sync live NetMirror catalog, posters & HLS (.m3u8) streams.
-  netmirror: {
-    proxyApiBase: "", // e.g. "https://late-fire-17dd.adithrnk.workers.dev/"
-    tmdbApiKey: ""    // Optional TMDB v3 key (auto-uses free TVMaze + iTunes Search APIs if empty)
   }
 };

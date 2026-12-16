@@ -1,14 +1,15 @@
 /* =========================================================
-   CINEJAMOX — Network-First Service Worker (v3.15.0)
+   CINEJAMOX — Network-First Service Worker (v3.16.0)
    WebKit/iOS/iPad-safe cache handling with instant updates
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v3.15.0";
+const CACHE_NAME = "cinejamox-cache-v3.16.0";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./netmirror-engine.js",
   "./config.js",
   "./manifest.json"
 ];

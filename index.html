@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.15.0" />
+  <link rel="stylesheet" href="styles.css?v=3.16.0" />
 </head>
 <body data-theme="netflix-red">
   <!-- Cinematic Splash Screen -->
@@ -194,8 +194,6 @@
               </div>
               <div class="netmirror-actions">
                 <button type="button" id="nmLoginBtn" class="btn btn-ghost btn-xs" title="Optional NetMirror Account Sign-In">🔐 Login</button>
-                <button type="button" id="nmDirectUrlToggleBtn" class="btn btn-ghost btn-xs" title="Paste direct NetMirror / MP4 stream link">🔗 Stream URL</button>
-                <a href="https://netmirror.movie/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="Open netmirror.movie in new tab">netmirror.movie ↗</a>
                 <button type="button" id="nmClosePanelBtn" class="btn btn-ghost btn-xs" title="Close selection panel">✕</button>
               </div>
             </div>
@@ -207,12 +205,6 @@
                 <button type="button" id="nmClearSearchBtn" class="input-clear-btn hidden" title="Clear search">✕</button>
               </div>
               <button type="button" id="nmSearchBtn" class="btn btn-primary btn-sm">🔍 Search</button>
-            </div>
-
-            <!-- Optional Direct NetMirror Stream Link Drawer -->
-            <div id="nmDirectUrlRow" class="nm-direct-url-row hidden">
-              <input type="url" id="nmDirectUrlInput" placeholder="Paste direct .mp4 / stream URL from NetMirror..." autocomplete="off" />
-              <button type="button" id="nmLoadDirectUrlBtn" class="btn btn-primary btn-sm">▶ Play in Theater</button>
             </div>
 
             <!-- NetMirror Category Filter Pills -->
@@ -237,7 +229,7 @@
         <!-- Now Playing Status Strip (Placed cleanly ABOVE the video frame so nothing overlaps the video) -->
         <div id="nowPlayingOverlay" class="now-playing-bar">
           <span id="nowPlayingSource" class="source-badge">YOUTUBE</span>
-          <span id="nowPlayingTitle" class="now-playing-title">Ready to Watch — Paste a link or load a video</span>
+          <span id="nowPlayingTitle" class="now-playing-title">No video playing</span>
           <button type="button" id="reopenNetMirrorBtn" class="btn btn-ghost btn-xs hidden" title="Browse NetMirror Movies &amp; Web Series">🎬 NetMirror List</button>
           <button type="button" id="clearTabStageBtn" class="btn btn-ghost btn-xs hidden" title="Clear this tab back to a fresh blank screen">🧹 Clear</button>
           <span id="syncStatusPill" class="sync-pill">● Synced</span>
@@ -741,7 +733,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span class="count-badge">v3.15</span>
+            <span class="count-badge">v3.16</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -768,7 +760,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
-  <script src="config.js?v=3.15.0" defer></script>
-  <script src="app.js?v=3.15.0" defer></script>
+  <script src="config.js?v=3.16.0" defer></script>
+  <script src="netmirror-engine.js?v=3.16.0" defer></script>
+  <script src="app.js?v=3.16.0" defer></script>
 </body>
 </html>

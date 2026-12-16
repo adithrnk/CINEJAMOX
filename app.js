@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.3.1";
+  const APP_BUILD_VERSION = "3.4.0";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -84,7 +84,7 @@
     notifications: loadLS("cjx_notifs", DEFAULT_NOTIFICATIONS),
     user: loadLS("cjx_user", {
       uid: "u_" + Math.random().toString(36).slice(2, 9),
-      name: "Cinema Guest",
+      name: "Guest #" + CLIENT_ID.slice(2, 6).toUpperCase(),
       email: "",
       bio: "Watching together on CINEJAMOX",
       avatar: "assets/icon.svg",
@@ -679,6 +679,13 @@
 
           state.auth.onAuthStateChanged((fbUser) => {
             if (fbUser) {
+              const prevUid = state.user.uid;
+              if (prevUid && prevUid !== fbUser.uid) {
+                delete state.participants[prevUid];
+                if (state.firebaseActive && state.db) {
+                  state.db.ref(`rooms/${state.roomCode}/participants/${prevUid}`).remove().catch(() => {});
+                }
+              }
               state.user.uid = fbUser.uid;
               state.user.name = fbUser.displayName || state.user.name;
               state.user.email = fbUser.email || "";
@@ -755,6 +762,10 @@
     const device = getDeviceLabel();
 
     if (isRegisteredUser()) {
+      ["global", "rooms/__site_global__"].forEach((basePath) => {
+        state.db.ref(`${basePath}/guestSessions/${state.clientId}`).remove().catch(() => {});
+      });
+      delete state.guestSessions[state.clientId];
       const safeKey = state.user.uid.replace(/[.#$\[\]\/]/g, "_");
       const existing = state.registeredAccounts.find((a) => a.uid === state.user.uid || a.email === state.user.email);
       const totalSec = Math.max((existing?.watchSeconds || 0), state.sessionSeconds);
@@ -832,14 +843,14 @@
       }
     };
 
-    const MAINT_RESET_EPOCH = 1797406475000;
+    const MAINT_RESET_EPOCH = 1797408046825;
     const handleMaintSnap = (snap) => {
       const m = snap.val();
       if (!m) return;
       if (m.enabled && (!m.updatedAt || Number(m.updatedAt) < MAINT_RESET_EPOCH)) {
         state.maintenanceMode = false;
         applyMaintenanceOverlay();
-        const resetPayload = { enabled: false, updatedBy: "v3.3.1-reset", updatedAt: Date.now() };
+        const resetPayload = { enabled: false, updatedBy: "v3.4.0-reset", updatedAt: Date.now() };
         state.db.ref("global/maintenance").set(resetPayload).catch(() => {});
         state.db.ref("rooms/__site_global__/maintenance").set(resetPayload).catch(() => {});
         return;
@@ -1074,7 +1085,7 @@
       state.hostLocked = !!ctrl.hostLocked;
       state.chatLocked = !!ctrl.chatLocked;
       if (typeof ctrl.maintenanceMode === "boolean") {
-        if (ctrl.maintenanceMode && (!ctrl.maintenanceUpdatedAt || Number(ctrl.maintenanceUpdatedAt) < 1797406475000)) {
+        if (ctrl.maintenanceMode && (!ctrl.maintenanceUpdatedAt || Number(ctrl.maintenanceUpdatedAt) < 1797408046825)) {
           state.maintenanceMode = false;
           applyMaintenanceOverlay();
           roomRef.child("control").update({ maintenanceMode: false, maintenanceUpdatedAt: Date.now() }).catch(() => {});
@@ -1179,6 +1190,16 @@
       micActive: state.micActive,
       updatedAt: Date.now()
     };
+
+    // Remove any stale participant record from this same browser/device (e.g. old guest UID after login)
+    Object.keys(state.participants).forEach((pid) => {
+      if (pid !== state.user.uid && state.participants[pid]?.clientId === state.clientId) {
+        delete state.participants[pid];
+        if (state.firebaseActive && state.db) {
+          state.db.ref(`rooms/${state.roomCode}/participants/${pid}`).remove().catch(() => {});
+        }
+      }
+    });
 
     state.participants[state.user.uid] = me;
     renderParticipants();
@@ -2013,11 +2034,22 @@
     });
   }
 
-  // ---------- In-Room YouTube Live Suggestions & Search ----------
+  // ---------- In-Room YouTube Live Suggestions, Recent Searches & Infinite Scroll Search ----------
   let ytSuggestTimer = null;
   let ytSuggestReqId = 0;
   let ytSuggestItems = [];
   let ytSuggestIndex = -1;
+  let ytSearchQueryCurrent = "";
+  let ytNextPageToken = "";
+  let ytLoadingMore = false;
+  let ytRecentSearches = loadLS("cjx_yt_recent", []);
+
+  function saveYtRecentSearch(q) {
+    const clean = (q || "").trim();
+    if (!clean || /^https?:\/\//i.test(clean) || extractYouTubeId(clean)) return;
+    ytRecentSearches = [clean, ...ytRecentSearches.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 10);
+    saveLS("cjx_yt_recent", ytRecentSearches);
+  }
 
   function decodeHtmlEntities(str) {
     const txt = document.createElement("textarea");
@@ -2055,35 +2087,64 @@
     rows.forEach((row, i) => row.classList.toggle("active", i === index));
   }
 
-  function renderYtSuggestions(list) {
+  function renderYtSuggestions(list, isRecent = false) {
     const box = $("ytSuggestions");
     if (!box) return;
     ytSuggestItems = list || [];
     ytSuggestIndex = -1;
 
-    if (!ytSuggestItems.length) {
+    if (!ytSuggestItems.length || !isRegisteredUser()) {
       hideYtSuggestions();
       return;
     }
 
     box.innerHTML = "";
+    if (isRecent) {
+      const hdr = document.createElement("div");
+      hdr.className = "yt-suggestions-label";
+      hdr.textContent = "Recent YouTube Searches";
+      box.appendChild(hdr);
+    }
+
     ytSuggestItems.forEach((text) => {
       const item = document.createElement("div");
       item.className = "yt-suggestion-item";
       item.setAttribute("role", "option");
-      item.innerHTML = `<span class="yt-suggestion-icon">🔍</span><span>${escapeHtml(text)}</span>`;
-      item.onclick = () => {
-        $("mediaUrlInput").value = text;
+      item.innerHTML = `<span class="yt-suggestion-icon">${isRecent ? "🕒" : "🔍"}</span><span class="yt-suggestion-text">${escapeHtml(text)}</span>`;
+
+      let triggered = false;
+      const pickSuggestion = (ev) => {
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        if (triggered) return;
+        triggered = true;
+        if ($("mediaUrlInput")) $("mediaUrlInput").value = text;
         hideYtSuggestions();
         searchYouTubeInRoom(text);
       };
+
+      // Handle pointerdown/touchstart immediately BEFORE iOS/iPad keyboard dismissal shifts layout
+      item.addEventListener("pointerdown", pickSuggestion);
+      item.addEventListener("click", pickSuggestion);
       box.appendChild(item);
     });
     box.classList.remove("hidden");
   }
 
   function fetchYouTubeSuggestions(query) {
+    if (!isRegisteredUser()) {
+      hideYtSuggestions();
+      return;
+    }
+
     const q = (query || "").trim();
+    if (!q && state.activeSource === "youtube" && ytRecentSearches.length) {
+      renderYtSuggestions(ytRecentSearches, true);
+      return;
+    }
+
     if (
       state.activeSource !== "youtube" ||
       q.length < 2 ||
@@ -2110,8 +2171,8 @@
       const suggestions = raw
         .map((entry) => (Array.isArray(entry) ? entry[0] : entry))
         .filter((s) => typeof s === "string" && s.trim())
-        .slice(0, 7);
-      renderYtSuggestions(suggestions);
+        .slice(0, 10);
+      renderYtSuggestions(suggestions, false);
     };
 
     script.onerror = cleanup;
@@ -2120,15 +2181,21 @@
     setTimeout(cleanup, 4000);
   }
 
-  async function searchYouTubeInRoom(forcedQuery) {
-    const query = (typeof forcedQuery === "string" ? forcedQuery : $("mediaUrlInput").value).trim();
+  async function searchYouTubeInRoom(forcedQuery, appendMore = false) {
+    const query = (typeof forcedQuery === "string" ? forcedQuery : ($("mediaUrlInput")?.value || "")).trim();
     hideYtSuggestions();
 
     if (!query) {
-      showToast("Type a movie or video name to search YouTube.");
+      if (!isRegisteredUser()) {
+        showToast("Login with YouTube to search videos, or paste a YouTube link.");
+        $("authModal")?.classList.remove("hidden");
+      } else {
+        showToast("Type a movie or video name to search YouTube.");
+      }
       return;
     }
 
+    // Direct YouTube video links work for everyone (logged in or guest)
     const directId = extractYouTubeId(query);
     if (directId) {
       if (!canControlPlayback()) return;
@@ -2140,57 +2207,103 @@
     const tray = $("ytSearchResults");
     const header = $("ytResultsHeader");
     const label = $("ytResultsLabel");
-    if (header) header.classList.remove("hidden");
-    if (label) label.textContent = `YouTube Results for "${query}"`;
-    tray.classList.remove("hidden");
-    tray.innerHTML = `<div class="muted-text" style="grid-column:1/-1;">Searching YouTube for "${escapeHtml(query)}"...</div>`;
+
+    // Gate in-room keyword search to logged-in Google / YouTube users only
+    if (!isRegisteredUser()) {
+      if (header) header.classList.remove("hidden");
+      if (label) label.textContent = "YouTube Login Required for Search";
+      if (tray) {
+        tray.classList.remove("hidden");
+        tray.innerHTML = `
+          <div class="yt-card yt-login-gate-card" style="grid-column:1/-1; flex-direction:row; align-items:center; justify-content:space-between; gap:12px;">
+            <div>
+              <div class="yt-card-title">🔒 Sign in with Google / YouTube to Search Here</div>
+              <div class="yt-card-channel">Guests can paste a direct YouTube video link above to watch, or log in to search & browse unlimited videos inside CINEJAMOX.</div>
+            </div>
+            <button type="button" id="ytGateLoginBtn" class="btn btn-primary btn-xs">Login with YouTube</button>
+          </div>
+        `;
+        tray.querySelector("#ytGateLoginBtn")?.addEventListener("click", () => {
+          $("authModal")?.classList.remove("hidden");
+        });
+      }
+      return;
+    }
+
+    if (appendMore) {
+      if (ytLoadingMore || !ytNextPageToken) return;
+      ytLoadingMore = true;
+    } else {
+      ytSearchQueryCurrent = query;
+      ytNextPageToken = "";
+      ytLoadingMore = false;
+      saveYtRecentSearch(query);
+      if (header) header.classList.remove("hidden");
+      if (label) label.textContent = `YouTube Results for "${query}"`;
+      if (tray) {
+        tray.classList.remove("hidden");
+        tray.scrollTop = 0;
+        tray.innerHTML = `<div class="muted-text" style="grid-column:1/-1;">Searching YouTube for "${escapeHtml(query)}"...</div>`;
+      }
+    }
 
     const apiKey = getYouTubeApiKey();
     let apiErrorMsg = "";
 
     if (apiKey) {
       try {
-        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=12&q=${encodeURIComponent(query)}&key=${encodeURIComponent(apiKey)}`;
+        const pageParam = appendMore && ytNextPageToken ? `&pageToken=${encodeURIComponent(ytNextPageToken)}` : "";
+        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=20&q=${encodeURIComponent(ytSearchQueryCurrent)}&key=${encodeURIComponent(apiKey)}${pageParam}`;
         const res = await fetch(url);
         const data = await res.json();
+        ytLoadingMore = false;
 
         if (data.error) {
           apiErrorMsg = data.error.message || "YouTube API request denied.";
           console.warn("YouTube Data API error:", data.error);
         } else if (data.items && data.items.length) {
+          ytNextPageToken = data.nextPageToken || "";
           renderYtSearchCards(
             data.items.map((it) => ({
               id: it.id.videoId,
               title: decodeHtmlEntities(it.snippet.title),
               channel: decodeHtmlEntities(it.snippet.channelTitle),
               thumb: it.snippet.thumbnails?.medium?.url || it.snippet.thumbnails?.default?.url || "assets/icon.svg"
-            }))
+            })),
+            appendMore
           );
           return;
-        } else {
-          tray.innerHTML = `<div class="muted-text" style="grid-column:1/-1;">No embeddable videos found for "${escapeHtml(query)}".</div>`;
+        } else if (!appendMore) {
+          if (tray) tray.innerHTML = `<div class="muted-text" style="grid-column:1/-1;">No embeddable videos found for "${escapeHtml(query)}".</div>`;
           return;
         }
       } catch (err) {
+        ytLoadingMore = false;
         apiErrorMsg = "Network error while contacting YouTube API.";
         console.warn("YT API search failed:", err);
       }
     }
 
-    tray.innerHTML = `
-      <div class="yt-card" style="grid-column:1/-1; flex-direction:row; align-items:center; justify-content:space-between;">
-        <div>
-          <div class="yt-card-title">${apiErrorMsg ? "YouTube API Notice" : `Open YouTube Search for "${escapeHtml(query)}"`}</div>
-          <div class="yt-card-channel">${escapeHtml(apiErrorMsg || "Add your YouTube Data API v3 key in config.js.")}</div>
+    if (!appendMore && tray) {
+      tray.innerHTML = `
+        <div class="yt-card" style="grid-column:1/-1; flex-direction:row; align-items:center; justify-content:space-between;">
+          <div>
+            <div class="yt-card-title">${apiErrorMsg ? "YouTube API Notice" : `Open YouTube Search for "${escapeHtml(query)}"`}</div>
+            <div class="yt-card-channel">${escapeHtml(apiErrorMsg || "Add your YouTube Data API v3 key in config.js.")}</div>
+          </div>
+          <a class="btn btn-primary btn-xs" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=${encodeURIComponent(query)}">Search on YT ↗</a>
         </div>
-        <a class="btn btn-primary btn-xs" target="_blank" rel="noopener noreferrer" href="https://www.youtube.com/results?search_query=${encodeURIComponent(query)}">Search on YT ↗</a>
-      </div>
-    `;
+      `;
+    }
   }
 
-  function renderYtSearchCards(items) {
+  function renderYtSearchCards(items, append = false) {
     const tray = $("ytSearchResults");
-    tray.innerHTML = "";
+    if (!tray) return;
+    if (!append) tray.innerHTML = "";
+    const oldFooter = tray.querySelector(".yt-scroll-footer");
+    if (oldFooter) oldFooter.remove();
+
     items.forEach((item) => {
       const card = document.createElement("div");
       card.className = "yt-card";
@@ -2237,9 +2350,18 @@
 
       tray.appendChild(card);
     });
+
+    if (ytNextPageToken) {
+      const moreRow = document.createElement("div");
+      moreRow.className = "yt-scroll-footer muted-text";
+      moreRow.style.cssText = "grid-column:1/-1; text-align:center; padding:8px;";
+      moreRow.innerHTML = `<button type="button" class="btn btn-ghost btn-xs">⬇ Scroll or Tap to Load More Videos</button>`;
+      moreRow.querySelector("button").onclick = () => searchYouTubeInRoom(ytSearchQueryCurrent, true);
+      tray.appendChild(moreRow);
+    }
   }
 
-  // ---------- Participants & Live Chat ----------
+    // ---------- Participants & Live Chat ----------
   function renderParticipants() {
     const list = Object.values(state.participants);
     if ($("participantCountBadge")) $("participantCountBadge").textContent = `${list.length} / ${MAX_USERS}`;
@@ -2408,6 +2530,23 @@
     applyMaintenanceOverlay();
   }
 
+  function updateYtAccountButtonUI() {
+    const btn = $("ytAccountBtn");
+    if (!btn) return;
+    const ytSvg = `<svg class="yt-badge-svg" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="#FF0033" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.4 31.4 0 0 0 0 12a31.4 31.4 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.4 31.4 0 0 0 24 12a31.4 31.4 0 0 0-.5-5.8z"/><path fill="#FFF" d="M9.6 15.6V8.4l6.3 3.6-6.3 3.6z"/></svg>`;
+    if (isRegisteredUser()) {
+      const safeAvatar = escapeHtml(state.user.avatar || "assets/icon.svg");
+      const safeName = escapeHtml(state.user.name || "YouTube User");
+      btn.classList.add("is-yt-connected");
+      btn.title = `Connected as ${state.user.name} — In-Room YouTube Search Unlocked`;
+      btn.innerHTML = `${ytSvg}<img src="${safeAvatar}" alt="" class="yt-acct-avatar" /><span class="yt-acct-name">${safeName}</span>`;
+    } else {
+      btn.classList.remove("is-yt-connected");
+      btn.title = "Sign in with Google / YouTube to unlock in-room YouTube search";
+      btn.innerHTML = `${ytSvg}<span>Login with YouTube</span>`;
+    }
+  }
+
   function refreshUserUI() {
     if ($("navUserName")) $("navUserName").textContent = state.user.name;
     if ($("navUserAvatar")) $("navUserAvatar").src = state.user.avatar || "assets/icon.svg";
@@ -2428,6 +2567,8 @@
       $("navBossTag")?.classList.add("hidden");
       $("adminPanelBtn")?.classList.add("hidden");
     }
+
+    updateYtAccountButtonUI();
   }
 
   function ensureEnhancedAdminUI() {
@@ -2963,7 +3104,7 @@
         updateTransportStateForSource();
 
         const placeholders = {
-          youtube: "Search YouTube or paste video link...",
+          youtube: isRegisteredUser() ? "Search YouTube or paste video link..." : "Paste YouTube link (or Login with YouTube to search)...",
           gdrive: "Paste Google Drive share link (drive.google.com/file/d/...)",
           terabox: "Paste Terabox share or stream URL...",
           jiohotstar: "Paste JioHotstar watch URL...",
@@ -3008,10 +3149,23 @@
     if ($("ytSearchBtn")) $("ytSearchBtn").onclick = () => searchYouTubeInRoom();
     $("closeYtResultsBtn")?.addEventListener("click", hideYtResults);
 
+    if ($("mediaUrlInput")) $("mediaUrlInput").addEventListener("focus", (e) => {
+      if (state.activeSource === "youtube" && isRegisteredUser() && !e.target.value.trim() && ytRecentSearches.length) {
+        renderYtSuggestions(ytRecentSearches, true);
+      }
+    });
+
     if ($("mediaUrlInput")) $("mediaUrlInput").addEventListener("input", (e) => {
       clearTimeout(ytSuggestTimer);
       const val = e.target.value;
       ytSuggestTimer = setTimeout(() => fetchYouTubeSuggestions(val), 220);
+    });
+
+    if ($("ytSearchResults")) $("ytSearchResults").addEventListener("scroll", (e) => {
+      const el = e.target;
+      if (ytNextPageToken && !ytLoadingMore && el.scrollTop + el.clientHeight >= el.scrollHeight - 120) {
+        searchYouTubeInRoom(ytSearchQueryCurrent, true);
+      }
     });
 
     if ($("mediaUrlInput")) $("mediaUrlInput").addEventListener("keydown", (e) => {
@@ -3580,7 +3734,7 @@
     if ((m === 11 && d >= 26) || (m === 0 && d <= 7)) {
       return {
         mode: "newyear",
-        text: "New Year is Coming",
+        text: "New Year is Coming Soon",
         yearTag: "2027",
         iconsHtml: `${ICONS.santaHead}${ICONS.xmasTree}`
       };
@@ -3788,7 +3942,7 @@
             <div class="app-info-card">
               <div class="app-info-head">
                 <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-                <span class="count-badge">v3.3</span>
+                <span class="count-badge">v3.4</span>
               </div>
               <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for seamless shared cinema across iPhone, iPad, Android, and Desktop.</p>
               <ul class="app-info-list">
@@ -3890,7 +4044,7 @@
 
         state.user = {
           uid: "u_" + Math.random().toString(36).slice(2, 9),
-          name: "Cinema Guest",
+          name: "Guest #" + CLIENT_ID.slice(2, 6).toUpperCase(),
           email: "",
           bio: "Watching together on CINEJAMOX",
           avatar: "assets/icon.svg",

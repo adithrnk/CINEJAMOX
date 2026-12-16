@@ -36,7 +36,7 @@ html, body {
   background: var(--bg-main);
   color: var(--text-primary);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -621,6 +621,7 @@ input:focus, textarea:focus, .select-input:focus {
   position: fixed;
   inset: 0;
   width: 100vw;
+  height: 100vh;
   height: 100dvh;
   padding-top: 0;
   border-radius: 0;
@@ -2710,5 +2711,570 @@ button.yt-suggestion-item {
   }
   .nav-tool-label {
     font-size: 0.58rem;
+  }
+}
+
+
+/* =========================================================
+   v3.7 ANDROID SIMULTANEOUS VIDEO + CHAT, FIXED CHAT BOX,
+   INTEGRATED VIEWERS/QUEUE & ANTI-LAG PERFORMANCE ENGINE
+   ========================================================= */
+
+/* Integrated Social Panel Tabs (Live Chat + Room Viewers inside 1 Box) */
+.social-panel-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.social-tab-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.social-tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.social-tab-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.social-tab-btn .count-badge {
+  background: rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+  font-size: 0.67rem;
+  padding: 1px 6px;
+}
+
+/* Strictly Fixed-Height Chat Container — NEVER Expands Vertically */
+.social-sidebar .chat-box {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 94px);
+  max-height: calc(100vh - 94px);
+  min-height: 0;
+  overflow: hidden;
+}
+
+.social-pane {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.social-pane .participants-list {
+  flex: 1 1 0%;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.social-chat-pane .chat-messages {
+  flex: 1 1 0%;
+  height: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.social-chat-pane .reaction-strip,
+.social-chat-pane .chat-input-bar {
+  flex-shrink: 0;
+}
+
+/* Transport Bar Queue & Quick Chat Buttons */
+.ctrl-queue-btn,
+.ctrl-chat-jump-btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 0.74rem;
+  border-radius: 9px;
+}
+
+.ctrl-chat-jump-btn {
+  display: none;
+}
+
+.queue-modal-card {
+  max-width: 520px;
+}
+
+.queue-modal-card .queue-list {
+  max-height: 55vh;
+}
+
+/* Settings Lite Mode Row */
+.lite-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+  font-size: 0.82rem;
+}
+
+/* =========================================================
+   MOBILE & ANDROID LAYOUT: VIDEO + FIXED CHAT SIDE-BY-SIDE VERTICALLY
+   (No Scrolling Away From Video, No Box Growth, No Overlaps)
+   ========================================================= */
+@media (max-width: 1024px) {
+  body {
+    background-attachment: scroll;
+  }
+
+  /* Non-sticky topbar on mobile/Android frees ~95px so Video + Chat fit together */
+  .topbar {
+    position: relative;
+    top: auto;
+    z-index: 30;
+  }
+
+  .workspace {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 8px 10px 16px;
+  }
+
+  .theater-column {
+    gap: 7px;
+  }
+
+  /* Pin Video Player cleanly to top on Android/Mobile so viewers watch while chatting */
+  .player-stage:not(.is-fullscreen) {
+    position: sticky;
+    top: 0;
+    z-index: 38;
+    border-radius: 12px;
+  }
+
+  .ctrl-chat-jump-btn {
+    display: inline-flex;
+  }
+
+  /* Strict Fixed-Height Chat Box directly underneath Player + Transport Bar */
+  .social-sidebar {
+    position: static;
+    height: auto;
+    gap: 0;
+  }
+
+  .social-sidebar .chat-box {
+    flex: 0 0 auto;
+    height: 300px;
+    max-height: 300px;
+    height: clamp(250px, 38vh, 340px);
+    max-height: clamp(250px, 38vh, 340px);
+    height: clamp(250px, 38dvh, 340px);
+    max-height: clamp(250px, 38dvh, 340px);
+    min-height: 240px;
+    padding: 9px 10px;
+    overflow: hidden;
+  }
+
+  .social-chat-pane .chat-messages {
+    height: 0;
+    min-height: 0;
+    flex: 1 1 0%;
+    overflow-y: auto;
+    margin-bottom: 6px;
+  }
+
+  .reaction-strip {
+    margin-bottom: 6px;
+  }
+
+  .react-btn {
+    padding: 3px 0;
+    font-size: 0.88rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .topbar {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+
+  .topbar-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 5px;
+  }
+
+  .nav-tool-btn {
+    min-width: 44px;
+    height: 38px;
+    padding: 3px 5px;
+    flex: 1 1 0;
+    max-width: 74px;
+  }
+
+  .user-chip {
+    height: 36px;
+    margin-left: auto;
+    max-width: 100%;
+  }
+
+  .now-playing-bar {
+    padding: 6px 10px;
+    gap: 7px;
+  }
+
+  .transport-bar {
+    padding: 8px;
+    gap: 7px;
+  }
+
+  .transport-right {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 6px;
+  }
+
+  .clock-chip {
+    height: 30px;
+    min-width: 48px;
+    padding: 0 7px;
+    font-size: 0.7rem;
+  }
+
+  .social-sidebar .chat-box {
+    height: 280px;
+    max-height: 280px;
+    height: clamp(245px, 37vh, 315px);
+    max-height: clamp(245px, 37vh, 315px);
+    height: clamp(245px, 37dvh, 315px);
+    max-height: clamp(245px, 37dvh, 315px);
+  }
+}
+
+/* =========================================================
+   ANTI-LAG / LITE PERFORMANCE MODE (Auto-On for Android / Old Devices)
+   Eliminates GPU blur stalls, SVG repaints & frame drops
+   ========================================================= */
+body.android-lite {
+  background-attachment: scroll !important;
+  background-image:
+    radial-gradient(circle at 18% 12%, var(--accent-glow), transparent 45%),
+    var(--custom-bg) !important;
+}
+
+body.android-lite .topbar,
+body.android-lite .source-input-panel,
+body.android-lite .participants-box,
+body.android-lite .chat-box,
+body.android-lite .modal-overlay,
+body.android-lite .seasonal-festive-banner,
+body.android-lite .exit-fullscreen-btn,
+body.android-lite .fs-ctrl-pill,
+body.android-lite .fs-chat-input-bar,
+body.android-lite .fs-chat-slide-item {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+body.android-lite .topbar {
+  background: rgba(10, 10, 15, 0.97);
+}
+
+body.android-lite .source-input-panel,
+body.android-lite .chat-box,
+body.android-lite .now-playing-bar {
+  background: rgba(15, 15, 22, 0.96);
+}
+
+body.android-lite .modal-overlay {
+  background: rgba(0, 0, 0, 0.86);
+}
+
+body.android-lite .bg-motion-layer {
+  display: none !important;
+}
+
+body.android-lite .seasonal-festive-banner,
+body.android-lite .boss-pill,
+body.android-lite .mic-btn.live,
+body.android-lite .fs-mic-btn.live {
+  animation: none !important;
+}
+
+body.android-lite .player-stage {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+
+body.android-lite .chat-msg {
+  animation: none !important;
+}
+
+
+/* =========================================================
+   v3.8 END-TO-END ENCRYPTED ROOM PRIVACY CONTROLS & EXIT BUTTON
+   ========================================================= */
+.e2ee-lock-mini {
+  font-size: 0.78rem;
+  line-height: 1;
+}
+
+.e2ee-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.social-status-cluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.room-pill strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.03em;
+}
+
+.btn-exit-room {
+  background: rgba(229, 9, 20, 0.18);
+  border: 1px solid rgba(229, 9, 20, 0.5);
+  color: #fca5a5;
+  font-weight: 700;
+}
+
+.btn-exit-room:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.room-privacy-card {
+  max-width: 520px;
+}
+
+.current-room-id-box {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.current-room-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.room-role-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #fde047;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.current-room-code-display {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #ffffff;
+  background: rgba(8, 8, 14, 0.9);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 9px;
+  padding: 9px 12px;
+  text-align: center;
+  word-break: break-all;
+  user-select: all;
+}
+
+.privacy-notice-box {
+  background: rgba(16, 185, 129, 0.08);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: #d1fae5;
+}
+
+@media (max-width: 720px) {
+  .room-pill {
+    max-width: 100%;
+    padding: 0 9px;
+    gap: 5px;
+  }
+  .room-pill strong {
+    font-size: 0.68rem;
+  }
+  .btn-exit-room {
+    padding: 5px 9px;
+    font-size: 0.72rem;
+  }
+}
+
+
+/* =========================================================
+   v3.9 YOUTUBE-ONLY PROFESSIONAL SVG SKIP CONTROLS,
+   DELETED ROOM ID STATE & EXTREME ANDROID ANTI-LAG
+   ========================================================= */
+.yt-skip-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ctrl-skip-btn,
+.ctrl-skip-ad-btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.ctrl-skip-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.ctrl-skip-ad-btn {
+  border-color: rgba(229, 9, 20, 0.45);
+  background: rgba(229, 9, 20, 0.16);
+  color: #fecaca;
+}
+
+.ctrl-skip-ad-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.current-room-code-display.is-deleted-state {
+  border-color: rgba(229, 9, 20, 0.65);
+  color: #fca5a5;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+}
+
+.btn-glow-pulse {
+  box-shadow: 0 0 18px var(--accent-glow);
+}
+
+@media (max-width: 720px) {
+  .ctrl-skip-btn,
+  .ctrl-skip-ad-btn {
+    height: 30px;
+    padding: 0 8px;
+    font-size: 0.7rem;
+  }
+}
+
+/* Extreme GPU & Main-Thread Relief for Older Android Devices */
+body.android-lite * {
+  text-shadow: none !important;
+  transition: none !important;
+}
+
+body.android-lite .btn,
+body.android-lite .source-tab.active,
+body.android-lite .transport-bar,
+body.android-lite .modal-card,
+body.android-lite .toast,
+body.android-lite .live-dot,
+body.android-lite .boss-pill,
+body.android-lite .motion-option-btn.active {
+  box-shadow: none !important;
+}
+
+body.android-lite .festive-svg,
+body.android-lite .santa-cap-svg,
+body.android-lite .seasonal-script-text {
+  filter: none !important;
+}
+
+body.android-lite .chat-messages {
+  contain: content;
+}
+
+
+/* =========================================================
+   v3.11 ZERO-OVERLAP LEGACY ANDROID & COMPACT PANEL POLISH
+   ========================================================= */
+.social-panel-tabs {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+
+.social-tab-group {
+  flex-wrap: wrap;
+}
+
+.transport-right {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 420px) {
+  .social-tab-btn {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 0.72rem;
+  }
+  .e2ee-pill {
+    font-size: 0.6rem;
+    padding: 2px 6px;
+  }
+  .voice-status {
+    font-size: 0.66rem;
   }
 }

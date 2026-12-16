@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.6.0" />
+  <link rel="stylesheet" href="styles.css?v=3.11.0" />
 </head>
 <body data-theme="netflix-red">
   <!-- Cinematic Splash Screen -->
@@ -86,12 +86,13 @@
     <header class="topbar">
       <div class="topbar-left">
         <div class="brand-logo" id="brandHomeBtn" title="CINEJAMOX Home">CINEJAMOX</div>
-        <div class="room-pill" id="roomPill" title="Click to copy Room Code">
+        <div class="room-pill" id="roomPill" title="Click to copy Encrypted Room ID">
           <span class="live-dot"></span>
-          <span>ROOM:</span>
-          <strong id="roomCodeText">CJX-01</strong>
+          <span class="e2ee-lock-mini" title="End-to-End Encrypted Room">🔒</span>
+          <strong id="roomCodeText">CJX-XXXX-XXXX-XXXX</strong>
           <span class="copy-tag">COPY</span>
         </div>
+        <button id="exitRoomTopBtn" type="button" class="btn btn-exit-room btn-sm hidden" title="Exit & Permanently Disband Room (Creator Only)">🚪 Exit Room</button>
         <button id="joinRoomOpenBtn" class="btn btn-ghost btn-sm">Switch / Join Room</button>
       </div>
 
@@ -221,7 +222,7 @@
           </div>
         </div>
 
-        <!-- Master Sync Transport Bar -->
+        <!-- Master Sync Transport Bar (Upcoming Queue integrated cleanly inside bar) -->
         <div class="transport-bar">
           <div class="transport-left">
             <button id="syncPlayBtn" class="btn btn-primary btn-sm">▶ Play Sync</button>
@@ -232,6 +233,20 @@
             <button id="fullscreenBtn" class="btn btn-ghost btn-sm" title="Toggle Fullscreen Video">⛶ Fullscreen</button>
           </div>
           <div class="transport-right">
+            <div id="ytOnlySkipGroup" class="yt-skip-group">
+              <button id="ytSkipBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-skip-btn" title="Skip Forward 10s (YouTube)">
+                Skip +10s
+              </button>
+              <button id="ytSkipAdBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-skip-ad-btn" title="Refresh Player to Bypass Ad Slot (YouTube)">
+                Skip Ad
+              </button>
+            </div>
+            <button id="queueDrawerBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-queue-btn" title="Open Upcoming Queue">
+              📋 <span>Queue</span> (<span id="queueCount">0</span>)
+            </button>
+            <button id="quickChatBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-chat-jump-btn" title="Jump to Live Chat">
+              💬 <span>Chat</span>
+            </button>
             <label class="toggle-inline" title="Auto-play next queued video">
               <input type="checkbox" id="autoPlayNextToggle" checked />
               <span>Auto-Next</span>
@@ -239,98 +254,117 @@
             <span id="roomClockDisplay" class="clock-chip">00:00</span>
           </div>
         </div>
-
-        <!-- Bottom Panel: Upcoming Queue Only -->
-        <div class="media-lower-panel">
-          <div class="lower-header">
-            <span class="lower-title">📋 Upcoming Queue (<span id="queueCount">0</span>)</span>
-          </div>
-
-          <div id="queuePanel" class="lower-content">
-            <div id="queueList" class="queue-list"></div>
-          </div>
-        </div>
       </section>
 
-      <!-- Right Sidebar: Participants + Live Room Chat + Single Mic Button -->
+      <!-- Right Sidebar / Mobile Dock: Unified Fixed-Height Live Chat + Integrated Room Viewers -->
       <aside class="social-sidebar">
-        <!-- Participants Header & Strip -->
-        <div class="participants-box">
-          <div class="panel-title-row">
-            <h3>Room Viewers</h3>
-            <span id="participantCountBadge" class="count-badge">1 / 4</span>
-          </div>
-          <div id="participantsList" class="participants-list"></div>
-        </div>
-
-        <!-- Live Chat Feed -->
-        <div class="chat-box">
-          <div class="panel-title-row">
-            <h3>Live Room Chat</h3>
-            <span id="voiceStatusText" class="voice-status">Mic Muted</span>
-          </div>
-          <div id="chatMessages" class="chat-messages"></div>
-
-          <!-- Quick Reactions -->
-          <div class="reaction-strip">
-            <button class="react-btn" data-react="🔥">🔥</button>
-            <button class="react-btn" data-react="😂">😂</button>
-            <button class="react-btn" data-react="❤️">❤️</button>
-            <button class="react-btn" data-react="😱">😱</button>
-            <button class="react-btn" data-react="🍿">🍿</button>
-            <button class="react-btn" data-react="👏">👏</button>
+        <div class="chat-box" id="liveChatBox">
+          <div class="social-panel-tabs">
+            <div class="social-tab-group" role="tablist">
+              <button type="button" id="socialTabChatBtn" class="social-tab-btn active" data-social-tab="chat" role="tab" aria-selected="true">
+                💬 Live Chat
+              </button>
+              <button type="button" id="socialTabViewersBtn" class="social-tab-btn" data-social-tab="viewers" role="tab" aria-selected="false">
+                👥 Viewers <span id="participantCountBadge" class="count-badge">1 / 4</span>
+              </button>
+            </div>
+            <div class="social-status-cluster">
+              <span id="e2eeChatBadge" class="e2ee-pill" title="Chats &amp; playback are End-to-End Encrypted (AES-256-GCM)">🔒 E2EE</span>
+              <span id="voiceStatusText" class="voice-status">Mic Muted</span>
+            </div>
           </div>
 
-          <!-- Chat Input + Single Mute/Unmute Mic Button -->
-          <form id="chatForm" class="chat-input-bar">
-            <button type="button" id="micToggleBtn" class="mic-btn muted" title="Unmute Microphone" aria-label="Toggle Microphone">
-              <!-- Muted (White Crossed Icon) -->
-              <svg id="micMutedIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="1" y1="1" x2="23" y2="23"></line>
-                <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path>
-                <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path>
-                <line x1="12" y1="19" x2="12" y2="23"></line>
-                <line x1="8" y1="23" x2="16" y2="23"></line>
-              </svg>
-              <!-- Live / Unmuted (Green Mic Icon) -->
-              <svg id="micLiveIcon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-                <line x1="12" y1="19" x2="12" y2="23"></line>
-                <line x1="8" y1="23" x2="16" y2="23"></line>
-              </svg>
-            </button>
+          <!-- Integrated Room Viewers Section (Inside Chat Panel — Saves Vertical Space) -->
+          <div id="socialViewersPane" class="social-pane hidden">
+            <div id="participantsList" class="participants-list"></div>
+          </div>
 
-            <input type="text" id="chatInput" placeholder="Message room..." autocomplete="off" />
-            <button type="submit" class="btn btn-primary btn-send" aria-label="Send">➤</button>
-          </form>
+          <!-- Fixed-Height Live Chat Feed (Scrolls Upward Internally, Never Expands Box) -->
+          <div id="socialChatPane" class="social-pane social-chat-pane">
+            <div id="chatMessages" class="chat-messages"></div>
+
+            <!-- Quick Reactions -->
+            <div class="reaction-strip">
+              <button type="button" class="react-btn" data-react="🔥">🔥</button>
+              <button type="button" class="react-btn" data-react="😂">😂</button>
+              <button type="button" class="react-btn" data-react="❤️">❤️</button>
+              <button type="button" class="react-btn" data-react="😱">😱</button>
+              <button type="button" class="react-btn" data-react="🍿">🍿</button>
+              <button type="button" class="react-btn" data-react="👏">👏</button>
+            </div>
+
+            <!-- Chat Input + Single Mute/Unmute Mic Button -->
+            <form id="chatForm" class="chat-input-bar">
+              <button type="button" id="micToggleBtn" class="mic-btn muted" title="Unmute Microphone" aria-label="Toggle Microphone">
+                <!-- Muted (White Crossed Icon) -->
+                <svg id="micMutedIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="1" y1="1" x2="23" y2="23"></line>
+                  <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path>
+                  <path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path>
+                  <line x1="12" y1="19" x2="12" y2="23"></line>
+                  <line x1="8" y1="23" x2="16" y2="23"></line>
+                </svg>
+                <!-- Live / Unmuted (Green Mic Icon) -->
+                <svg id="micLiveIcon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+                  <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                  <line x1="12" y1="19" x2="12" y2="23"></line>
+                  <line x1="8" y1="23" x2="16" y2="23"></line>
+                </svg>
+              </button>
+
+              <input type="text" id="chatInput" placeholder="Message room..." autocomplete="off" />
+              <button type="submit" class="btn btn-primary btn-send" aria-label="Send">➤</button>
+            </form>
+          </div>
         </div>
       </aside>
     </main>
   </div>
 
-  <!-- Switch / Create Room Modal -->
+  <!-- Switch / Create Room Modal (E2EE Privacy Controls) -->
   <div id="roomModal" class="modal-overlay hidden">
-    <div class="modal-card">
+    <div class="modal-card room-privacy-card">
       <div class="modal-header">
-        <h2>Private Room (2–4 Viewers)</h2>
+        <div>
+          <span class="e2ee-pill">🔒 AES-256 END-TO-END ENCRYPTED</span>
+          <h2>Private Room Controls (2–4 Viewers)</h2>
+        </div>
         <button class="icon-btn close-modal" data-close="roomModal">✕</button>
       </div>
       <div class="stack-form">
+        <div class="current-room-id-box">
+          <div class="current-room-top">
+            <span class="muted-text">Current Encrypted Room ID</span>
+            <span id="roomRoleBadge" class="room-role-badge">🔒 Private Host</span>
+          </div>
+          <div class="current-room-code-display" id="modalCurrentRoomCode">CJX-XXXX-XXXX-XXXX</div>
+          <div class="row-gap" style="margin-top:8px;">
+            <button type="button" id="deleteRoomIdBtn" class="btn btn-exit-room btn-sm full-width" title="Delete current Room ID &amp; clear session">🗑️ Delete Room ID</button>
+            <button type="button" id="refreshRoomIdBtn" class="btn btn-primary btn-sm full-width" title="Generate a brand-new unique encrypted Room ID">🔄 Refresh ID</button>
+          </div>
+          <p id="roomCreatorOnlyHint" class="muted-text" style="margin-top:6px;">All users can delete their current Room ID and tap <strong>Refresh ID</strong> to generate a brand-new encrypted Room ID for inviting a new friend.</p>
+        </div>
+
         <label>
-          <span>Join Existing Room Code</span>
-          <input type="text" id="joinRoomCodeInput" placeholder="e.g. CJX-84" maxlength="10" />
+          <span>Join Existing Encrypted Room ID</span>
+          <input type="text" id="joinRoomCodeInput" placeholder="e.g. CJX-9K4M-7PX2-Q8VN" maxlength="32" autocomplete="off" />
         </label>
         <div class="row-gap">
-          <button id="joinRoomConfirmBtn" class="btn btn-primary full-width">Join Room</button>
-          <button id="createNewRoomBtn" class="btn btn-ghost full-width">Create New Room</button>
+          <button type="button" id="joinRoomConfirmBtn" class="btn btn-primary full-width">Join Room</button>
+          <button type="button" id="createNewRoomBtn" class="btn btn-ghost full-width">+ New Private Room</button>
         </div>
+
         <div class="share-link-box">
-          <span>Shareable Room Link</span>
+          <span>Encrypted Shareable Invite Link</span>
           <div class="input-row">
             <input type="text" id="shareRoomUrlInput" readonly />
-            <button id="copyShareUrlBtn" class="btn btn-ghost btn-sm">Copy</button>
+            <button type="button" id="copyShareUrlBtn" class="btn btn-ghost btn-sm">Copy</button>
           </div>
+        </div>
+
+        <div class="privacy-notice-box">
+          <strong>🛡️ Zero-Trace Privacy Protection:</strong> Every room uses a unique cryptographic ID and AES-256-GCM end-to-end encryption. When the creator exits—or if inactive/empty for <strong>10 minutes</strong>—the room auto-disbands and permanently deletes all chats &amp; playback data.
         </div>
       </div>
     </div>
@@ -515,6 +549,17 @@
     </div>
   </div>
 
+  <!-- Upcoming Queue Modal (Opened from Transport Bar Queue Button) -->
+  <div id="queueModal" class="modal-overlay hidden">
+    <div class="modal-card queue-modal-card">
+      <div class="modal-header">
+        <h2>📋 Upcoming Queue (<span id="queueModalCount">0</span>)</h2>
+        <button type="button" class="icon-btn close-modal" data-close="queueModal" aria-label="Close">✕</button>
+      </div>
+      <div id="queueList" class="queue-list"></div>
+    </div>
+  </div>
+
   <!-- Settings Modal (Contact BOSS, App Info & Log Out) -->
   <div id="settingsModal" class="modal-overlay hidden">
     <div class="modal-card settings-card">
@@ -570,15 +615,30 @@
       </div>
 
       <div class="settings-section">
+        <div class="settings-section-title">⚡ Performance &amp; Anti-Lag Mode (Android)</div>
+        <div class="lite-mode-row">
+          <div>
+            <strong>Lite Mode (Auto-ON for Older Android Only)</strong>
+            <div class="muted-text">Latest Android phones keep full animations. Turns on automatically only for old/low-spec Android or if lag is detected.</div>
+          </div>
+          <label class="pro-switch-wrap">
+            <input type="checkbox" id="liteModeToggle" />
+            <span id="liteModeLabel">OFF</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="settings-section">
         <div class="settings-section-title">ℹ️ App Info &amp; Rules</div>
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span class="count-badge">v3.6</span>
+            <span class="count-badge">v3.11</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
             <li><strong>YouTube Search Rule:</strong> Sign in with Google / YouTube to unlock direct in-room search &amp; live suggestions; guests can paste direct video links.</li>
+            <li><strong>End-to-End Encrypted Rooms:</strong> Cryptographic API-key Room IDs with AES-256-GCM chat/media encryption, creator-only Exit/Delete Room, and automatic 10-minute wipe when empty or creator leaves.</li>
             <li><strong>Room Sync &amp; Voice:</strong> Real-time Play, Pause &amp; Seek sync for 2–4 viewers with WebRTC voice chat &amp; fullscreen floating ticker.</li>
             <li><strong>Multi-Source Support:</strong> YouTube, Google Drive, Local files (up to 3 GB), Terabox, JioHotstar &amp; MX Player.</li>
           </ul>
@@ -599,7 +659,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
-  <script src="config.js?v=3.6.0" defer></script>
-  <script src="app.js?v=3.6.0" defer></script>
+  <script src="config.js?v=3.11.0" defer></script>
+  <script src="app.js?v=3.11.0" defer></script>
 </body>
 </html>

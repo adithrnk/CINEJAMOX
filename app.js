@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.6.0";
+  const APP_BUILD_VERSION = "3.11.0";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -51,6 +51,223 @@
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
 
+
+  // =========================================================
+  // v3.8 PRIVACY & END-TO-END ENCRYPTION ENGINE (AES-256-GCM)
+  // =========================================================
+  const ROOM_AUTO_DISBAND_MS = 10 * 60 * 1000; // 10 minutes
+  const SECURE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 unambiguous chars (60-bit entropy per 12 chars)
+
+  // Compact pure-JS SHA-256 for synchronous Room DB Bucket hashing & universal E2EE key derivation
+  function sha256Bytes(ascii) {
+    const str = unescape(encodeURIComponent(String(ascii || "")));
+    const rightRotate = (val, amt) => (val >>> amt) | (val << (32 - amt));
+    const maxWord = Math.pow(2, 32);
+    const words = [];
+    const strBitLen = str.length * 8;
+    const hash = [
+      0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+      0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+    ];
+    const k = [
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    ];
+    for (let i = 0; i < str.length; i++) {
+      words[i >> 2] |= str.charCodeAt(i) << ((3 - (i % 4)) * 8);
+    }
+    words[str.length >> 2] |= 0x80 << ((3 - (str.length % 4)) * 8);
+    words[(((str.length + 8) >> 6) + 1) * 16 - 1] = strBitLen;
+
+    for (let j = 0; j < words.length; j += 16) {
+      const w = words.slice(j, j + 16);
+      const oldHash = hash.slice(0);
+      for (let i = 0; i < 64; i++) {
+        if (i >= 16) {
+          const w15 = w[i - 15] || 0;
+          const w2 = w[i - 2] || 0;
+          const s0 = rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3);
+          const s1 = rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10);
+          w[i] = ((w[i - 16] || 0) + s0 + (w[i - 7] || 0) + s1) | 0;
+        }
+        const a = hash[0], b = hash[1], c = hash[2], d = hash[3];
+        const e = hash[4], f = hash[5], g = hash[6], h = hash[7];
+        const S1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
+        const ch = (e & f) ^ (~e & g);
+        const temp1 = (h + S1 + ch + k[i] + (w[i] || 0)) | 0;
+        const S0 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const temp2 = (S0 + maj) | 0;
+        hash.unshift((temp1 + temp2) | 0);
+        hash[4] = (hash[4] + temp1) | 0;
+        hash.pop();
+      }
+      for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+    }
+    const out = new Uint8Array(32);
+    for (let i = 0; i < 8; i++) {
+      out[i * 4] = (hash[i] >>> 24) & 0xff;
+      out[i * 4 + 1] = (hash[i] >>> 16) & 0xff;
+      out[i * 4 + 2] = (hash[i] >>> 8) & 0xff;
+      out[i * 4 + 3] = hash[i] & 0xff;
+    }
+    return out;
+  }
+
+  function bytesToHex(bytes) {
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function bytesToBase64(bytes) {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  function base64ToBytes(b64) {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function randomBytes(len) {
+    const buf = new Uint8Array(len);
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      window.crypto.getRandomValues(buf);
+    } else {
+      for (let i = 0; i < len; i++) buf[i] = Math.floor(Math.random() * 256);
+    }
+    return buf;
+  }
+
+  function getUsedRoomIdList() {
+    try {
+      const arr = JSON.parse(localStorage.getItem("cjx_used_room_ids") || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch { return []; }
+  }
+
+  function rememberUsedRoomId(code) {
+    if (!code) return;
+    const clean = String(code).trim().toUpperCase();
+    const list = getUsedRoomIdList().filter((x) => x !== clean);
+    list.unshift(clean);
+    try { localStorage.setItem("cjx_used_room_ids", JSON.stringify(list.slice(0, 150))); } catch {}
+  }
+
+  function isSecureRoomFormat(code) {
+    const clean = String(code || "").trim().toUpperCase();
+    // Accept new API-key-style CJX-XXXX-XXXX-XXXX or any strong 10..32 char alphanumeric code (reject old short CJX-01..99!)
+    if (/^CJX-\d{2,3}$/.test(clean)) return false;
+    return /^[A-Z0-9][A-Z0-9_-]{8,31}$/.test(clean);
+  }
+
+  function generateSecureRoomCode() {
+    const used = new Set(getUsedRoomIdList());
+    for (let attempt = 0; attempt < 25; attempt++) {
+      const bytes = randomBytes(12);
+      let raw = "";
+      for (let i = 0; i < 12; i++) {
+        raw += SECURE_ALPHABET[bytes[i] % SECURE_ALPHABET.length];
+      }
+      const code = `CJX-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
+      if (!used.has(code)) {
+        rememberUsedRoomId(code);
+        return code;
+      }
+    }
+    const fallback = "CJX-" + Date.now().toString(36).toUpperCase() + "-" + bytesToHex(randomBytes(3)).toUpperCase();
+    rememberUsedRoomId(fallback);
+    return fallback;
+  }
+
+  // Opaque SHA-256 database bucket ID — the plaintext Room Code is NEVER stored in Firebase paths!
+  function computeRoomDbKey(roomCode) {
+    const norm = String(roomCode || "").trim().toUpperCase();
+    return "r_" + bytesToHex(sha256Bytes("CINEJAMOX::DB-BUCKET-V38::" + norm)).slice(0, 28);
+  }
+
+  // AES-256-GCM E2EE Key cache & Decrypted Message cache (Zero re-decryption lag on Android!)
+  const e2eeKeyCache = new Map();
+  const decryptedMsgCache = new Map();
+
+  async function getRoomCryptoKey(roomCode) {
+    const norm = String(roomCode || "").trim().toUpperCase();
+    if (e2eeKeyCache.has(norm)) return e2eeKeyCache.get(norm);
+    const rawKey = sha256Bytes("CINEJAMOX::AES256-GCM-E2EE-V38::" + norm);
+    if (window.crypto && window.crypto.subtle) {
+      try {
+        const key = await window.crypto.subtle.importKey("raw", rawKey, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+        e2eeKeyCache.set(norm, { mode: "aes256gcm", key, rawKey });
+        return e2eeKeyCache.get(norm);
+      } catch {}
+    }
+    e2eeKeyCache.set(norm, { mode: "ctr-sha256", key: null, rawKey });
+    return e2eeKeyCache.get(norm);
+  }
+
+  function ctrXorTransform(dataBytes, rawKeyBytes, ivBytes) {
+    const out = new Uint8Array(dataBytes.length);
+    const baseStr = bytesToHex(rawKeyBytes) + ":" + bytesToHex(ivBytes) + ":";
+    let blockIdx = 0;
+    let ks = null;
+    for (let i = 0; i < dataBytes.length; i++) {
+      if (i % 32 === 0) {
+        ks = sha256Bytes(baseStr + (blockIdx++));
+      }
+      out[i] = dataBytes[i] ^ ks[i % 32];
+    }
+    return out;
+  }
+
+  async function encryptRoomPayload(roomCode, obj) {
+    const plainBytes = new TextEncoder().encode(JSON.stringify(obj));
+    const iv = randomBytes(12);
+    const kInfo = await getRoomCryptoKey(roomCode);
+    if (kInfo.mode === "aes256gcm" && kInfo.key) {
+      const cipherBuf = await window.crypto.subtle.encrypt({ name: "AES-GCM", iv }, kInfo.key, plainBytes);
+      return {
+        enc: "aes256gcm",
+        iv: bytesToBase64(iv),
+        ct: bytesToBase64(new Uint8Array(cipherBuf))
+      };
+    }
+    const ctBytes = ctrXorTransform(plainBytes, kInfo.rawKey, iv);
+    return {
+      enc: "ctr-sha256",
+      iv: bytesToBase64(iv),
+      ct: bytesToBase64(ctBytes)
+    };
+  }
+
+  async function decryptRoomPayload(roomCode, packet) {
+    if (!packet || typeof packet !== "object") return null;
+    if (!packet.enc || !packet.iv || !packet.ct) return packet;
+    try {
+      const iv = base64ToBytes(packet.iv);
+      const ct = base64ToBytes(packet.ct);
+      const kInfo = await getRoomCryptoKey(roomCode);
+      if (packet.enc === "aes256gcm" && kInfo.mode === "aes256gcm" && kInfo.key) {
+        const plainBuf = await window.crypto.subtle.decrypt({ name: "AES-GCM", iv }, kInfo.key, ct);
+        return JSON.parse(new TextDecoder().decode(plainBuf));
+      }
+      if (packet.enc === "ctr-sha256") {
+        const plainBytes = ctrXorTransform(ct, kInfo.rawKey, iv);
+        return JSON.parse(new TextDecoder().decode(plainBytes));
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
+
   // Crisp professional SVG icon set
   const ICONS = {
     play: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>`,
@@ -67,6 +284,8 @@
     micMuted: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
     keyboard: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/></svg>`,
     send: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`,
+    skipForward: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/></svg>`,
+    skipAd: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="4 5 12 12 4 19 4 5" fill="currentColor" stroke="none"/><polygon points="12 5 20 12 12 19 12 5" fill="currentColor" stroke="none"/></svg>`,
     settings: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
     santaHead: `<svg class="festive-svg santa-svg" viewBox="0 0 36 36" aria-hidden="true"><path d="M7 15 C8 7, 22 4, 29 11 L26 16 L7 16 Z" fill="#e50914"/><circle cx="30" cy="11.5" r="2.6" fill="#ffffff"/><rect x="6" y="14" width="22" height="4" rx="2" fill="#ffffff"/><circle cx="17" cy="21" r="7.5" fill="#ffd7ba"/><path d="M9.5 22 C10 29, 24 29, 24.5 22 C22 24, 19 23.5, 17 24.5 C15 23.5, 12 24, 9.5 22 Z" fill="#ffffff"/><circle cx="14.5" cy="19.5" r="1" fill="#1f2937"/><circle cx="19.5" cy="19.5" r="1" fill="#1f2937"/><circle cx="17" cy="21.5" r="1.3" fill="#f87171"/></svg>`,
     xmasTree: `<svg class="festive-svg tree-svg" viewBox="0 0 36 36" aria-hidden="true"><polygon points="18,3 20,8 25,8 21,11 22.5,16 18,13 13.5,16 15,11 11,8 16,8" fill="#fbbf24"/><polygon points="18,9 9,20 27,20" fill="#16a34a"/><polygon points="18,15 7,27 29,27" fill="#15803d"/><rect x="15.5" y="27" width="5" height="5" rx="1" fill="#92400e"/><circle cx="15" cy="18" r="1.2" fill="#ef4444"/><circle cx="21" cy="22" r="1.2" fill="#fbbf24"/><circle cx="13" cy="24" r="1.2" fill="#38bdf8"/></svg>`,
@@ -76,7 +295,14 @@
   // ---------- Application State ----------
   const state = {
     clientId: CLIENT_ID,
-    roomCode: getInitialRoomCode(),
+    roomCode: "",
+    roomDbKey: "",
+    roomJoinedViaLink: false,
+    isRoomCreator: true,
+    roomMeta: null,
+    roomEpoch: 0,
+    roomDeletedPendingRefresh: false,
+    lastKnownYtTime: 0,
     activeSource: "youtube",
     currentMedia: null,
     playHistory: [],
@@ -102,6 +328,10 @@
     guestSessions: {},
     clientIp: "Detecting...",
     globalListenersBound: false,
+    bossGlobalListenersBound: false,
+    lastSeasonKey: "",
+    lastClockText: "",
+    renderedChatIds: [],
     lastForceReloadAt: 0,
     complaints: loadLS("cjx_complaints", []),
     seenBroadcastIds: loadLS("cjx_seen_broadcasts", []),
@@ -142,6 +372,7 @@
   };
 
   state.user.isBoss = isBossEmail(state.user.email);
+  initInitialRoomState();
 
   // ---------- DOM Shortcuts ----------
   const $ = (id) => document.getElementById(id);
@@ -174,11 +405,93 @@
     return list.includes(email.toLowerCase().trim());
   }
 
-  function getInitialRoomCode() {
+  function initInitialRoomState() {
     const params = new URLSearchParams(window.location.search);
-    const fromUrl = params.get("room");
-    if (fromUrl && /^[A-Za-z0-9_-]{3,12}$/.test(fromUrl)) return fromUrl.toUpperCase();
-    return localStorage.getItem("cjx_last_room") || "CJX-" + Math.floor(10 + Math.random() * 89);
+    const fromUrl = (params.get("room") || "").trim().toUpperCase();
+    if (fromUrl && isSecureRoomFormat(fromUrl)) {
+      state.roomCode = fromUrl;
+      state.roomDbKey = computeRoomDbKey(fromUrl);
+      state.roomJoinedViaLink = true;
+      state.isRoomCreator = false;
+      return;
+    }
+    // Check if returning user has an active creator-owned secure room; otherwise ALWAYS create a fresh unique encrypted room!
+    const savedRoom = (localStorage.getItem("cjx_last_room") || "").trim().toUpperCase();
+    const savedOwned = localStorage.getItem("cjx_last_room_owned") === "1";
+    const savedTs = Number(localStorage.getItem("cjx_last_room_ts") || "0");
+    const isFreshOwnRoom = savedRoom && savedOwned && isSecureRoomFormat(savedRoom) && (Date.now() - savedTs < ROOM_AUTO_DISBAND_MS);
+    if (isFreshOwnRoom) {
+      state.roomCode = savedRoom;
+      state.roomDbKey = computeRoomDbKey(savedRoom);
+      state.roomJoinedViaLink = false;
+      state.isRoomCreator = true;
+    } else {
+      const fresh = generateSecureRoomCode();
+      state.roomCode = fresh;
+      state.roomDbKey = computeRoomDbKey(fresh);
+      state.roomJoinedViaLink = false;
+      state.isRoomCreator = true;
+      localStorage.setItem("cjx_last_room", fresh);
+      localStorage.setItem("cjx_last_room_owned", "1");
+      localStorage.setItem("cjx_last_room_ts", String(Date.now()));
+    }
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("room", state.roomCode);
+      window.history.replaceState({}, "", url.toString());
+    } catch {}
+  }
+
+  function isCurrentUserRoomCreator() {
+    if (state.user.isBoss) return true;
+    if (state.roomMeta && state.roomMeta.creatorUid) {
+      return state.roomMeta.creatorUid === state.user.uid || state.roomMeta.creatorClientId === state.clientId;
+    }
+    return !!state.isRoomCreator;
+  }
+
+  function updateRoomPrivacyUI() {
+    const canDisband = isCurrentUserRoomCreator();
+    const isDeleted = !!state.roomDeletedPendingRefresh;
+    const exitTopBtn = $("exitRoomTopBtn");
+    const delModalBtn = $("deleteRoomIdBtn");
+    const refModalBtn = $("refreshRoomIdBtn");
+    const roleBadge = $("roomRoleBadge");
+    const hint = $("roomCreatorOnlyHint");
+    const modalCode = $("modalCurrentRoomCode");
+    const codeText = $("roomCodeText");
+
+    if (codeText) codeText.textContent = isDeleted ? "NO ROOM — REFRESH" : state.roomCode;
+    if (modalCode) {
+      modalCode.textContent = isDeleted ? "DELETED — TAP REFRESH ID FOR NEW CODE" : state.roomCode;
+      modalCode.classList.toggle("is-deleted-state", isDeleted);
+    }
+    if (exitTopBtn) exitTopBtn.classList.toggle("hidden", isDeleted || !canDisband);
+
+    // Delete Room ID & Refresh ID are ALWAYS available to EVERY user (never BOSS-only!)
+    if (delModalBtn) {
+      delModalBtn.classList.remove("hidden");
+      delModalBtn.disabled = isDeleted;
+      delModalBtn.textContent = canDisband ? "🗑️ Delete Room ID" : "🚪 Leave & Clear ID";
+    }
+    if (refModalBtn) {
+      refModalBtn.classList.toggle("btn-glow-pulse", isDeleted);
+    }
+    if (hint) {
+      hint.classList.remove("hidden");
+      hint.innerHTML = isDeleted
+        ? "Previous Room ID deleted. Tap <strong>🔄 Refresh ID</strong> now to generate a brand-new encrypted Room ID."
+        : "Delete your current Room ID anytime, then tap <strong>🔄 Refresh ID</strong> to get a fresh unique ID to invite someone new.";
+    }
+    if (roleBadge) {
+      if (isDeleted) {
+        roleBadge.textContent = "🗑️ Room Deleted";
+      } else if (canDisband) {
+        roleBadge.textContent = "🔒 Room Creator";
+      } else {
+        roleBadge.textContent = "👤 Joined Guest";
+      }
+    }
   }
 
   function formatTime(sec) {
@@ -305,6 +618,8 @@
     setBtn("nextEpBtn", ICONS.next, "Next", "Play Next in Queue", "ctrl-btn ctrl-icon-pill");
     setBtn("forceSyncBtn", ICONS.sync, "Sync", "Sync All Viewers", "ctrl-btn ctrl-util-btn");
     setBtn("fullscreenBtn", ICONS.fullscreen, "Fullscreen", "Toggle Fullscreen", "ctrl-btn ctrl-fs-btn");
+    setBtn("ytSkipBtn", ICONS.skipForward, "Skip +10s", "Skip Forward 10 Seconds (YouTube)", "ctrl-btn ctrl-skip-btn");
+    setBtn("ytSkipAdBtn", ICONS.skipAd, "Skip Ad", "Reload Privacy Embed at Current Time (YouTube)", "ctrl-btn ctrl-skip-ad-btn");
 
     setBtn("ytSearchBtn", ICONS.search, "Search", "Search YouTube", "action-btn-aligned");
     setBtn("loadMediaBtn", ICONS.play, "Load", "Load Video", "action-btn-aligned");
@@ -354,11 +669,15 @@
     const pauseBtn = $("syncPauseBtn");
     const fsBtn = $("fullscreenBtn");
 
+    const isYouTube = src === "youtube";
+    const ytSkipGroup = $("ytOnlySkipGroup");
+
     if (stage) stage.classList.toggle("is-gdrive-mode", isGdrive);
     if (transportBar) transportBar.classList.toggle("embed-controls-mode", isExternalEmbed);
     if (playBtn) playBtn.classList.toggle("hidden", isExternalEmbed);
     if (pauseBtn) pauseBtn.classList.toggle("hidden", isExternalEmbed);
     if (fsBtn) fsBtn.classList.toggle("is-highlighted-fs", isExternalEmbed);
+    if (ytSkipGroup) ytSkipGroup.classList.toggle("hidden", !isYouTube);
   }
 
   // ---------- Synthesized Cinematic Splash Sound ----------
@@ -411,7 +730,7 @@
 
   function sendRtcSignal(targetClientId, payload) {
     if (!state.firebaseActive || !state.db || !targetClientId) return;
-    const ref = state.db.ref(`rooms/${state.roomCode}/rtcSignals/${targetClientId}`);
+    const ref = state.db.ref(`rooms/${state.roomDbKey}/rtcSignals/${targetClientId}`);
     ref.push({
       from: state.clientId,
       ts: Date.now(),
@@ -585,7 +904,7 @@
 
     cleanupAllVoiceConnections();
 
-    const roomRef = state.db.ref("rooms/" + state.roomCode);
+    const roomRef = state.db.ref("rooms/" + state.roomDbKey);
     state.voicePeersRef = roomRef.child("voicePeers");
     state.rtcSignalRef = roomRef.child(`rtcSignals/${state.clientId}`);
 
@@ -634,6 +953,8 @@
         state.activeRoomRef.child("playback").off();
         state.activeRoomRef.child("queue").off();
         state.activeRoomRef.child("control").off();
+        state.activeRoomRef.child("notifications").off();
+        state.activeRoomRef.child("meta").off();
       } catch {}
       state.activeRoomRef = null;
     }
@@ -644,7 +965,7 @@
 
     try {
       if (state.channel) state.channel.close();
-      state.channel = new BroadcastChannel("cinejamox_room_" + state.roomCode);
+      state.channel = new BroadcastChannel("cinejamox_e2ee_" + state.roomDbKey);
       state.channel.onmessage = (ev) => handleIncomingSyncEvent(ev.data);
     } catch {}
 
@@ -683,7 +1004,7 @@
               if (prevUid && prevUid !== fbUser.uid) {
                 delete state.participants[prevUid];
                 if (state.firebaseActive && state.db) {
-                  state.db.ref(`rooms/${state.roomCode}/participants/${prevUid}`).remove().catch(() => {});
+                  state.db.ref(`rooms/${state.roomDbKey}/participants/${prevUid}`).remove().catch(() => {});
                 }
               }
               state.user.uid = fbUser.uid;
@@ -703,7 +1024,6 @@
             state.firebaseActive = true;
             bindFirebaseRoomListeners();
             bindGlobalAdminListeners();
-            initVoiceSignaling();
             syncGlobalAccountStatus();
           } catch (dbErr) {
             console.warn("Firebase Realtime Database unavailable, using local sync:", dbErr);
@@ -727,6 +1047,115 @@
     if (/Windows/i.test(ua)) return "Windows";
     if (/Mac/i.test(ua)) return "Mac";
     return "Web";
+  }
+
+  function isAndroidDevice() {
+    return /Android/i.test(navigator.userAgent || "");
+  }
+
+  function shouldAutoEnableLiteMode() {
+    const ua = navigator.userAgent || "";
+    const isAndroid = /Android/i.test(ua);
+    const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReduced) return true;
+
+    // Never force Lite Mode on modern/latest Android devices, iPhones, iPads, or desktops!
+    if (!isAndroid) return false;
+
+    // 1. Android 9 or older in UA (Chrome UA reduction freezes modern Android at "Android 10; K",
+    //    so <= 9 is guaranteed to be a genuine legacy Android OS)
+    const verMatch = ua.match(/Android\s+(\d+(?:\.\d+)?)/i);
+    const uaAndroidVer = verMatch ? parseFloat(verMatch[1]) : 0;
+    const isLegacyAndroidUa = uaAndroidVer > 0 && uaAndroidVer <= 9;
+
+    // 2. Low RAM (<= 2 GB) or entry-level quad-core CPU (<= 4 cores) on Android
+    const mem = typeof navigator.deviceMemory === "number" ? navigator.deviceMemory : 0;
+    const cores = typeof navigator.hardwareConcurrency === "number" ? navigator.hardwareConcurrency : 0;
+    const isLowRamAndroid = mem > 0 && mem <= 2;
+    const isOldCpuAndroid = cores > 0 && cores <= 4;
+
+    return isLegacyAndroidUa || isLowRamAndroid || isOldCpuAndroid;
+  }
+
+  // Real-time check for true Android version (Client Hints) + 2.5s FPS lag detector
+  // Only runs on Android when user hasn't manually forced Lite Mode ON or OFF
+  function runSmartOldAndroidDetector() {
+    if (!isAndroidDevice()) return;
+    if (document.body.classList.contains("android-lite")) return;
+    try {
+      const saved = localStorage.getItem("cjx_lite_mode");
+      if (saved === "0" || saved === "1") return; // Respect manual user toggle
+    } catch {}
+
+    // A. Check high-entropy Android OS version (detects real Android 10 or older even under Chrome UA reduction)
+    if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === "function") {
+      navigator.userAgentData.getHighEntropyValues(["platformVersion"]).then((vals) => {
+        const pv = parseFloat(vals && vals.platformVersion);
+        if (!Number.isNaN(pv) && pv > 0 && pv <= 10) {
+          applyLitePerformanceMode(true, false);
+        }
+      }).catch(() => {});
+    }
+
+    // B. Real-time FPS Lag Detector (2.5s sample after splash/load):
+    //    Modern Android phones run smoothly at 50–120 FPS and keep 100% full animations.
+    //    If an older/weak Android GPU genuinely drops below 22 FPS, auto-switch to Lite Mode.
+    setTimeout(() => {
+      if (document.hidden || document.body.classList.contains("android-lite")) return;
+      try {
+        const savedNow = localStorage.getItem("cjx_lite_mode");
+        if (savedNow === "0" || savedNow === "1") return;
+      } catch {}
+
+      let frames = 0;
+      const start = performance.now();
+      const sampleWindowMs = 2200;
+
+      const step = (now) => {
+        if (document.hidden || document.body.classList.contains("android-lite")) return;
+        frames += 1;
+        const elapsed = now - start;
+        if (elapsed < sampleWindowMs) {
+          requestAnimationFrame(step);
+          return;
+        }
+        const fps = (frames * 1000) / Math.max(1, elapsed);
+        if (fps < 22) {
+          applyLitePerformanceMode(true, false);
+          showToast("⚡ Older device lag detected — Auto-enabled Lite Mode (change anytime in Settings)");
+        }
+      };
+      requestAnimationFrame(step);
+    }, 3000);
+  }
+
+  function applyLitePerformanceMode(enabled, savePref = false) {
+    const on = !!enabled;
+    document.body.classList.toggle("android-lite", on);
+    const sw = $("liteModeToggle");
+    const lbl = $("liteModeLabel");
+    if (sw) sw.checked = on;
+    if (lbl) lbl.textContent = on ? "ON" : "OFF";
+    // Remove heavy SVG backdrop DOM only when Lite Mode is ON; restore full theme motions when OFF
+    const bgLayer = $("bgMotionLayer");
+    if (on && bgLayer) {
+      bgLayer.remove();
+    } else if (!on && !bgLayer) {
+      try { loadSavedTheme(); } catch {}
+    }
+    if (savePref) {
+      try { localStorage.setItem("cjx_lite_mode", on ? "1" : "0"); } catch {}
+    }
+  }
+
+  function initLitePerformanceMode() {
+    let saved = null;
+    try { saved = localStorage.getItem("cjx_lite_mode"); } catch {}
+    const enable = saved === "1" ? true : (saved === "0" ? false : shouldAutoEnableLiteMode());
+    applyLitePerformanceMode(enable, false);
+    if (!enable && saved !== "0") {
+      runSmartOldAndroidDetector();
+    }
   }
 
   async function detectClientIp() {
@@ -776,7 +1205,7 @@
         avatar: state.user.avatar || "assets/icon.svg",
         isBoss: state.user.isBoss,
         online: true,
-        roomCode: state.roomCode,
+        roomCode: "🔒 Private",
         device,
         ip: state.clientIp,
         watchSeconds: totalSec,
@@ -799,7 +1228,7 @@
         name: state.user.name || "Cinema Guest",
         ip: state.clientIp,
         device,
-        roomCode: state.roomCode,
+        roomCode: "🔒 Private",
         online: true,
         watchSeconds: state.sessionSeconds,
         lastSeen: "Online",
@@ -817,9 +1246,9 @@
     }
   }
 
-  function bindGlobalAdminListeners() {
-    if (!state.firebaseActive || !state.db || state.globalListenersBound) return;
-    state.globalListenersBound = true;
+  function bindBossOnlyGlobalListeners() {
+    if (!state.firebaseActive || !state.db || !state.user.isBoss || state.bossGlobalListenersBound) return;
+    state.bossGlobalListenersBound = true;
 
     const handleRegSnap = (snap) => {
       const val = snap.val() || {};
@@ -843,14 +1272,47 @@
       }
     };
 
-    const MAINT_RESET_EPOCH = 1797411130099;
+    const handleComplaintsSnap = (snap) => {
+      const val = snap.val() || {};
+      const prevCount = state.complaints.length;
+      const list = Object.entries(val)
+        .map(([key, item]) => ({ ...item, _fbKey: key }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      if (!list.length && prevCount > 0) return;
+      state.complaints = list;
+      updateComplaintsTabBadge();
+
+      if (state.user.isBoss && list.length > prevCount && prevCount > 0) {
+        const newest = list[0];
+        if (newest && Date.now() - (newest.createdAt || 0) < 15000) {
+          showToast(`📩 New report from ${newest.name || "User"}: ${newest.subject || "Feedback"}`);
+        }
+      }
+
+      if (!$("adminModal")?.classList.contains("hidden")) {
+        renderAdminDashboard();
+      }
+    };
+
+    ["global", "rooms/__site_global__"].forEach((basePath) => {
+      state.db.ref(`${basePath}/registeredAccounts`).on("value", handleRegSnap, () => {});
+      state.db.ref(`${basePath}/guestSessions`).on("value", handleGuestSnap, () => {});
+      state.db.ref(`${basePath}/complaints`).limitToLast(40).on("value", handleComplaintsSnap, () => {});
+    });
+  }
+
+  function bindGlobalAdminListeners() {
+    if (!state.firebaseActive || !state.db || state.globalListenersBound) return;
+    state.globalListenersBound = true;
+
+    const MAINT_RESET_EPOCH = 1797425861558;
     const handleMaintSnap = (snap) => {
       const m = snap.val();
       if (!m) return;
       if (m.enabled && (!m.updatedAt || Number(m.updatedAt) < MAINT_RESET_EPOCH)) {
         state.maintenanceMode = false;
         applyMaintenanceOverlay();
-        const resetPayload = { enabled: false, updatedBy: "v3.6.0-reset", updatedAt: Date.now() };
+        const resetPayload = { enabled: false, updatedBy: "v3.11.0-reset", updatedAt: Date.now() };
         state.db.ref("global/maintenance").set(resetPayload).catch(() => {});
         state.db.ref("rooms/__site_global__/maintenance").set(resetPayload).catch(() => {});
         return;
@@ -901,37 +1363,15 @@
       }
     };
 
-    const handleComplaintsSnap = (snap) => {
-      const val = snap.val() || {};
-      const prevCount = state.complaints.length;
-      const list = Object.entries(val)
-        .map(([key, item]) => ({ ...item, _fbKey: key }))
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      if (!list.length && prevCount > 0) return;
-      state.complaints = list;
-      saveLS("cjx_complaints", list);
-      updateComplaintsTabBadge();
-
-      if (state.user.isBoss && list.length > prevCount && prevCount > 0) {
-        const newest = list[0];
-        if (newest && Date.now() - (newest.createdAt || 0) < 15000) {
-          showToast(`📩 New report from ${newest.name || "User"}: ${newest.subject || "Feedback"}`);
-        }
-      }
-
-      if (!$("adminModal")?.classList.contains("hidden")) {
-        renderAdminDashboard();
-      }
-    };
-
-    // Listen on BOTH root /global AND /rooms/__site_global__ (works even when Firebase rules only allow /rooms)
     ["global", "rooms/__site_global__"].forEach((basePath) => {
-      state.db.ref(`${basePath}/registeredAccounts`).on("value", handleRegSnap, () => {});
-      state.db.ref(`${basePath}/guestSessions`).on("value", handleGuestSnap, () => {});
       state.db.ref(`${basePath}/maintenance`).on("value", handleMaintSnap, () => {});
-      state.db.ref(`${basePath}/notifications`).limitToLast(25).on("value", handleNotifSnap, () => {});
-      state.db.ref(`${basePath}/complaints`).limitToLast(60).on("value", handleComplaintsSnap, () => {});
+      state.db.ref(`${basePath}/notifications`).limitToLast(20).on("value", handleNotifSnap, () => {});
     });
+
+    // Only download heavy admin data (accounts, guests, screenshot reports) for BOSS!
+    if (state.user.isBoss) {
+      bindBossOnlyGlobalListeners();
+    }
   }
 
   function applyMaintenanceOverlay() {
@@ -1009,7 +1449,7 @@
     if (state.firebaseActive && state.db) {
       state.db.ref("global/maintenance").set(payload).catch(() => {});
       state.db.ref("rooms/__site_global__/maintenance").set(payload).catch(() => {});
-      state.db.ref(`rooms/${state.roomCode}/control`).update({
+      state.db.ref(`rooms/${state.roomDbKey}/control`).update({
         maintenanceMode: state.maintenanceMode,
         maintenanceUpdatedAt: Date.now()
       }).catch(() => {});
@@ -1018,44 +1458,347 @@
     showToast(state.maintenanceMode ? "🛠️ Maintenance Mode ENABLED for all users" : "✅ Maintenance Mode DISABLED — Site is live");
   }
 
-  function bindFirebaseRoomListeners() {
+  async function allocateUniqueRoomCode() {
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const candidate = generateSecureRoomCode();
+      const dbKey = computeRoomDbKey(candidate);
+      if (!state.firebaseActive || !state.db) return candidate;
+      try {
+        const [roomSnap, burnedSnap] = await Promise.all([
+          state.db.ref(`rooms/${dbKey}/meta`).once("value"),
+          state.db.ref(`rooms/__burned_ids__/${dbKey}`).once("value")
+        ]);
+        if (!roomSnap.exists() && !burnedSnap.exists()) {
+          return candidate;
+        }
+      } catch {
+        return candidate;
+      }
+    }
+    return generateSecureRoomCode();
+  }
+
+  function resetLocalRoomStageAndData() {
+    state.participants = {};
+    state.messages = [];
+    state.renderedChatIds = [];
+    decryptedMsgCache.clear();
+    state.queue = [];
+    state.playHistory = [];
+    state.currentMedia = null;
+    state.roomMeta = null;
+    state.lastAppliedPacketKey = "";
+    state.pendingRemoteCmd = null;
+    state.pendingLocalSync = null;
+
+    try { if (state.ytPlayer && typeof state.ytPlayer.stopVideo === "function") state.ytPlayer.stopVideo(); } catch {}
+    const extFrame = $("externalIframe");
+    if (extFrame) extFrame.src = "about:blank";
+    const localVid = $("localVideoPlayer");
+    if (localVid) {
+      localVid.pause();
+      localVid.removeAttribute("src");
+      try { localVid.load(); } catch {}
+    }
+    $("youtubePlayerWrap")?.classList.add("hidden");
+    $("iframePlayerWrap")?.classList.add("hidden");
+    $("localPlayerWrap")?.classList.add("hidden");
+    $("ottFallbackBanner")?.classList.add("hidden");
+    $("emptyStage")?.classList.remove("hidden");
+    if ($("nowPlayingTitle")) $("nowPlayingTitle").textContent = "Ready to Watch — Paste a link or load a video";
+
+    renderParticipants();
+    renderChat();
+    renderQueue();
+  }
+
+  async function permanentlyDestroyRoom(dbKey, roomCode, reason = "creator_exit") {
+    if (!dbKey) return;
+    rememberUsedRoomId(roomCode);
+    if (state.firebaseActive && state.db) {
+      const roomRef = state.db.ref("rooms/" + dbKey);
+      try {
+        // Briefly signal active peers so their screens wipe instantly before deleting the entire room node
+        await roomRef.child("meta").update({
+          disbanded: true,
+          disbandReason: reason,
+          disbandedAt: Date.now()
+        }).catch(() => {});
+      } catch {}
+
+      await new Promise((r) => setTimeout(r, 320));
+
+      try {
+        await Promise.allSettled([
+          roomRef.remove(),
+          state.db.ref(`rooms/__room_registry__/${dbKey}`).remove(),
+          state.db.ref(`rooms/__burned_ids__/${dbKey}`).set(Date.now())
+        ]);
+      } catch {}
+    }
+  }
+
+  function isRoomMetaExpired(meta, participantCount) {
+    if (!meta) return false;
+    const now = Date.now();
+    if (meta.disbanded === true) return true;
+    if (meta.creatorOnline === false && meta.creatorLeftAt && (now - Number(meta.creatorLeftAt) >= ROOM_AUTO_DISBAND_MS)) {
+      return true;
+    }
+    if (participantCount === 0 && meta.lastActiveAt && (now - Number(meta.lastActiveAt) >= ROOM_AUTO_DISBAND_MS)) {
+      return true;
+    }
+    return false;
+  }
+
+  async function sweepExpiredRoomsInRegistry() {
     if (!state.firebaseActive || !state.db) return;
-    const roomRef = state.db.ref("rooms/" + state.roomCode);
+    try {
+      const snap = await state.db.ref("rooms/__room_registry__").orderByChild("lastActiveAt").limitToFirst(40).once("value");
+      const entries = snap.val() || {};
+      const now = Date.now();
+      for (const [dbKey, info] of Object.entries(entries)) {
+        if (!info || dbKey === state.roomDbKey) continue;
+        const creatorTimedOut = info.creatorOnline === false && info.creatorLeftAt && (now - Number(info.creatorLeftAt) >= ROOM_AUTO_DISBAND_MS);
+        const emptyTimedOut = (!info.participantCount || info.participantCount <= 0) && info.lastActiveAt && (now - Number(info.lastActiveAt) >= ROOM_AUTO_DISBAND_MS);
+        const staleAbandoned = !info.creatorOnline && info.lastActiveAt && (now - Number(info.lastActiveAt) >= ROOM_AUTO_DISBAND_MS);
+        if (creatorTimedOut || emptyTimedOut || staleAbandoned) {
+          state.db.ref("rooms/" + dbKey).remove().catch(() => {});
+          state.db.ref("rooms/__room_registry__/" + dbKey).remove().catch(() => {});
+          state.db.ref("rooms/__burned_ids__/" + dbKey).set(now).catch(() => {});
+        }
+      }
+    } catch {}
+  }
+
+  async function disbandCurrentRoomAndCreateFresh(reason = "creator_exit", silent = false) {
+    if (reason === "creator_exit" && !isCurrentUserRoomCreator()) {
+      showToast("🔒 Only the Room Creator can exit & disband this room.");
+      return;
+    }
+    const oldDbKey = state.roomDbKey;
+    const oldCode = state.roomCode;
+
+    broadcastEvent({ type: "roomDisbanded", reason });
+    detachFirebaseRoomListeners();
+    resetLocalRoomStageAndData();
+
+    await permanentlyDestroyRoom(oldDbKey, oldCode, reason);
+
+    const freshCode = await allocateUniqueRoomCode();
+    if (!silent) {
+      if (reason === "auto_10min") {
+        showToast("🔒 Room auto-disbanded after 10 min inactivity. All chats permanently deleted.");
+      } else if (reason === "refresh_id") {
+        showToast("🔄 New Encrypted Room ID generated!");
+      } else {
+        showToast("🗑️ Private room closed & all chats permanently deleted.");
+      }
+    }
+    await switchRoom(freshCode, { asCreator: true, skipOldCheck: true });
+  }
+
+  async function bindFirebaseRoomListeners() {
+    if (!state.firebaseActive || !state.db) return;
+    const myEpoch = ++state.roomEpoch;
+    const targetCode = state.roomCode;
+    const targetDbKey = state.roomDbKey;
+    const roomRef = state.db.ref("rooms/" + targetDbKey);
+
+    // 1. Privacy Gate BEFORE loading any messages or video: reject burned, disbanded, or >10-min expired rooms!
+    try {
+      const [burnedSnap, metaSnap, partSnap] = await Promise.all([
+        state.db.ref(`rooms/__burned_ids__/${targetDbKey}`).once("value"),
+        roomRef.child("meta").once("value"),
+        roomRef.child("participants").once("value")
+      ]);
+      if (myEpoch !== state.roomEpoch) return;
+
+      const isBurned = burnedSnap.exists();
+      const existingMeta = metaSnap.val();
+      const existingParts = partSnap.val() || {};
+      const partCount = Object.keys(existingParts).length;
+
+      if (isBurned || isRoomMetaExpired(existingMeta, partCount)) {
+        // Permanently wipe expired room and never expose old messages/videos
+        await Promise.allSettled([
+          roomRef.remove(),
+          state.db.ref(`rooms/__room_registry__/${targetDbKey}`).remove(),
+          state.db.ref(`rooms/__burned_ids__/${targetDbKey}`).set(Date.now())
+        ]);
+        const freshCode = await allocateUniqueRoomCode();
+        showToast("🔒 That private room expired or was closed. Created a fresh encrypted room.");
+        await switchRoom(freshCode, { asCreator: true, skipOldCheck: true });
+        return;
+      }
+
+      // Initialize or join room metadata
+      const now = Date.now();
+      if (!existingMeta || !existingMeta.creatorUid) {
+        const newMeta = {
+          creatorUid: state.user.uid,
+          creatorClientId: state.clientId,
+          createdAt: now,
+          lastActiveAt: now,
+          creatorOnline: true,
+          creatorLeftAt: null,
+          disbanded: false,
+          e2ee: "aes256gcm"
+        };
+        state.roomMeta = newMeta;
+        state.isRoomCreator = true;
+        localStorage.setItem("cjx_last_room", targetCode);
+        localStorage.setItem("cjx_last_room_owned", "1");
+        localStorage.setItem("cjx_last_room_ts", String(now));
+        await roomRef.child("meta").set(newMeta).catch(() => {});
+      } else {
+        state.roomMeta = existingMeta;
+        state.isRoomCreator = (
+          existingMeta.creatorUid === state.user.uid ||
+          existingMeta.creatorClientId === state.clientId
+        );
+        if (state.isRoomCreator) {
+          roomRef.child("meta").update({
+            creatorOnline: true,
+            creatorLeftAt: null,
+            lastActiveAt: now
+          }).catch(() => {});
+          localStorage.setItem("cjx_last_room_owned", "1");
+          localStorage.setItem("cjx_last_room_ts", String(now));
+        } else {
+          roomRef.child("meta/lastActiveAt").set(now).catch(() => {});
+          localStorage.setItem("cjx_last_room_owned", "0");
+        }
+      }
+
+      // Register Creator onDisconnect so closing tab starts the 10-minute auto-disband timer!
+      const regRef = state.db.ref(`rooms/__room_registry__/${targetDbKey}`);
+      if (state.isRoomCreator) {
+        roomRef.child("meta").onDisconnect().update({
+          creatorOnline: false,
+          creatorLeftAt: firebase.database.ServerValue.TIMESTAMP,
+          lastActiveAt: firebase.database.ServerValue.TIMESTAMP
+        }).catch(() => {});
+        regRef.update({
+          creatorOnline: true,
+          creatorLeftAt: null,
+          lastActiveAt: now,
+          participantCount: Math.max(1, partCount)
+        }).catch(() => {});
+        regRef.onDisconnect().update({
+          creatorOnline: false,
+          creatorLeftAt: firebase.database.ServerValue.TIMESTAMP,
+          lastActiveAt: firebase.database.ServerValue.TIMESTAMP
+        }).catch(() => {});
+      } else {
+        regRef.update({
+          lastActiveAt: now,
+          participantCount: Math.max(1, partCount)
+        }).catch(() => {});
+      }
+      updateRoomPrivacyUI();
+    } catch (err) {
+      console.warn("Room privacy gate warning:", err);
+    }
+
+    if (myEpoch !== state.roomEpoch) return;
     state.activeRoomRef = roomRef;
 
-    roomRef.child("participants").on("value", (snap) => {
-      state.participants = snap.val() || {};
-      renderParticipants();
+    // Watch meta for instant creator disband or 10-min expiry
+    roomRef.child("meta").on("value", async (snap) => {
+      if (myEpoch !== state.roomEpoch) return;
+      const meta = snap.val();
+      if (!meta) return;
+      state.roomMeta = meta;
+      updateRoomPrivacyUI();
+      if (meta.disbanded === true) {
+        detachFirebaseRoomListeners();
+        resetLocalRoomStageAndData();
+        const freshCode = await allocateUniqueRoomCode();
+        showToast("🚪 Room closed & permanently deleted by Room Creator.");
+        await switchRoom(freshCode, { asCreator: true, skipOldCheck: true });
+      }
     });
 
-    roomRef.child("messages").limitToLast(60).on("value", (snap) => {
+    roomRef.child("participants").on("value", (snap) => {
+      if (myEpoch !== state.roomEpoch) return;
+      state.participants = snap.val() || {};
+      renderParticipants();
+      const count = Object.keys(state.participants).length;
+      state.db.ref(`rooms/__room_registry__/${targetDbKey}`).update({
+        participantCount: count,
+        lastActiveAt: Date.now()
+      }).catch(() => {});
+    });
+
+    // End-to-End Encrypted Messages Listener (Cached Decryption for Lag-Free Android)
+    const msgLimit = document.body.classList.contains("android-lite") ? 35 : 60;
+    roomRef.child("messages").limitToLast(msgLimit).on("value", async (snap) => {
+      if (myEpoch !== state.roomEpoch) return;
       const val = snap.val() || {};
-      const list = Object.values(val);
-      const latest = list[list.length - 1];
+      const rawList = Object.values(val);
+      const decrypted = [];
+      for (const item of rawList) {
+        if (!item) continue;
+        const cacheKey = item.iv && item.ct ? `${targetDbKey}:${item.iv}:${item.ct.slice(0, 20)}` : null;
+        if (cacheKey && decryptedMsgCache.has(cacheKey)) {
+          decrypted.push(decryptedMsgCache.get(cacheKey));
+          continue;
+        }
+        const plain = await decryptRoomPayload(targetCode, item);
+        if (plain && typeof plain === "object") {
+          if (cacheKey) {
+            if (decryptedMsgCache.size > 200) decryptedMsgCache.clear();
+            decryptedMsgCache.set(cacheKey, plain);
+          }
+          decrypted.push(plain);
+        }
+      }
+      if (myEpoch !== state.roomEpoch) return;
+      const latest = decrypted[decrypted.length - 1];
       if (latest && latest.id && latest.id !== state.fsLastOverlayMsgId) {
         state.fsLastOverlayMsgId = latest.id;
         if (latest.uid !== state.user.uid || (latest.clientId && latest.clientId !== state.clientId)) {
           showFullscreenChatSlide(latest);
         }
       }
-      state.messages = list;
+      state.messages = decrypted;
       renderChat();
     });
 
-    roomRef.child("playback").on("value", (snap) => {
-      const data = snap.val();
-      if (!data) return;
+    // End-to-End Encrypted Playback Sync Listener
+    roomRef.child("playback").on("value", async (snap) => {
+      if (myEpoch !== state.roomEpoch) return;
+      const raw = snap.val();
+      if (!raw) return;
+      const data = await decryptRoomPayload(targetCode, raw);
+      if (!data || myEpoch !== state.roomEpoch) return;
       if (data.clientId && data.clientId === state.clientId) return;
       if (!data.clientId && data.sender === state.user.uid) return;
       applyRemotePlayback(data);
     });
 
-    roomRef.child("queue").on("value", (snap) => {
-      state.queue = snap.val() || [];
+    // End-to-End Encrypted Queue Listener
+    roomRef.child("queue").on("value", async (snap) => {
+      if (myEpoch !== state.roomEpoch) return;
+      const raw = snap.val();
+      if (!raw) {
+        state.queue = [];
+        renderQueue();
+        return;
+      }
+      if (Array.isArray(raw)) {
+        state.queue = raw;
+      } else {
+        const dec = await decryptRoomPayload(targetCode, raw);
+        state.queue = Array.isArray(dec) ? dec : (dec && Array.isArray(dec.items) ? dec.items : []);
+      }
+      if (myEpoch !== state.roomEpoch) return;
       renderQueue();
     });
 
     roomRef.child("notifications").limitToLast(15).on("value", (snap) => {
+      if (myEpoch !== state.roomEpoch) return;
       const val = snap.val() || {};
       const items = Object.values(val).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
       let hasNew = false;
@@ -1080,6 +1823,7 @@
     });
 
     roomRef.child("control").on("value", (snap) => {
+      if (myEpoch !== state.roomEpoch) return;
       const ctrl = snap.val();
       if (!ctrl) return;
       state.hostLocked = !!ctrl.hostLocked;
@@ -1113,6 +1857,11 @@
         }
       }
     });
+
+    // Sync presence & voice after privacy gate confirms room is valid
+    syncPresenceToRoom();
+    initVoiceSignaling();
+    sweepExpiredRoomsInRegistry();
   }
 
   function broadcastEvent(payload) {
@@ -1133,11 +1882,29 @@
     }
 
     if (state.firebaseActive && state.db) {
-      const roomRef = state.db.ref("rooms/" + state.roomCode);
-      if (payload.type === "playback") roomRef.child("playback").set(packet);
-      if (payload.type === "chat") roomRef.child("messages").push(payload.message);
-      if (payload.type === "queue") roomRef.child("queue").set(state.queue);
-      if (payload.type === "control") roomRef.child("control").update(payload.data);
+      const targetCode = state.roomCode;
+      const roomRef = state.db.ref("rooms/" + state.roomDbKey);
+      const now = Date.now();
+      roomRef.child("meta/lastActiveAt").set(now).catch(() => {});
+
+      if (payload.type === "playback") {
+        encryptRoomPayload(targetCode, packet).then((encObj) => {
+          roomRef.child("playback").set({ ...encObj, ts: now }).catch(() => {});
+        }).catch(() => {});
+      }
+      if (payload.type === "chat" && payload.message) {
+        encryptRoomPayload(targetCode, payload.message).then((encObj) => {
+          roomRef.child("messages").push({ id: payload.message.id, ...encObj, ts: now }).catch(() => {});
+        }).catch(() => {});
+      }
+      if (payload.type === "queue") {
+        encryptRoomPayload(targetCode, { items: state.queue }).then((encObj) => {
+          roomRef.child("queue").set({ ...encObj, ts: now }).catch(() => {});
+        }).catch(() => {});
+      }
+      if (payload.type === "control") {
+        roomRef.child("control").update(payload.data).catch(() => {});
+      }
     }
   }
 
@@ -1167,6 +1934,13 @@
       }
       if (packet.data.muteAll && state.micActive && !state.user.isBoss) toggleMic(false);
       if (packet.data.clearChat) { state.messages = []; renderChat(); }
+    } else if (packet.type === "roomDisbanded") {
+      detachFirebaseRoomListeners();
+      resetLocalRoomStageAndData();
+      allocateUniqueRoomCode().then((fresh) => {
+        showToast("🚪 Room closed & permanently deleted by Room Creator.");
+        switchRoom(fresh, { asCreator: true, skipOldCheck: true });
+      });
     } else if (packet.type === "broadcastNotif" && packet.text) {
       pushNotification(packet.text);
     }
@@ -1175,8 +1949,8 @@
   function syncPresenceToRoom() {
     const currentCount = Object.keys(state.participants).length;
     if (!state.participants[state.user.uid] && currentCount >= MAX_USERS && !state.user.isBoss) {
-      showToast(`Room ${state.roomCode} is full (max ${MAX_USERS} viewers). Creating a new room...`);
-      switchRoom("CJX-" + Math.floor(10 + Math.random() * 89));
+      showToast(`Room ${state.roomCode} is full (max ${MAX_USERS} viewers). Creating a fresh private room...`);
+      allocateUniqueRoomCode().then((fresh) => switchRoom(fresh, { asCreator: true, skipOldCheck: true }));
       return;
     }
 
@@ -1196,7 +1970,7 @@
       if (pid !== state.user.uid && state.participants[pid]?.clientId === state.clientId) {
         delete state.participants[pid];
         if (state.firebaseActive && state.db) {
-          state.db.ref(`rooms/${state.roomCode}/participants/${pid}`).remove().catch(() => {});
+          state.db.ref(`rooms/${state.roomDbKey}/participants/${pid}`).remove().catch(() => {});
         }
       }
     });
@@ -1205,7 +1979,7 @@
     renderParticipants();
 
     if (state.firebaseActive && state.db) {
-      const pRef = state.db.ref(`rooms/${state.roomCode}/participants/${state.user.uid}`);
+      const pRef = state.db.ref(`rooms/${state.roomDbKey}/participants/${state.user.uid}`);
       pRef.set(me);
       pRef.onDisconnect().remove();
     }
@@ -1602,6 +2376,7 @@
         const ytEl = $("youtubePlayer");
         if (ytEl && ytEl.tagName !== "IFRAME") ytEl.innerHTML = "";
         state.ytPlayer = new YT.Player("youtubePlayer", {
+          host: "https://www.youtube-nocookie.com",
           videoId,
           width: "100%",
           height: "100%",
@@ -1609,6 +2384,7 @@
             autoplay: autoplay ? 1 : 0,
             fs: 0,
             rel: 0,
+            iv_load_policy: 3,
             modestbranding: 1,
             playsinline: 1,
             enablejsapi: 1,
@@ -1646,7 +2422,7 @@
     } else {
       state.pendingYtVideo = { videoId, startSeconds, autoplay };
       state.ytFallbackMode = true;
-      $("youtubePlayer").innerHTML = `<iframe id="ytFallbackIframe" width="100%" height="100%" src="https://www.youtube.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&fs=0&playsinline=1&enablejsapi=1&rel=0&start=${Math.floor(startSeconds)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
+      $("youtubePlayer").innerHTML = `<iframe id="ytFallbackIframe" width="100%" height="100%" src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&fs=0&playsinline=1&enablejsapi=1&rel=0&start=${Math.floor(startSeconds)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
     }
   }
 
@@ -1703,7 +2479,11 @@
   }
 
   function startYouTubeSeekWatcher() {
+    let tickCount = 0;
     setInterval(() => {
+      if (document.hidden) return;
+      tickCount += 1;
+      if (document.body.classList.contains("android-lite") && tickCount % 2 === 1) return;
       if (!state.currentMedia || state.currentMedia.source !== "youtube") return;
       if (!state.ytPlayer || !state.ytReady || typeof state.ytPlayer.getCurrentTime !== "function") return;
       if (isSyncSuppressed()) {
@@ -1753,6 +2533,7 @@
           }
         }
 
+        if (curTime > 0) state.lastKnownYtTime = curTime;
         state.lastYtPollTime = curTime;
         state.lastYtPollTs = now;
       } catch {}
@@ -1982,6 +2763,7 @@
 
   function renderQueue() {
     if ($("queueCount")) $("queueCount").textContent = state.queue.length;
+    if ($("queueModalCount")) $("queueModalCount").textContent = state.queue.length;
     const list = $("queueList");
     if (!list) return;
     if (!state.queue.length) {
@@ -2402,32 +3184,59 @@
     broadcastEvent({ type: "chat", message: msg });
   }
 
+  function createChatMsgNode(m) {
+    const div = document.createElement("div");
+    if (m.system) {
+      div.className = "chat-msg system";
+      div.textContent = m.text;
+    } else {
+      div.className = "chat-msg";
+      div.innerHTML = `
+        ${renderAvatarHtml(m.avatar, !!m.isBoss, "avatar-sm")}
+        <div class="chat-bubble">
+          <div class="chat-meta">
+            <strong>${escapeHtml(m.name)}</strong>
+            ${m.isBoss ? `<span class="boss-pill">👑 BOSS</span>` : ""}
+            <span class="chat-time">${escapeHtml(m.time || "")}</span>
+          </div>
+          <div class="chat-text">${escapeHtml(m.text)}</div>
+        </div>
+      `;
+    }
+    return div;
+  }
+
   function renderChat() {
     const box = $("chatMessages");
     if (!box) return;
-    box.innerHTML = "";
-    state.messages.forEach((m) => {
-      if (m.system && typeof m.text === "string" && m.text.startsWith("Welcome to room")) return;
-      const div = document.createElement("div");
-      if (m.system) {
-        div.className = "chat-msg system";
-        div.textContent = m.text;
-      } else {
-        div.className = "chat-msg";
-        div.innerHTML = `
-          ${renderAvatarHtml(m.avatar, !!m.isBoss, "avatar-sm")}
-          <div class="chat-bubble">
-            <div class="chat-meta">
-              <strong>${escapeHtml(m.name)}</strong>
-              ${m.isBoss ? `<span class="boss-pill">👑 BOSS</span>` : ""}
-              <span class="chat-time">${escapeHtml(m.time || "")}</span>
-            </div>
-            <div class="chat-text">${escapeHtml(m.text)}</div>
-          </div>
-        `;
+    const filtered = state.messages
+      .filter((m) => !(m.system && typeof m.text === "string" && m.text.startsWith("Welcome to room")))
+      .slice(-60);
+
+    const newIds = filtered.map((m, idx) => String(m.id || idx));
+    const prevIds = state.renderedChatIds || [];
+
+    // Fast incremental append when new message(s) arrive at end (zero DOM thrashing on Android)
+    const canAppend =
+      prevIds.length > 0 &&
+      newIds.length >= prevIds.length &&
+      prevIds.every((id, i) => newIds[i] === id);
+
+    if (canAppend) {
+      if (newIds.length === prevIds.length) return;
+      const frag = document.createDocumentFragment();
+      for (let i = prevIds.length; i < filtered.length; i++) {
+        frag.appendChild(createChatMsgNode(filtered[i]));
       }
-      box.appendChild(div);
-    });
+      box.appendChild(frag);
+    } else {
+      box.innerHTML = "";
+      const frag = document.createDocumentFragment();
+      filtered.forEach((m) => frag.appendChild(createChatMsgNode(m)));
+      box.appendChild(frag);
+    }
+
+    state.renderedChatIds = newIds;
     box.scrollTop = box.scrollHeight;
   }
 
@@ -2513,6 +3322,7 @@
 
     refreshUserUI();
     syncGlobalAccountStatus();
+    if (state.user.isBoss) bindBossOnlyGlobalListeners();
     applyMaintenanceOverlay();
   }
 
@@ -2577,6 +3387,7 @@
     }
 
     updateYtAccountButtonUI();
+    updateRoomPrivacyUI();
   }
 
   function ensureEnhancedAdminUI() {
@@ -2730,7 +3541,7 @@
 
       card.querySelector(".c-resolve").onclick = () => {
         c.resolved = !c.resolved;
-        saveLS("cjx_complaints", state.complaints);
+        if (state.user.isBoss) { try { saveLS("cjx_complaints", state.complaints.map((x) => ({ ...x, screenshot: "" }))); } catch {} }
         if (state.firebaseActive && state.db && c._fbKey) {
           state.db.ref(`global/complaints/${c._fbKey}/resolved`).set(c.resolved).catch(() => {});
           state.db.ref(`rooms/__site_global__/complaints/${c._fbKey}/resolved`).set(c.resolved).catch(() => {});
@@ -2741,7 +3552,7 @@
 
       card.querySelector(".c-del").onclick = () => {
         state.complaints = state.complaints.filter((item) => item.id !== c.id);
-        saveLS("cjx_complaints", state.complaints);
+        if (state.user.isBoss) { try { saveLS("cjx_complaints", state.complaints.map((x) => ({ ...x, screenshot: "" }))); } catch {} }
         if (state.firebaseActive && state.db && c._fbKey) {
           state.db.ref(`global/complaints/${c._fbKey}`).remove().catch(() => {});
           state.db.ref(`rooms/__site_global__/complaints/${c._fbKey}`).remove().catch(() => {});
@@ -2885,6 +3696,11 @@
 
   // ---------- Theme & Background Motion Studio (3 Motions + Liquid Water Wave) ----------
   function ensureBgMotionLayer() {
+    if (document.body.classList.contains("android-lite")) {
+      const existing = $("bgMotionLayer");
+      if (existing) existing.remove();
+      return null;
+    }
     let layer = $("bgMotionLayer");
     if (!layer) {
       layer = document.createElement("div");
@@ -3034,23 +3850,50 @@
     setTimeout(() => appendAiMessage("bot", reply), 240);
   }
 
-  // ---------- Room Switching ----------
-  function switchRoom(newCode) {
+  // ---------- Secure Encrypted Room Switching ----------
+  async function switchRoom(newCode, opts = {}) {
     const clean = (newCode || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
-    if (!clean) return;
+    if (!clean || !isSecureRoomFormat(clean)) {
+      showToast("Please enter a valid encrypted Room ID (e.g. CJX-9K4M-7PX2-Q8VN).");
+      return;
+    }
+
+    // Remove own presence from previous room cleanly before switching
+    if (state.firebaseActive && state.db && state.roomDbKey && !opts.skipOldCheck) {
+      state.db.ref(`rooms/${state.roomDbKey}/participants/${state.user.uid}`).remove().catch(() => {});
+      if (isCurrentUserRoomCreator()) {
+        state.db.ref(`rooms/${state.roomDbKey}/meta`).update({
+          creatorOnline: false,
+          creatorLeftAt: Date.now(),
+          lastActiveAt: Date.now()
+        }).catch(() => {});
+      }
+    }
+
+    detachFirebaseRoomListeners();
+    resetLocalRoomStageAndData();
+
+    state.roomDeletedPendingRefresh = false;
     state.roomCode = clean;
+    state.roomDbKey = computeRoomDbKey(clean);
+    state.isRoomCreator = !!opts.asCreator;
+    state.roomJoinedViaLink = !opts.asCreator;
+    rememberUsedRoomId(clean);
+
     localStorage.setItem("cjx_last_room", clean);
-    const url = new URL(window.location.href);
-    url.searchParams.set("room", clean);
-    window.history.replaceState({}, "", url.toString());
-    if ($("roomCodeText")) $("roomCodeText").textContent = clean;
-    if ($("shareRoomUrlInput")) $("shareRoomUrlInput").value = url.toString();
-    state.participants = {};
-    state.messages = [];
-    state.lastAppliedPacketKey = "";
+    localStorage.setItem("cjx_last_room_owned", state.isRoomCreator ? "1" : "0");
+    localStorage.setItem("cjx_last_room_ts", String(Date.now()));
+
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("room", clean);
+      window.history.replaceState({}, "", url.toString());
+      if ($("shareRoomUrlInput")) $("shareRoomUrlInput").value = url.toString();
+    } catch {}
+
+    updateRoomPrivacyUI();
     initSyncBackend();
-    // Clean room switch without chat spam
-    showToast(`Switched to room ${clean}`);
+    showToast(`🔒 Connected to encrypted room ${clean}`);
   }
 
   // ---------- Event Wiring ----------
@@ -3070,25 +3913,103 @@
     });
 
     if ($("roomPill")) $("roomPill").onclick = () => {
+      if (state.roomDeletedPendingRefresh || !state.roomCode) {
+        $("roomModal")?.classList.remove("hidden");
+        showToast("Tap 🔄 Refresh ID to generate a new Room ID.");
+        return;
+      }
       navigator.clipboard?.writeText(state.roomCode).catch(() => {});
-      showToast(`Room code ${state.roomCode} copied!`);
+      showToast(`Room ID ${state.roomCode} copied!`);
+    };
+
+    if ($("exitRoomTopBtn")) $("exitRoomTopBtn").onclick = async () => {
+      if (!isCurrentUserRoomCreator()) {
+        showToast("🔒 Only the Room Creator can exit & disband this room.");
+        return;
+      }
+      const ok = window.confirm("Exit & permanently disband this private room? All chat messages, videos, and room data will be permanently deleted for everyone.");
+      if (!ok) return;
+      await disbandCurrentRoomAndCreateFresh("creator_exit", false);
     };
 
     if ($("joinRoomOpenBtn")) $("joinRoomOpenBtn").onclick = () => {
-      $("shareRoomUrlInput").value = window.location.href;
+      updateRoomPrivacyUI();
+      if ($("shareRoomUrlInput")) $("shareRoomUrlInput").value = window.location.href;
       $("roomModal").classList.remove("hidden");
     };
 
-    if ($("joinRoomConfirmBtn")) $("joinRoomConfirmBtn").onclick = () => {
-      const code = $("joinRoomCodeInput").value.trim();
-      if (code) {
-        switchRoom(code);
-        $("roomModal").classList.add("hidden");
+    if ($("refreshRoomIdBtn")) $("refreshRoomIdBtn").onclick = async () => {
+      const wasDeleted = state.roomDeletedPendingRefresh;
+      state.roomDeletedPendingRefresh = false;
+      if (!wasDeleted && isCurrentUserRoomCreator() && state.roomDbKey) {
+        await disbandCurrentRoomAndCreateFresh("refresh_id", false);
+      } else {
+        const fresh = await allocateUniqueRoomCode();
+        await switchRoom(fresh, { asCreator: true, skipOldCheck: wasDeleted });
+        showToast("🔄 New Encrypted Room ID generated! Ready to share.");
       }
+      if ($("shareRoomUrlInput")) $("shareRoomUrlInput").value = window.location.href;
+      updateRoomPrivacyUI();
     };
 
-    if ($("createNewRoomBtn")) $("createNewRoomBtn").onclick = () => {
-      switchRoom("CJX-" + Math.floor(100 + Math.random() * 899));
+    if ($("deleteRoomIdBtn")) $("deleteRoomIdBtn").onclick = async () => {
+      if (state.roomDeletedPendingRefresh) {
+        showToast("Room ID already deleted. Tap 🔄 Refresh ID to create a new Room ID.");
+        return;
+      }
+      const isCreator = isCurrentUserRoomCreator();
+      const msg = isCreator
+        ? "Delete this Room ID and permanently wipe all chats & video history? Then tap Refresh ID to generate a new unique Room ID."
+        : "Leave this room and clear this Room ID from your screen? Then tap Refresh ID to generate your own fresh Room ID.";
+      if (!window.confirm(msg)) return;
+
+      const oldDbKey = state.roomDbKey;
+      const oldCode = state.roomCode;
+
+      if (isCreator) {
+        broadcastEvent({ type: "roomDisbanded", reason: "creator_exit" });
+        detachFirebaseRoomListeners();
+        resetLocalRoomStageAndData();
+        await permanentlyDestroyRoom(oldDbKey, oldCode, "creator_exit");
+      } else {
+        if (state.firebaseActive && state.db && oldDbKey) {
+          state.db.ref(`rooms/${oldDbKey}/participants/${state.user.uid}`).remove().catch(() => {});
+        }
+        detachFirebaseRoomListeners();
+        resetLocalRoomStageAndData();
+      }
+
+      state.roomDeletedPendingRefresh = true;
+      state.roomCode = "";
+      state.roomDbKey = "";
+      localStorage.removeItem("cjx_last_room");
+      localStorage.removeItem("cjx_last_room_owned");
+      try {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("room");
+        window.history.replaceState({}, "", url.toString());
+      } catch {}
+
+      if ($("shareRoomUrlInput")) $("shareRoomUrlInput").value = "Tap 🔄 Refresh ID to generate a new invite link";
+      updateRoomPrivacyUI();
+      showToast("🗑️ Room ID deleted! Tap 🔄 Refresh ID to get a new unique Room ID.");
+    };
+
+    if ($("joinRoomConfirmBtn")) $("joinRoomConfirmBtn").onclick = async () => {
+      const code = $("joinRoomCodeInput").value.trim().toUpperCase();
+      if (!code) return showToast("Enter an encrypted Room ID to join.");
+      if (!isSecureRoomFormat(code)) {
+        showToast("Invalid Room ID format. Use a full Room ID like CJX-9K4M-7PX2-Q8VN.");
+        return;
+      }
+      await switchRoom(code, { asCreator: false });
+      $("joinRoomCodeInput").value = "";
+      $("roomModal").classList.add("hidden");
+    };
+
+    if ($("createNewRoomBtn")) $("createNewRoomBtn").onclick = async () => {
+      const fresh = await allocateUniqueRoomCode();
+      await switchRoom(fresh, { asCreator: true });
       $("roomModal").classList.add("hidden");
     };
 
@@ -3437,6 +4358,58 @@
       if (!playNextFromQueue()) showToast("Upcoming Queue is empty. Add a video to Queue first.");
     };
 
+    // YouTube-Only Professional Skip (+10s) Button
+    if ($("ytSkipBtn")) $("ytSkipBtn").onclick = () => {
+      if (!canControlPlayback()) return;
+      if (!state.currentMedia || state.currentMedia.source !== "youtube") {
+        return showToast("Load a YouTube video first.");
+      }
+      const cur = getCurrentPlaybackTime() || state.lastKnownYtTime || 0;
+      const target = Math.max(0, cur + 10);
+      state.lastKnownYtTime = target;
+      let isPlayingNow = true;
+      try {
+        if (state.ytPlayer?.getPlayerState) {
+          isPlayingNow = state.ytPlayer.getPlayerState() !== YT.PlayerState.PAUSED;
+        }
+      } catch {}
+      suppressSyncFor(1000);
+      seekAndPlay(target, isPlayingNow, true, true);
+      broadcastEvent({
+        type: "playback",
+        action: "seek",
+        media: sanitizeMediaForSync(state.currentMedia),
+        time: target,
+        playing: isPlayingNow
+      });
+      showToast(`Skipped +10s → ${formatTime(target)}`);
+    };
+
+    // YouTube-Only Skip Ad / Reload Privacy Embed Button
+    if ($("ytSkipAdBtn")) $("ytSkipAdBtn").onclick = () => {
+      if (!canControlPlayback()) return;
+      if (!state.currentMedia || state.currentMedia.source !== "youtube") {
+        return showToast("Load a YouTube video first.");
+      }
+      const vidId = extractYouTubeId(state.currentMedia.url);
+      if (!vidId) return;
+      const resumeAt = Math.max(0, Math.floor(state.lastKnownYtTime || getCurrentPlaybackTime() || 0));
+      suppressSyncFor(1500);
+      try {
+        if (state.ytPlayer && typeof state.ytPlayer.destroy === "function") {
+          state.ytPlayer.destroy();
+        }
+      } catch {}
+      state.ytPlayer = null;
+      state.ytReady = false;
+      const wrap = $("youtubePlayerWrap");
+      if (wrap) {
+        wrap.innerHTML = `<div id="youtubePlayer"></div>`;
+      }
+      loadYouTubeVideo(vidId, resumeAt, true);
+      showToast(`Reloaded YouTube player at ${formatTime(resumeAt)}`);
+    };
+
     // Chat & Reactions & Single Mic Button
     if ($("chatForm")) $("chatForm").onsubmit = (e) => {
       e.preventDefault();
@@ -3581,6 +4554,46 @@
 
     if ($("settingsModalBtn")) $("settingsModalBtn").onclick = () => openSettingsModal();
 
+    if ($("queueDrawerBtn")) $("queueDrawerBtn").onclick = () => {
+      renderQueue();
+      $("queueModal")?.classList.remove("hidden");
+    };
+
+    if ($("queueModal")) $("queueModal").onclick = (e) => {
+      if (e.target === $("queueModal")) $("queueModal").classList.add("hidden");
+    };
+
+    const switchSocialTab = (tabName) => {
+      const isViewers = tabName === "viewers";
+      $("socialTabChatBtn")?.classList.toggle("active", !isViewers);
+      $("socialTabViewersBtn")?.classList.toggle("active", isViewers);
+      $("socialTabChatBtn")?.setAttribute("aria-selected", String(!isViewers));
+      $("socialTabViewersBtn")?.setAttribute("aria-selected", String(isViewers));
+      $("socialChatPane")?.classList.toggle("hidden", isViewers);
+      $("socialViewersPane")?.classList.toggle("hidden", !isViewers);
+      if (!isViewers) {
+        const box = $("chatMessages");
+        if (box) box.scrollTop = box.scrollHeight;
+      }
+    };
+
+    if ($("socialTabChatBtn")) $("socialTabChatBtn").onclick = () => switchSocialTab("chat");
+    if ($("socialTabViewersBtn")) $("socialTabViewersBtn").onclick = () => switchSocialTab("viewers");
+
+    if ($("quickChatBtn")) $("quickChatBtn").onclick = () => {
+      switchSocialTab("chat");
+      const chatInput = $("chatInput");
+      if (chatInput) {
+        $("liveChatBox")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        setTimeout(() => { try { chatInput.focus(); } catch {} }, 120);
+      }
+    };
+
+    if ($("liteModeToggle")) $("liteModeToggle").onchange = (e) => {
+      applyLitePerformanceMode(e.target.checked, true);
+      showToast(e.target.checked ? "⚡ Lite Mode ON — Faster & Lag-Free" : "✨ Full Visual Mode ON");
+    };
+
     document.querySelectorAll(".swatch").forEach((sw) => {
       sw.onclick = () => {
         document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
@@ -3700,7 +4713,7 @@
       state.messages = [];
       renderChat();
       if (state.firebaseActive && state.db) {
-        state.db.ref(`rooms/${state.roomCode}/messages`).remove().catch(() => {});
+        state.db.ref(`rooms/${state.roomDbKey}/messages`).remove().catch(() => {});
       }
       broadcastEvent({ type: "control", data: { clearChat: true, clearChatAt: Date.now() } });
       showToast("Room chat cleared");
@@ -3730,7 +4743,7 @@
         };
         state.db.ref("global/notifications").push(notifData).catch(() => {});
         state.db.ref("rooms/__site_global__/notifications").push(notifData).catch(() => {});
-        state.db.ref(`rooms/${state.roomCode}/notifications`).push(notifData).catch(() => {});
+        state.db.ref(`rooms/${state.roomDbKey}/notifications`).push(notifData).catch(() => {});
       }
 
       broadcastEvent({ type: "broadcastNotif", text: fullText });
@@ -3763,7 +4776,11 @@
       if (clockEl) {
         const isDirect = state.currentMedia && isDirectVideoUrl(state.currentMedia.url);
         const isEmbed = state.currentMedia && ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source) && !isDirect;
-        clockEl.textContent = isEmbed ? "DRIVE" : formatTime(getCurrentPlaybackTime());
+        const nextClock = isEmbed ? "DRIVE" : formatTime(getCurrentPlaybackTime());
+        if (nextClock !== state.lastClockText) {
+          state.lastClockText = nextClock;
+          clockEl.textContent = nextClock;
+        }
       }
       state.sessionSeconds += 1;
       // Periodic 10s playback sync heartbeat (keeps late joiners & buffering devices locked)
@@ -3795,6 +4812,34 @@
           saveLS("cjx_accounts", state.registeredAccounts);
         }
         syncGlobalAccountStatus();
+      }
+
+      // 15-second Room Auto-Disband Watchdog & Creator Heartbeat
+      if (state.sessionSeconds % 15 === 0) {
+        if (isCurrentUserRoomCreator()) {
+          const nowTs = Date.now();
+          localStorage.setItem("cjx_last_room_ts", String(nowTs));
+          if (state.firebaseActive && state.db && state.roomDbKey) {
+            state.db.ref(`rooms/${state.roomDbKey}/meta`).update({
+              creatorOnline: true,
+              creatorLeftAt: null,
+              lastActiveAt: nowTs
+            }).catch(() => {});
+            state.db.ref(`rooms/__room_registry__/${state.roomDbKey}`).update({
+              creatorOnline: true,
+              creatorLeftAt: null,
+              lastActiveAt: nowTs,
+              participantCount: Math.max(1, Object.keys(state.participants).length)
+            }).catch(() => {});
+          }
+        } else if (state.roomMeta && isRoomMetaExpired(state.roomMeta, Object.keys(state.participants).length)) {
+          disbandCurrentRoomAndCreateFresh("auto_10min", false);
+        }
+      }
+
+      // 60-second background sweep to permanently purge any >10-min abandoned rooms in Firebase
+      if (state.sessionSeconds % 60 === 0) {
+        sweepExpiredRoomsInRegistry();
       }
     }, 1000);
   }
@@ -3846,6 +4891,10 @@
       banner.className = "seasonal-festive-banner";
       topbar.insertBefore(banner, rightGroup);
     }
+
+    const seasonKey = `${info.mode}|${info.text}|${info.yearTag}`;
+    if (state.lastSeasonKey === seasonKey) return;
+    state.lastSeasonKey = seasonKey;
 
     banner.className = `seasonal-festive-banner mode-${info.mode}`;
     banner.innerHTML = `
@@ -4023,7 +5072,7 @@
         };
 
         state.complaints.unshift(reportObj);
-        saveLS("cjx_complaints", state.complaints);
+        if (state.user.isBoss) { try { saveLS("cjx_complaints", state.complaints.map((x) => ({ ...x, screenshot: "" }))); } catch {} }
         updateComplaintsTabBadge();
 
         if (state.firebaseActive && state.db) {
@@ -4125,10 +5174,11 @@
     }
     try { bindEvents(); } catch (e) { console.error("bindEvents error:", e); }
     try { injectDynamicAppUpgrades(); } catch (e) { console.error("injectDynamicAppUpgrades error:", e); }
+    try { initLitePerformanceMode(); } catch (e) { console.error("initLitePerformanceMode error:", e); }
     try { loadSavedTheme(); } catch (e) { console.error("loadSavedTheme error:", e); }
     try { upgradeControlButtonsUI(); } catch (e) { console.error("upgradeControlButtonsUI error:", e); }
     try {
-      if ($("roomCodeText")) $("roomCodeText").textContent = state.roomCode;
+      updateRoomPrivacyUI();
       refreshUserUI();
       renderQueue();
       renderNotifications();
@@ -4136,7 +5186,7 @@
     try { initSyncBackend(); } catch (e) { console.error("initSyncBackend error:", e); }
     try { startTimers(); } catch (e) { console.error("startTimers error:", e); }
     try { startYouTubeSeekWatcher(); } catch (e) { console.error("startYouTubeSeekWatcher error:", e); }
-    try { detectClientIp(); } catch (e) { console.error("detectClientIp error:", e); }
+    setTimeout(() => { try { detectClientIp(); } catch {} }, 2500);
   }
 
   if (document.readyState === "loading") {

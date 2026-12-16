@@ -600,7 +600,7 @@ input:focus, textarea:focus, .select-input:focus {
   padding-top: 0;
   border-radius: 0;
   border: 0;
-  z-index: 9500;
+  z-index: 95000;
   background: #000;
 }
 
@@ -608,7 +608,7 @@ input:focus, textarea:focus, .select-input:focus {
   position: absolute;
   top: max(10px, env(safe-area-inset-top));
   left: max(10px, env(safe-area-inset-left));
-  z-index: 9600;
+  z-index: 96000;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -1350,7 +1350,7 @@ input:focus, textarea:focus, .select-input:focus {
   top: max(68px, env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 9700;
+  z-index: 97000;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1488,7 +1488,7 @@ input:focus, textarea:focus, .select-input:focus {
   left: 0;
   right: 0;
   height: 92px;
-  z-index: 9550;
+  z-index: 95500;
   pointer-events: none;
   overflow: hidden;
   display: none;
@@ -1565,7 +1565,7 @@ input:focus, textarea:focus, .select-input:focus {
   position: absolute;
   top: max(10px, env(safe-area-inset-top));
   right: max(10px, env(safe-area-inset-right));
-  z-index: 9620;
+  z-index: 96200;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1634,7 +1634,7 @@ input:focus, textarea:focus, .select-input:focus {
   bottom: max(14px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 9630;
+  z-index: 96300;
   display: flex;
   align-items: center;
   gap: 6px;

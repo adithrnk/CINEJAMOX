@@ -1,5 +1,5 @@
 /* =========================================================
-   CINEJAMOX — Complete Watch Party Engine (v2.7 Final BOSS Admin, Voice & Sync Pro)
+   CINEJAMOX — Complete Watch Party Engine (v2.8 Final Sync, Voice, Fullscreen & BOSS Admin)
    Fixes:
    - Real-Time WebRTC Mesh Voice Chat (hear & talk across all devices in room)
    - Fullscreen Floating Mic Button (synced with sidebar mic)
@@ -1063,6 +1063,21 @@
       };
 
       stage.appendChild(inputBar);
+
+      // Keep floating chat bar above mobile soft keyboard when open
+      if (window.visualViewport) {
+        const adjustForKeyboard = () => {
+          if (!state.isFullscreen || !state.fsChatInputOpen) {
+            inputBar.style.bottom = "";
+            return;
+          }
+          const vv = window.visualViewport;
+          const kbHeight = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+          inputBar.style.bottom = kbHeight > 40 ? `${kbHeight + 10}px` : "";
+        };
+        window.visualViewport.addEventListener("resize", adjustForKeyboard);
+        window.visualViewport.addEventListener("scroll", adjustForKeyboard);
+      }
     }
 
     updateFsMicButtonUI();
@@ -1280,6 +1295,7 @@
           height: "100%",
           playerVars: {
             autoplay: autoplay ? 1 : 0,
+            fs: 0,
             rel: 0,
             modestbranding: 1,
             playsinline: 1,
@@ -1318,7 +1334,7 @@
     } else {
       state.pendingYtVideo = { videoId, startSeconds, autoplay };
       state.ytFallbackMode = true;
-      $("youtubePlayer").innerHTML = `<iframe id="ytFallbackIframe" width="100%" height="100%" src="https://www.youtube.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&playsinline=1&enablejsapi=1&rel=0&start=${Math.floor(startSeconds)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
+      $("youtubePlayer").innerHTML = `<iframe id="ytFallbackIframe" width="100%" height="100%" src="https://www.youtube.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&fs=0&playsinline=1&enablejsapi=1&rel=0&start=${Math.floor(startSeconds)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
     }
   }
 
@@ -1528,7 +1544,27 @@
             state.ytPlayer.seekTo(time, true);
           }
         }
-        play ? state.ytPlayer.playVideo() : state.ytPlayer.pauseVideo();
+        if (play) {
+          state.ytPlayer.playVideo();
+          // Mobile autoplay fallback: if browser blocks first remote unmuted play,
+          // start playback muted so video never gets stuck on iPhone/Android.
+          if (!userInitiated) {
+            setTimeout(() => {
+              try {
+                if (!state.ytPlayer || typeof state.ytPlayer.getPlayerState !== "function") return;
+                const ps = state.ytPlayer.getPlayerState();
+                if (ps !== YT.PlayerState.PLAYING && ps !== YT.PlayerState.BUFFERING) {
+                  suppressSyncFor(1000);
+                  state.ytPlayer.mute();
+                  state.ytPlayer.playVideo();
+                  showToast("Synced! Tap video speaker if muted.");
+                }
+              } catch {}
+            }, 650);
+          }
+        } else {
+          state.ytPlayer.pauseVideo();
+        }
         state.lastYtPollTime = typeof time === "number" ? time : getCurrentPlaybackTime();
         state.lastYtPollTs = Date.now();
         return true;
@@ -1938,6 +1974,7 @@
     const box = $("chatMessages");
     box.innerHTML = "";
     state.messages.forEach((m) => {
+      if (m.system && typeof m.text === "string" && m.text.startsWith("Welcome to room")) return;
       const div = document.createElement("div");
       if (m.system) {
         div.className = "chat-msg system";
@@ -2341,7 +2378,7 @@
     state.messages = [];
     state.lastAppliedPacketKey = "";
     initSyncBackend();
-    pushChatMessage(`${state.user.name} joined room ${clean}`, true);
+    // Clean room switch without chat spam
     showToast(`Switched to room ${clean}`);
   }
 
@@ -2900,7 +2937,7 @@
     startTimers();
     startYouTubeSeekWatcher();
     detectClientIp();
-    pushChatMessage(`Welcome to room ${state.roomCode}. Up to ${MAX_USERS} viewers supported.`, true);
+    // Clean chat on join (no repeated welcome spam)
   }
 
   document.addEventListener("DOMContentLoaded", init);

@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.4.0";
+  const APP_BUILD_VERSION = "3.5.0";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -843,14 +843,14 @@
       }
     };
 
-    const MAINT_RESET_EPOCH = 1797408046825;
+    const MAINT_RESET_EPOCH = 1797410254295;
     const handleMaintSnap = (snap) => {
       const m = snap.val();
       if (!m) return;
       if (m.enabled && (!m.updatedAt || Number(m.updatedAt) < MAINT_RESET_EPOCH)) {
         state.maintenanceMode = false;
         applyMaintenanceOverlay();
-        const resetPayload = { enabled: false, updatedBy: "v3.4.0-reset", updatedAt: Date.now() };
+        const resetPayload = { enabled: false, updatedBy: "v3.5.0-reset", updatedAt: Date.now() };
         state.db.ref("global/maintenance").set(resetPayload).catch(() => {});
         state.db.ref("rooms/__site_global__/maintenance").set(resetPayload).catch(() => {});
         return;
@@ -1085,7 +1085,7 @@
       state.hostLocked = !!ctrl.hostLocked;
       state.chatLocked = !!ctrl.chatLocked;
       if (typeof ctrl.maintenanceMode === "boolean") {
-        if (ctrl.maintenanceMode && (!ctrl.maintenanceUpdatedAt || Number(ctrl.maintenanceUpdatedAt) < 1797408046825)) {
+        if (ctrl.maintenanceMode && (!ctrl.maintenanceUpdatedAt || Number(ctrl.maintenanceUpdatedAt) < 1797410254295)) {
           state.maintenanceMode = false;
           applyMaintenanceOverlay();
           roomRef.child("control").update({ maintenanceMode: false, maintenanceUpdatedAt: Date.now() }).catch(() => {});
@@ -2112,6 +2112,7 @@
       item.setAttribute("role", "option");
       item.innerHTML = `<span class="yt-suggestion-icon">${isRecent ? "🕒" : "🔍"}</span><span class="yt-suggestion-text">${escapeHtml(text)}</span>`;
 
+      const chosenQuery = String(text);
       let triggered = false;
       const pickSuggestion = (ev) => {
         if (ev) {
@@ -2120,13 +2121,17 @@
         }
         if (triggered) return;
         triggered = true;
-        if ($("mediaUrlInput")) $("mediaUrlInput").value = text;
+        const inp = $("mediaUrlInput");
+        if (inp) {
+          inp.value = chosenQuery;
+          try { inp.blur(); } catch {}
+        }
         hideYtSuggestions();
-        searchYouTubeInRoom(text);
+        searchYouTubeInRoom(chosenQuery, false);
       };
 
-      // Handle pointerdown/touchstart immediately BEFORE iOS/iPad keyboard dismissal shifts layout
-      item.addEventListener("pointerdown", pickSuggestion);
+      item.addEventListener("touchstart", pickSuggestion, { passive: false });
+      item.addEventListener("mousedown", pickSuggestion);
       item.addEventListener("click", pickSuggestion);
       box.appendChild(item);
     });
@@ -2188,7 +2193,7 @@
     if (!query) {
       if (!isRegisteredUser()) {
         showToast("Login with YouTube to search videos, or paste a YouTube link.");
-        $("authModal")?.classList.remove("hidden");
+        openAuthModal();
       } else {
         showToast("Type a movie or video name to search YouTube.");
       }
@@ -2224,7 +2229,7 @@
           </div>
         `;
         tray.querySelector("#ytGateLoginBtn")?.addEventListener("click", () => {
-          $("authModal")?.classList.remove("hidden");
+          openAuthModal();
         });
       }
       return;
@@ -2528,6 +2533,28 @@
     refreshUserUI();
     syncGlobalAccountStatus();
     applyMaintenanceOverlay();
+  }
+
+  function openAuthModal() {
+    const modal = $("authModal");
+    if (!modal) return;
+    const signedIn = isRegisteredUser();
+    const inView = $("authLoggedInView");
+    const outView = $("authSignedOutView");
+    const titleEl = modal.querySelector(".modal-header h2");
+    if (signedIn) {
+      if (titleEl) titleEl.textContent = "Account Connected";
+      if ($("authSignedAvatar")) $("authSignedAvatar").src = state.user.avatar || "assets/icon.svg";
+      if ($("authSignedName")) $("authSignedName").textContent = state.user.name || "Connected User";
+      if ($("authSignedEmail")) $("authSignedEmail").textContent = state.user.email || "";
+      inView?.classList.remove("hidden");
+      outView?.classList.add("hidden");
+    } else {
+      if (titleEl) titleEl.textContent = "Sign In to Your Cinema";
+      inView?.classList.add("hidden");
+      outView?.classList.remove("hidden");
+    }
+    modal.classList.remove("hidden");
   }
 
   function updateYtAccountButtonUI() {
@@ -3194,6 +3221,9 @@
       }
     });
 
+    $("ytSuggestions")?.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+    $("ytSuggestions")?.addEventListener("mousedown", (e) => e.stopPropagation());
+
     document.addEventListener("click", (e) => {
       if (!$("sourceInputPanel")?.contains(e.target)) {
         hideYtSuggestions();
@@ -3201,7 +3231,12 @@
     });
 
     if ($("ytAccountBtn")) $("ytAccountBtn").onclick = () => {
-      $("authModal").classList.remove("hidden");
+      openAuthModal();
+    };
+
+    if ($("authModalLogoutBtn")) $("authModalLogoutBtn").onclick = () => {
+      $("authModal")?.classList.add("hidden");
+      $("settingsLogoutBtn")?.click();
     };
 
     // Fullscreen Button & Exit
@@ -3422,7 +3457,7 @@
 
     if ($("openAuthFromProfileBtn")) $("openAuthFromProfileBtn").onclick = () => {
       $("profileModal").classList.add("hidden");
-      $("authModal").classList.remove("hidden");
+      openAuthModal();
     };
 
     // Auth Modal (Google + Email/Password)
@@ -3942,13 +3977,13 @@
             <div class="app-info-card">
               <div class="app-info-head">
                 <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-                <span class="count-badge">v3.4</span>
+                <span class="count-badge">v3.5</span>
               </div>
               <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for seamless shared cinema across iPhone, iPad, Android, and Desktop.</p>
               <ul class="app-info-list">
-                <li>Real-time Play, Pause & Seek synchronization across room viewers</li>
-                <li>Live WebRTC voice chat & fullscreen floating chat ticker</li>
-                <li>In-room YouTube search, queue management, Google Drive & Local 3GB playback</li>
+                <li><strong>YouTube Search Rule:</strong> Sign in with Google / YouTube to unlock direct in-room search & suggestions; guests can paste direct video links.</li>
+                <li><strong>Room Sync & Voice:</strong> Real-time Play, Pause & Seek sync for up to 4 viewers with WebRTC voice chat & fullscreen floating ticker.</li>
+                <li><strong>Multi-Source Support:</strong> YouTube, Google Drive, Local files (up to 3 GB), Terabox, JioHotstar & MX Player.</li>
               </ul>
             </div>
           </div>
@@ -3990,8 +4025,14 @@
 
       modal.querySelector("#contactBossForm").onsubmit = async (e) => {
         e.preventDefault();
-        const senderName = modal.querySelector("#reportSenderName").value.trim() || state.user.name || "Cinema Guest";
-        const senderEmail = modal.querySelector("#reportSenderEmail").value.trim() || state.user.email || "";
+        if (!isRegisteredUser()) {
+          showToast("Please sign in with your Google/Email account first to message BOSS.");
+          modal.classList.add("hidden");
+          openAuthModal();
+          return;
+        }
+        const senderName = modal.querySelector("#reportSenderName").value.trim() || state.user.name || "Cinema User";
+        const senderEmail = state.user.email || modal.querySelector("#reportSenderEmail").value.trim() || "";
         const subject = modal.querySelector("#reportSubjectSelect").value;
         const message = modal.querySelector("#reportMessageInput").value.trim();
         if (!message) return;
@@ -4082,9 +4123,21 @@
     if (!modal) return;
     const nameInp = modal.querySelector("#reportSenderName");
     const emailInp = modal.querySelector("#reportSenderEmail");
-    if (nameInp && !nameInp.value) nameInp.value = state.user.name || "";
-    if (emailInp && !emailInp.value && state.user.email && state.user.email !== "guest@local") {
-      emailInp.value = state.user.email;
+    const submitBtn = modal.querySelector('#contactBossForm button[type="submit"]');
+    if (nameInp) nameInp.value = state.user.name || "";
+    if (isRegisteredUser()) {
+      if (emailInp) {
+        emailInp.value = state.user.email;
+        emailInp.readOnly = true;
+      }
+      if (submitBtn) submitBtn.textContent = "📨 Send Message to BOSS";
+    } else {
+      if (emailInp) {
+        emailInp.value = "";
+        emailInp.readOnly = false;
+        emailInp.placeholder = "Sign in required to send message";
+      }
+      if (submitBtn) submitBtn.textContent = "🔒 Sign In to Message BOSS";
     }
     modal.classList.remove("hidden");
   }

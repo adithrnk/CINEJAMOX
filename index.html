@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.4.0" />
+  <link rel="stylesheet" href="styles.css?v=3.5.0" />
 </head>
 <body data-theme="netflix-red">
   <!-- Cinematic Splash Screen -->
@@ -40,7 +40,15 @@
         </div>
         <button class="icon-btn close-modal" data-close="authModal" aria-label="Close">✕</button>
       </div>
-      <div class="auth-body">
+      <div id="authLoggedInView" class="auth-body hidden">
+        <div class="logged-in-summary">
+          <img id="authSignedAvatar" src="assets/icon.svg" alt="User" class="avatar-lg" />
+          <div id="authSignedName" class="logged-in-name">Signed In</div>
+          <div id="authSignedEmail" class="muted-text"></div>
+        </div>
+        <button type="button" id="authModalLogoutBtn" class="btn btn-logout full-width" style="margin-top:14px;">🚪 Log Out</button>
+      </div>
+      <div id="authSignedOutView" class="auth-body">
         <button id="googleSignInBtn" class="btn btn-google full-width">
           <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.9-5.5 3.9-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.9 1.5l2.7-2.6C16.9 3.3 14.7 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12S6.7 21.6 12 21.6c6.9 0 9.6-4.8 9.6-7.3 0-.5-.1-.9-.1-1.3H12z"/>
@@ -67,7 +75,7 @@
             <button type="submit" class="btn btn-primary full-width">Sign In / Create Account</button>
           </div>
         </form>
-        <p class="hint-text">Tip: Sign in with your owner email configured in <code>config.js</code> to unlock the 👑 BOSS Admin Console.</p>
+        
       </div>
     </div>
   </div>
@@ -478,7 +486,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
-  <script src="config.js?v=3.4.0" defer></script>
-  <script src="app.js?v=3.4.0" defer></script>
+  <script src="config.js?v=3.5.0" defer></script>
+  <script src="app.js?v=3.5.0" defer></script>
 </body>
 </html>

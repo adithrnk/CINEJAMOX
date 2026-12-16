@@ -2570,3 +2570,78 @@ body[data-season]:not([data-motion="none"]) .festive-snow-stage {
   white-space: nowrap;
   font-weight: 700;
 }
+
+
+/* =========================================================
+   IPAD / TABLET & UNIVERSAL RESPONSIVE ALIGNMENT LOCK
+   ========================================================= */
+.logged-in-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+}
+
+.logged-in-name {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.transport-bar {
+  flex-wrap: wrap;
+}
+
+.transport-left {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.transport-right {
+  flex-shrink: 0;
+}
+
+@media (max-width: 1100px) {
+  .transport-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    padding: 10px;
+  }
+  .transport-left {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .transport-bar.embed-controls-mode .transport-left {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .transport-left .ctrl-btn {
+    width: 100%;
+    min-width: 0;
+    padding: 0 6px;
+    height: 38px;
+    border-radius: 10px;
+    justify-content: center;
+  }
+  .transport-right {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    gap: 8px;
+  }
+  .ctrl-fs-btn {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 9px;
+    margin-left: auto;
+  }
+}

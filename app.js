@@ -1,5 +1,5 @@
 /* =========================================================
-   CINEJAMOX — Complete Watch Party Engine (v2.8 Final Sync, Voice, Fullscreen & BOSS Admin)
+   CINEJAMOX — Complete Watch Party Engine (v3.1 Audited Multi-Platform & Wave Motion Edition)
    Fixes:
    - Real-Time WebRTC Mesh Voice Chat (hear & talk across all devices in room)
    - Fullscreen Floating Mic Button (synced with sidebar mic)
@@ -26,9 +26,9 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "Welcome to CINEJAMOX v2.6! Live WebRTC Voice Chat & Fullscreen Floating Chat upgraded.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v3.0 is Live! Enjoy smoother real-time Play/Pause/Seek sync, live WebRTC voice chat, and fullscreen floating chat.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
-    { id: "n3", text: "In Fullscreen, use the Keyboard button to chat while watching, and toggle Chat ON/OFF anytime.", time: "Today", read: false }
+    { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
 
   // Crisp professional SVG icon set
@@ -46,7 +46,11 @@
     micLive: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
     micMuted: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
     keyboard: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/></svg>`,
-    send: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`
+    send: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`,
+    settings: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+    santaHead: `<svg class="festive-svg santa-svg" viewBox="0 0 36 36" aria-hidden="true"><path d="M7 15 C8 7, 22 4, 29 11 L26 16 L7 16 Z" fill="#e50914"/><circle cx="30" cy="11.5" r="2.6" fill="#ffffff"/><rect x="6" y="14" width="22" height="4" rx="2" fill="#ffffff"/><circle cx="17" cy="21" r="7.5" fill="#ffd7ba"/><path d="M9.5 22 C10 29, 24 29, 24.5 22 C22 24, 19 23.5, 17 24.5 C15 23.5, 12 24, 9.5 22 Z" fill="#ffffff"/><circle cx="14.5" cy="19.5" r="1" fill="#1f2937"/><circle cx="19.5" cy="19.5" r="1" fill="#1f2937"/><circle cx="17" cy="21.5" r="1.3" fill="#f87171"/></svg>`,
+    xmasTree: `<svg class="festive-svg tree-svg" viewBox="0 0 36 36" aria-hidden="true"><polygon points="18,3 20,8 25,8 21,11 22.5,16 18,13 13.5,16 15,11 11,8 16,8" fill="#fbbf24"/><polygon points="18,9 9,20 27,20" fill="#16a34a"/><polygon points="18,15 7,27 29,27" fill="#15803d"/><rect x="15.5" y="27" width="5" height="5" rx="1" fill="#92400e"/><circle cx="15" cy="18" r="1.2" fill="#ef4444"/><circle cx="21" cy="22" r="1.2" fill="#fbbf24"/><circle cx="13" cy="24" r="1.2" fill="#38bdf8"/></svg>`,
+    santaCap: `<svg class="santa-cap-svg" viewBox="0 0 32 24" aria-hidden="true"><path d="M4 17 C6 6, 20 2, 28 9 L24 16 L4 18 Z" fill="#e50914"/><circle cx="28.5" cy="9.5" r="2.7" fill="#ffffff"/><rect x="3" y="15.5" width="22" height="4.2" rx="2.1" fill="#ffffff"/></svg>`
   };
 
   // ---------- Application State ----------
@@ -79,6 +83,9 @@
     clientIp: "Detecting...",
     globalListenersBound: false,
     lastForceReloadAt: 0,
+    complaints: loadLS("cjx_complaints", []),
+    seenBroadcastIds: loadLS("cjx_seen_broadcasts", []),
+    complaintScreenshotData: "", 
     micActive: false,
     localStream: null,
     // WebRTC Voice Mesh state
@@ -98,6 +105,8 @@
     lastYtPollTime: 0,
     lastYtPollTs: 0,
     lastYtState: -1,
+    pendingLocalSync: null,
+    lastHeartbeatTs: 0,
     activeRoomRef: null,
     firebaseAuthActive: false,
     firebaseActive: false,
@@ -175,6 +184,60 @@
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+
+  function isChristmasSeasonActive() {
+    const now = new Date();
+    const m = now.getMonth(); // 11 = Dec, 0 = Jan
+    const d = now.getDate();
+    return (m === 11) || (m === 0 && d <= 7);
+  }
+
+  function renderAvatarHtml(avatarUrl, isBoss, sizeClass = "avatar-sm", extraClass = "") {
+    const safeSrc = escapeHtml(avatarUrl || "assets/icon.svg");
+    const showCap = !isBoss && isChristmasSeasonActive();
+    if (!showCap) {
+      return `<img src="${safeSrc}" alt="" class="${sizeClass} ${extraClass}" />`;
+    }
+    return `<span class="avatar-cap-wrap ${sizeClass}-wrap ${extraClass}"><img src="${safeSrc}" alt="" class="${sizeClass}" />${ICONS.santaCap}</span>`;
+  }
+
+  function compressImageFile(file, maxDim = 256, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      if (!file) return reject(new Error("No file"));
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Failed to read file"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => resolve(reader.result);
+        img.onload = () => {
+          try {
+            let w = img.width || maxDim;
+            let h = img.height || maxDim;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          } catch {
+            resolve(reader.result);
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function isSyncSuppressed() {
@@ -730,6 +793,67 @@
       const sw = $("adminMaintenanceToggle");
       if (sw) sw.checked = state.maintenanceMode;
     });
+
+    // Global Broadcast Notifications listener (delivers BOSS announcements to ALL users)
+    state.db.ref("global/notifications").limitToLast(25).on("value", (snap) => {
+      const val = snap.val() || {};
+      const items = Object.values(val).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      let hasNew = false;
+
+      items.forEach((item) => {
+        if (!item || !item.id) return;
+        if (state.seenBroadcastIds.includes(item.id)) return;
+        state.seenBroadcastIds.push(item.id);
+        if (state.seenBroadcastIds.length > 80) {
+          state.seenBroadcastIds = state.seenBroadcastIds.slice(-80);
+        }
+        saveLS("cjx_seen_broadcasts", state.seenBroadcastIds);
+
+        // Skip duplicate toast on the exact device that just sent it
+        if (item.senderClientId === state.clientId) return;
+
+        const existsInList = state.notifications.some((n) => n.id === item.id);
+        if (!existsInList) {
+          state.notifications.unshift({
+            id: item.id,
+            text: item.text,
+            time: item.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            read: false
+          });
+          if (state.notifications.length > 35) state.notifications.length = 35;
+          saveLS("cjx_notifs", state.notifications);
+          hasNew = true;
+          showToast("🔔 " + item.text);
+        }
+      });
+
+      if (hasNew) {
+        renderNotifications();
+      }
+    });
+
+    // Global Reports / Complaints listener (for BOSS Admin Panel)
+    state.db.ref("global/complaints").limitToLast(60).on("value", (snap) => {
+      const val = snap.val() || {};
+      const prevCount = state.complaints.length;
+      const list = Object.entries(val)
+        .map(([key, item]) => ({ ...item, _fbKey: key }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      state.complaints = list;
+      saveLS("cjx_complaints", list);
+      updateComplaintsTabBadge();
+
+      if (state.user.isBoss && list.length > prevCount && prevCount > 0) {
+        const newest = list[0];
+        if (newest && Date.now() - (newest.createdAt || 0) < 15000) {
+          showToast(`📩 New report from ${newest.name || "User"}: ${newest.subject || "Feedback"}`);
+        }
+      }
+
+      if (!$("adminModal")?.classList.contains("hidden")) {
+        renderAdminDashboard();
+      }
+    });
   }
 
   function applyMaintenanceOverlay() {
@@ -1100,7 +1224,7 @@
     pill.style.animationDuration = `${durationSec}s`;
 
     pill.innerHTML = `
-      <img src="${escapeHtml(msg.avatar || "assets/icon.svg")}" alt="" class="fs-chat-avatar" />
+      ${renderAvatarHtml(msg.avatar, !!msg.isBoss, "fs-chat-avatar")}
       <span class="fs-chat-name">${escapeHtml(msg.name || "Guest")}${msg.isBoss ? " 👑" : ""}:</span>
       <span class="fs-chat-text">${escapeHtml(msg.text || "")}</span>
     `;
@@ -1164,13 +1288,50 @@
     if (!input) return null;
     const trimmed = input.trim();
     if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
-    const match = trimmed.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    const match = trimmed.match(
+      /(?:(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?(?:[^#&]*&)*v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/i
+    );
     return match ? match[1] : null;
   }
 
   function parseGoogleDriveEmbed(url) {
-    const m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-    return m ? `https://drive.google.com/file/d/${m[1]}/preview` : url;
+    const clean = (url || "").trim();
+    const m = clean.match(/\/d\/([a-zA-Z0-9_-]+)/) || clean.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    return m ? `https://drive.google.com/file/d/${m[1]}/preview` : clean;
+  }
+
+  function parseTeraboxEmbed(url) {
+    const clean = (url || "").trim();
+    if (/\/sharing\/embed/i.test(clean)) return clean;
+    const mSurl = clean.match(/[?&]surl=([a-zA-Z0-9_-]+)/i);
+    if (mSurl) return `https://www.terabox.com/sharing/embed?surl=${mSurl[1]}`;
+    const mPath = clean.match(/\/s\/1?([a-zA-Z0-9_-]+)/i);
+    if (mPath) return `https://www.terabox.com/sharing/embed?surl=${mPath[1]}`;
+    return clean;
+  }
+
+  function detectMediaSourceFromUrl(input, fallbackSource = "youtube") {
+    const val = (input || "").trim();
+    if (!val) return fallbackSource;
+    if (extractYouTubeId(val) || /(?:youtube\.com|youtu\.be)/i.test(val)) return "youtube";
+    if (/(?:drive\.google\.com|docs\.google\.com)/i.test(val)) return "gdrive";
+    if (/(?:terabox\.com|1024terabox\.com|teraboxapp\.com|freeterabox\.com|momerybox\.com|nephobox\.com)/i.test(val)) return "terabox";
+    if (/(?:jiohotstar\.com|hotstar\.com)/i.test(val)) return "jiohotstar";
+    if (/mxplayer\.in/i.test(val)) return "mxplayer";
+    return fallbackSource;
+  }
+
+  function activateSourceTabUI(source) {
+    if (!source) return;
+    state.activeSource = source;
+    document.querySelectorAll(".source-tab").forEach((t) => {
+      t.classList.toggle("active", t.dataset.source === source);
+    });
+    const isLocal = source === "local";
+    $("urlSourceControls")?.classList.toggle("hidden", isLocal);
+    $("localSourceControls")?.classList.toggle("hidden", !isLocal);
+    $("ytSearchBtn")?.classList.toggle("hidden", source !== "youtube");
+    updateTransportStateForSource();
   }
 
   function canControlPlayback() {
@@ -1234,12 +1395,15 @@
       }
     } else {
       $("iframePlayerWrap").classList.remove("hidden");
-      let embedUrl = media.url;
+      let embedUrl = (media.url || "").trim().replace(/^http:\/\//i, "https://");
       let needsOttBanner = false;
 
       if (media.source === "gdrive") {
-        embedUrl = parseGoogleDriveEmbed(media.url);
-      } else if (["terabox", "jiohotstar", "mxplayer"].includes(media.source)) {
+        embedUrl = parseGoogleDriveEmbed(embedUrl);
+      } else if (media.source === "terabox") {
+        embedUrl = parseTeraboxEmbed(embedUrl);
+        needsOttBanner = true;
+      } else if (["jiohotstar", "mxplayer"].includes(media.source)) {
         needsOttBanner = true;
       }
 
@@ -1501,8 +1665,17 @@
     if (packet.action === "load" || mediaMismatch) {
       if (incomingMedia) {
         if (incomingMedia.source === "local" && !state.localObjectUrl) {
-          showToast(`Room loaded local file "${incomingMedia.title}". Select the same file locally to sync!`);
+          state.pendingLocalSync = {
+            title: incomingMedia.title,
+            time: targetTime,
+            playing: isPlayingState,
+            ts: Date.now()
+          };
+          activateSourceTabUI("local");
+          showToast(`Room loaded local file "${incomingMedia.title}". Select the same file in Local (3GB) to sync!`);
         } else {
+          state.pendingLocalSync = null;
+          activateSourceTabUI(incomingMedia.source);
           loadMedia({
             ...incomingMedia,
             objectUrl: state.localObjectUrl,
@@ -1511,6 +1684,16 @@
           }, false);
         }
       }
+      return;
+    }
+
+    if (state.currentMedia?.source === "local" && !state.localObjectUrl) {
+      state.pendingLocalSync = {
+        title: state.currentMedia.title,
+        time: isPlayingState ? targetTime : rawTime,
+        playing: isPlayingState,
+        ts: Date.now()
+      };
       return;
     }
 
@@ -1585,7 +1768,19 @@
       if (typeof time === "number" && time >= 0 && (forceSeek || Math.abs(v.currentTime - time) > 0.7)) {
         v.currentTime = time;
       }
-      play ? v.play().catch(() => {}) : v.pause();
+      if (play) {
+        v.play().catch(() => {
+          if (!userInitiated) {
+            suppressSyncFor(900);
+            v.muted = true;
+            v.play().then(() => {
+              showToast("Synced! Tap speaker on video to unmute.");
+            }).catch(() => {});
+          }
+        });
+      } else {
+        v.pause();
+      }
       return true;
     }
 
@@ -1928,7 +2123,7 @@
       row.className = "participant-row";
       row.innerHTML = `
         <div class="participant-info">
-          <img src="${escapeHtml(p.avatar || "assets/icon.svg")}" alt="" class="avatar-sm" />
+          ${renderAvatarHtml(p.avatar, !!p.isBoss, "avatar-sm")}
           <div style="min-width:0">
             <div class="participant-name">
               ${escapeHtml(p.name)}
@@ -1982,7 +2177,7 @@
       } else {
         div.className = "chat-msg";
         div.innerHTML = `
-          <img src="${escapeHtml(m.avatar || "assets/icon.svg")}" alt="" class="avatar-sm" />
+          ${renderAvatarHtml(m.avatar, !!m.isBoss, "avatar-sm")}
           <div class="chat-bubble">
             <div class="chat-meta">
               <strong>${escapeHtml(m.name)}</strong>
@@ -2090,6 +2285,12 @@
     $("profileNameInput").value = state.user.name;
     $("profileBioInput").value = state.user.bio || "";
 
+    const showUserCap = !state.user.isBoss && isChristmasSeasonActive();
+    const navWrap = $("navAvatarCapWrap");
+    if (navWrap) navWrap.classList.toggle("cap-hidden", !showUserCap);
+    const prevWrap = $("profilePreviewCapWrap");
+    if (prevWrap) prevWrap.classList.toggle("cap-hidden", !showUserCap);
+
     if (state.user.isBoss) {
       $("navBossTag").classList.remove("hidden");
       $("adminPanelBtn").classList.remove("hidden");
@@ -2166,6 +2367,111 @@
         showToast("Sent reload command to all non-BOSS viewers");
       };
     }
+
+    // 3. Reports / Complaints Tab right beside Room Controls
+    if (adminTabs && !adminTabs.querySelector('[data-admin-tab="complaints"]')) {
+      const repTabBtn = document.createElement("button");
+      repTabBtn.type = "button";
+      repTabBtn.className = "admin-tab";
+      repTabBtn.dataset.adminTab = "complaints";
+      repTabBtn.innerHTML = `Reports / Complaints <span id="adminComplaintsBadge" class="tab-mini-badge hidden">0</span>`;
+      adminTabs.appendChild(repTabBtn);
+
+      repTabBtn.onclick = () => {
+        adminCard.querySelectorAll(".admin-tab").forEach((t) => t.classList.remove("active"));
+        repTabBtn.classList.add("active");
+        $("adminTabInsights")?.classList.add("hidden");
+        $("adminTabAccounts")?.classList.add("hidden");
+        $("adminTabControls")?.classList.add("hidden");
+        $("adminTabComplaints")?.classList.remove("hidden");
+        renderComplaintsList();
+      };
+    }
+
+    if (adminCard && !$("adminTabComplaints")) {
+      const compPanel = document.createElement("div");
+      compPanel.id = "adminTabComplaints";
+      compPanel.className = "hidden";
+      compPanel.innerHTML = `<div id="adminComplaintsList" class="complaints-list"></div>`;
+      adminCard.appendChild(compPanel);
+    }
+
+    updateComplaintsTabBadge();
+  }
+
+  function updateComplaintsTabBadge() {
+    const badge = $("adminComplaintsBadge");
+    if (!badge) return;
+    const openCount = (state.complaints || []).filter((c) => !c.resolved).length;
+    badge.textContent = openCount;
+    badge.classList.toggle("hidden", openCount === 0);
+  }
+
+  function renderComplaintsList() {
+    const box = $("adminComplaintsList");
+    if (!box) return;
+    const list = state.complaints || [];
+    if (!list.length) {
+      box.innerHTML = `<div class="muted-text" style="padding:14px 4px;">No user reports or complaints received yet. Users can submit reports from <strong>Settings (⚙️) → Contact BOSS</strong>.</div>`;
+      return;
+    }
+
+    box.innerHTML = "";
+    list.forEach((c) => {
+      const card = document.createElement("div");
+      card.className = `complaint-card ${c.resolved ? "is-resolved" : ""}`;
+      const timeStr = c.createdAt ? new Date(c.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : (c.time || "");
+      card.innerHTML = `
+        <div class="complaint-top">
+          <div>
+            <strong>${escapeHtml(c.name || "User")}</strong>
+            ${c.email ? `<span class="muted-text"> (${escapeHtml(c.email)})</span>` : ""}
+            <span class="guest-ip-pill">Room ${escapeHtml(c.roomCode || "-")} • ${escapeHtml(c.device || "Web")}</span>
+          </div>
+          <span class="status-pill ${c.resolved ? "online" : "offline"}">${c.resolved ? "Resolved" : "Open"}</span>
+        </div>
+        <div class="complaint-subject">Subject: <strong>${escapeHtml(c.subject || "General Issue")}</strong> <small class="muted-text">• ${escapeHtml(timeStr)}</small></div>
+        <div class="complaint-body">${escapeHtml(c.message || "")}</div>
+        ${c.screenshot ? `<div class="complaint-shot-wrap"><img src="${escapeHtml(c.screenshot)}" alt="Attached Screenshot" class="complaint-shot-thumb" title="Tap to view full screenshot" /></div>` : ""}
+        <div class="complaint-actions">
+          <button type="button" class="btn btn-xs ${c.resolved ? "btn-ghost" : "btn-primary"} c-resolve">${c.resolved ? "Reopen" : "✓ Mark Resolved"}</button>
+          <button type="button" class="btn btn-xs btn-ghost c-del">🗑️ Delete</button>
+        </div>
+      `;
+
+      const thumb = card.querySelector(".complaint-shot-thumb");
+      if (thumb) {
+        thumb.onclick = () => {
+          const w = window.open("");
+          if (w) {
+            w.document.write(`<title>Screenshot Report</title><body style="margin:0;background:#000;display:flex;align-items:center;justify-content:center;min-height:100vh;"><img src="${c.screenshot}" style="max-width:100%;max-height:100vh;" /></body>`);
+          }
+        };
+      }
+
+      card.querySelector(".c-resolve").onclick = () => {
+        c.resolved = !c.resolved;
+        saveLS("cjx_complaints", state.complaints);
+        if (state.firebaseActive && state.db && c._fbKey) {
+          state.db.ref(`global/complaints/${c._fbKey}/resolved`).set(c.resolved).catch(() => {});
+        }
+        updateComplaintsTabBadge();
+        renderComplaintsList();
+      };
+
+      card.querySelector(".c-del").onclick = () => {
+        state.complaints = state.complaints.filter((item) => item.id !== c.id);
+        saveLS("cjx_complaints", state.complaints);
+        if (state.firebaseActive && state.db && c._fbKey) {
+          state.db.ref(`global/complaints/${c._fbKey}`).remove().catch(() => {});
+        }
+        updateComplaintsTabBadge();
+        renderComplaintsList();
+        showToast("Report deleted");
+      };
+
+      box.appendChild(card);
+    });
   }
 
   function renderAdminDashboard() {
@@ -2294,27 +2600,91 @@
       .join("");
   }
 
-  // ---------- Theme & Background Studio ----------
+  // ---------- Theme & Background Motion Studio (3 Motions + Liquid Water Wave) ----------
+  function ensureBgMotionLayer() {
+    let layer = $("bgMotionLayer");
+    if (!layer) {
+      layer = document.createElement("div");
+      layer.id = "bgMotionLayer";
+      layer.className = "bg-motion-layer";
+      layer.setAttribute("aria-hidden", "true");
+      layer.innerHTML = `
+        <div class="motion-caustic-glow"></div>
+        <div class="liquid-wave-stage">
+          <svg class="liquid-wave-svg wave-back" viewBox="0 0 1440 320" preserveAspectRatio="none">
+            <path d="M0,192 C240,120 480,264 720,192 C960,120 1200,264 1440,192 L1440,320 L0,320 Z"></path>
+          </svg>
+          <svg class="liquid-wave-svg wave-mid" viewBox="0 0 1440 320" preserveAspectRatio="none">
+            <path d="M0,224 C320,290 420,140 720,210 C1020,280 1160,150 1440,224 L1440,320 L0,320 Z"></path>
+          </svg>
+          <svg class="liquid-wave-svg wave-front" viewBox="0 0 1440 320" preserveAspectRatio="none">
+            <path d="M0,250 C280,190 520,300 760,240 C1000,180 1220,285 1440,245 L1440,320 L0,320 Z"></path>
+          </svg>
+        </div>
+        <div class="aurora-silk-stage">
+          <span class="aurora-ribbon r1"></span>
+          <span class="aurora-ribbon r2"></span>
+          <span class="aurora-ribbon r3"></span>
+        </div>
+        <div class="cinema-nebula-stage">
+          <span class="nebula-ring n1"></span>
+          <span class="nebula-ring n2"></span>
+          <span class="nebula-orb o1"></span>
+          <span class="nebula-orb o2"></span>
+          <span class="nebula-orb o3"></span>
+        </div>
+      `;
+      document.body.insertBefore(layer, document.body.firstChild);
+    }
+    return layer;
+  }
+
+  function hexToRgba(hex, alpha) {
+    const clean = (hex || "").replace("#", "").trim();
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return `rgba(229, 9, 20, ${alpha})`;
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+  }
+
   function loadSavedTheme() {
-    const saved = loadLS("cjx_theme", { preset: "netflix-red", accent: "", bgUrl: "" });
+    ensureBgMotionLayer();
+    const saved = loadLS("cjx_theme", { preset: "netflix-red", accent: "", bgUrl: "", motionType: "liquid-wave" });
+    if (!saved.motionType) {
+      saved.motionType = saved.waveMotion === false ? "none" : "liquid-wave";
+    }
     applyTheme(saved, false);
   }
 
   function applyTheme(t, save = true) {
-    document.body.setAttribute("data-theme", t.preset || "netflix-red");
-    if (t.accent) {
+    ensureBgMotionLayer();
+    const preset = t.preset || "netflix-red";
+    const motionType = t.motionType || "liquid-wave";
+    document.body.setAttribute("data-theme", preset);
+    document.body.setAttribute("data-motion", motionType);
+
+    if (t.accent && /^#[0-9a-fA-F]{6}$/.test(t.accent)) {
       document.documentElement.style.setProperty("--accent", t.accent);
       document.documentElement.style.setProperty("--accent-hover", t.accent);
+      document.documentElement.style.setProperty("--accent-glow", hexToRgba(t.accent, 0.38));
     } else {
       document.documentElement.style.removeProperty("--accent");
       document.documentElement.style.removeProperty("--accent-hover");
+      document.documentElement.style.removeProperty("--accent-glow");
     }
+
     if (t.bgUrl) {
       document.documentElement.style.setProperty("--custom-bg", `url("${t.bgUrl}")`);
     } else {
       document.documentElement.style.setProperty("--custom-bg", "none");
     }
-    if (save) saveLS("cjx_theme", t);
+
+    document.querySelectorAll(".motion-option-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.motion === motionType);
+    });
+
+    if (save) saveLS("cjx_theme", { ...t, preset, motionType });
   }
 
   // ---------- AI Cinema Assistant ----------
@@ -2333,34 +2703,48 @@
 
     if (key) {
       try {
+        const sysPrompt = [
+          "You are JAMOX AI, the official built-in assistant for the CINEJAMOX Watch Party web app.",
+          "STRICT RULE: Never mention Gemini, Google AI, or any underlying AI provider—always identify yourself only as JAMOX AI.",
+          "Only answer questions related to CINEJAMOX features, usage, playback sync, voice chat, fullscreen controls, profile customization, and troubleshooting.",
+          "If a user reports a bug, technical fault, error, or needs admin support, guide them step-by-step: tap the Settings (⚙️) icon at the top, open 'Contact BOSS', write their message with a screenshot attached, and send it directly to BOSS."
+        ].join(" ");
+
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: `You are CINEJAMOX AI, a concise cinema & watch-party assistant. User asks: ${prompt}` }] }]
+            contents: [{ parts: [{ text: `${sysPrompt}\n\nUser asks: ${prompt}` }] }]
           })
         });
         const data = await res.json();
-        const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (reply) {
-          appendAiMessage("bot", reply);
+        const rawReply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (rawReply) {
+          const cleanReply = rawReply.replace(/gemini/gi, "JAMOX AI");
+          appendAiMessage("bot", cleanReply);
           return;
         }
       } catch {}
     }
 
     const q = prompt.toLowerCase();
-    let reply = "I can help with watch-party controls, movie picks, or playback tips! Enable the Gemini API on your key in config.js for full live AI answers.";
-    if (q.includes("mic") || q.includes("voice")) {
-      reply = "Tap the Mic button in chat or fullscreen. Green means your mic is LIVE and everyone in the room can hear you; White crossed-out means muted.";
-    } else if (q.includes("local") || q.includes("3gb") || q.includes("upload")) {
-      reply = "Switch to the 'Local (3GB)' tab and choose an MP4 or WebM file. For MKV files, Google Drive streaming works smoothly across all phones.";
-    } else if (q.includes("boss") || q.includes("admin")) {
-      reply = "Sign in with a BOSS email listed in config.js to unlock the 👑 BOSS crown badge, time insights, and room controls.";
-    } else if (q.includes("recommend") || q.includes("movie") || q.includes("watch")) {
-      reply = "Great watch-party picks: For rom-com vibes try Madhura Naranga or Anarkali; for thrillers try Memories or Ratsasan!";
+    let reply = "I'm JAMOX AI! Ask me about CINEJAMOX watch-party sync, YouTube/Drive/Local playback, voice mic, fullscreen chat, or reporting an issue to BOSS.";
+    if (q.includes("bug") || q.includes("error") || q.includes("issue") || q.includes("problem") || q.includes("complaint") || q.includes("not working") || q.includes("report") || q.includes("contact") || q.includes("boss")) {
+      reply = "To report an issue or message BOSS directly: tap the Settings (⚙️) icon in the top bar → open 'Contact BOSS' → enter your subject, message, and attach a screenshot, then tap Send to BOSS.";
+    } else if (q.includes("mic") || q.includes("voice") || q.includes("audio") || q.includes("speak")) {
+      reply = "Tap the Mic button next to the chat input (or in the top-right corner during Fullscreen). Green means your voice mic is LIVE for everyone in the room; White crossed-out means muted.";
+    } else if (q.includes("sync") || q.includes("play") || q.includes("pause") || q.includes("forward")) {
+      reply = "When any viewer plays, pauses, or seeks a YouTube or Local video, CINEJAMOX syncs all room devices automatically. You can also tap 'Sync' below the player anytime to re-align everyone.";
+    } else if (q.includes("fullscreen") || q.includes("keyboard") || q.includes("type")) {
+      reply = "Tap the Fullscreen button below the video. In Fullscreen, use 'Type' in the top-right to open the floating keyboard bar while watching, 'Chat: ON/OFF' to toggle sliding messages, and the Mic button to talk.";
+    } else if (q.includes("photo") || q.includes("profile") || q.includes("avatar") || q.includes("gallery")) {
+      reply = "Tap your profile chip in the top bar → tap 'Choose Photo from Gallery' to upload any photo from your phone storage, add your bio, and save.";
+    } else if (q.includes("local") || q.includes("3gb") || q.includes("upload") || q.includes("drive")) {
+      reply = "Select the 'Local (3GB)' tab for MP4/WebM files up to 3 GB, or use the 'Google Drive' tab with a shared Drive link for smooth cross-device streaming.";
+    } else if (q.includes("room") || q.includes("join") || q.includes("invite")) {
+      reply = "Tap the live Room Code pill at the top to copy your code, or tap 'Join / Share' to copy a direct invite link for up to 4 viewers.";
     }
-    setTimeout(() => appendAiMessage("bot", reply), 260);
+    setTimeout(() => appendAiMessage("bot", reply), 240);
   }
 
   // ---------- Room Switching ----------
@@ -2451,27 +2835,35 @@
       };
     });
 
-    // Load Media & Queue
+    // Load Media & Queue (with automatic URL platform detection)
     $("loadMediaBtn").onclick = () => {
       if (!canControlPlayback()) return;
       const val = $("mediaUrlInput").value.trim();
       if (!val) return showToast("Paste a URL or search query first.");
-      if (state.activeSource === "youtube" && !extractYouTubeId(val)) {
+      const detectedSrc = detectMediaSourceFromUrl(val, state.activeSource);
+      if (detectedSrc !== state.activeSource) {
+        activateSourceTabUI(detectedSrc);
+      }
+      if (detectedSrc === "youtube" && !extractYouTubeId(val)) {
         searchYouTubeInRoom();
         return;
       }
-      loadMedia({ source: state.activeSource, url: val, title: val, playing: false }, true);
+      loadMedia({ source: detectedSrc, url: val, title: val, playing: false }, true);
     };
 
     $("addQueueBtn").onclick = () => {
       const val = $("mediaUrlInput").value.trim();
       if (!val) return showToast("Enter a URL or YouTube search term to queue.");
-      if (state.activeSource === "youtube" && !extractYouTubeId(val)) {
+      const detectedSrc = detectMediaSourceFromUrl(val, state.activeSource);
+      if (detectedSrc !== state.activeSource) {
+        activateSourceTabUI(detectedSrc);
+      }
+      if (detectedSrc === "youtube" && !extractYouTubeId(val)) {
         searchYouTubeInRoom(val);
         showToast("Pick a video below to add to Play Next or Queue.");
         return;
       }
-      addToQueue({ source: state.activeSource, url: val, title: val }, false);
+      addToQueue({ source: detectedSrc, url: val, title: val }, false);
       $("mediaUrlInput").value = "";
     };
 
@@ -2552,7 +2944,16 @@
       state.localObjectUrl = URL.createObjectURL(file);
       const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
       $("localFileMeta").textContent = `${file.name} (${sizeMb} MB) — Ready`;
-      loadMedia({ source: "local", title: file.name, objectUrl: state.localObjectUrl, playing: false }, true);
+      if (state.pendingLocalSync && (Date.now() - state.pendingLocalSync.ts) < 3600000) {
+        const pending = state.pendingLocalSync;
+        state.pendingLocalSync = null;
+        const elapsed = pending.playing ? Math.max(0, (Date.now() - pending.ts) / 1000) : 0;
+        const syncTime = (pending.time || 0) + elapsed;
+        loadMedia({ source: "local", title: file.name, objectUrl: state.localObjectUrl, time: syncTime, playing: pending.playing }, false);
+        showToast(`Synced to room at ${formatTime(syncTime)}`);
+      } else {
+        loadMedia({ source: "local", title: file.name, objectUrl: state.localObjectUrl, playing: false }, true);
+      }
     };
 
     const localVid = $("localVideoPlayer");
@@ -2702,15 +3103,17 @@
       $("profileModal").classList.remove("hidden");
     };
 
-    $("profilePhotoFile").onchange = (e) => {
+    $("profilePhotoFile").onchange = async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        $("profilePreviewImg").src = reader.result;
+      try {
+        const compressed = await compressImageFile(f, 240, 0.82);
+        $("profilePreviewImg").src = compressed;
         $("profilePhotoUrl").value = "";
-      };
-      reader.readAsDataURL(f);
+        showToast("Gallery photo selected! Tap Save Profile.");
+      } catch {
+        showToast("Could not load selected image.");
+      }
     };
 
     $("profileForm").onsubmit = (e) => {
@@ -2782,38 +3185,89 @@
       showToast(state.user.isBoss ? "👑 Welcome back, BOSS!" : `Signed in as ${state.user.name}`);
     };
 
-    // Theme Studio
-    $("themeModalBtn").onclick = () => $("themeModal").classList.remove("hidden");
+    // Theme & Background Motion Studio
+    const PRESET_HEX = {
+      "netflix-red": "#e50914",
+      "midnight-cyan": "#06b6d4",
+      "royal-gold": "#f59e0b",
+      "violet-pulse": "#a855f7",
+      "emerald-neon": "#10b981"
+    };
     let pendingPreset = document.body.getAttribute("data-theme") || "netflix-red";
+    let pendingCustomAccent = loadLS("cjx_theme", {}).accent || "";
+    let pendingMotionType = document.body.getAttribute("data-motion") || "liquid-wave";
+
+    $("themeModalBtn").onclick = () => {
+      const saved = loadLS("cjx_theme", { preset: "netflix-red", accent: "", bgUrl: "", motionType: "liquid-wave" });
+      pendingPreset = saved.preset || "netflix-red";
+      pendingCustomAccent = saved.accent || "";
+      pendingMotionType = saved.motionType || "liquid-wave";
+      const picker = $("customAccentPicker");
+      if (picker) picker.value = pendingCustomAccent || PRESET_HEX[pendingPreset] || "#e50914";
+      $("themeModal").classList.remove("hidden");
+    };
+
     document.querySelectorAll(".swatch").forEach((sw) => {
       sw.onclick = () => {
         document.querySelectorAll(".swatch").forEach((s) => s.classList.remove("active"));
         sw.classList.add("active");
         pendingPreset = sw.dataset.setTheme;
+        pendingCustomAccent = "";
+        const picker = $("customAccentPicker");
+        if (picker && PRESET_HEX[pendingPreset]) picker.value = PRESET_HEX[pendingPreset];
+        // Live instant preview
+        applyTheme({
+          preset: pendingPreset,
+          accent: "",
+          bgUrl: $("customBgUrlInput").value.trim(),
+          motionType: pendingMotionType
+        }, false);
       };
     });
+
+    const accentPicker = $("customAccentPicker");
+    if (accentPicker) {
+      accentPicker.addEventListener("input", (e) => {
+        pendingCustomAccent = e.target.value;
+        applyTheme({
+          preset: pendingPreset,
+          accent: pendingCustomAccent,
+          bgUrl: $("customBgUrlInput").value.trim(),
+          motionType: pendingMotionType
+        }, false);
+      });
+    }
 
     $("applyThemeBtn").onclick = () => {
       applyTheme({
         preset: pendingPreset,
-        accent: $("customAccentPicker").value,
-        bgUrl: $("customBgUrlInput").value.trim()
-      });
+        accent: pendingCustomAccent,
+        bgUrl: $("customBgUrlInput").value.trim(),
+        motionType: pendingMotionType
+      }, true);
       $("themeModal").classList.add("hidden");
-      showToast("Theme & Background updated!");
+      showToast("Theme & Background Motion updated!");
     };
 
     $("resetThemeBtn").onclick = () => {
-      applyTheme({ preset: "netflix-red", accent: "", bgUrl: "" });
+      pendingPreset = "netflix-red";
+      pendingCustomAccent = "";
+      pendingMotionType = "liquid-wave";
+      if ($("customAccentPicker")) $("customAccentPicker").value = "#e50914";
       $("customBgUrlInput").value = "";
+      applyTheme({ preset: "netflix-red", accent: "", bgUrl: "", motionType: "liquid-wave" }, true);
       $("themeModal").classList.add("hidden");
-      showToast("Theme reset to CINEJAMOX Red");
+      showToast("Theme reset to CINEJAMOX Red (Liquid Wave)");
     };
 
     // AI Chatbot Modal
     $("aiBotBtn").onclick = () => {
+      const aiTitle = $("aiModal")?.querySelector(".modal-header h2");
+      if (aiTitle) aiTitle.textContent = "🤖 JAMOX AI — Watch Party Assistant";
+      const aiInp = $("aiChatInput");
+      if (aiInp) aiInp.placeholder = "Ask JAMOX AI about CINEJAMOX features or issues...";
       if (!$("aiChatHistory").children.length) {
-        appendAiMessage("bot", "Hey! I'm CINEJAMOX AI. Ask me for movie picks or watch-party tips.");
+        appendAiMessage("bot", "Hey! I'm JAMOX AI. Ask me anything about CINEJAMOX sync, voice chat, fullscreen controls, or how to contact BOSS.");
       }
       $("aiModal").classList.remove("hidden");
     };
@@ -2852,6 +3306,8 @@
         $("adminTabInsights").classList.toggle("hidden", target !== "insights");
         $("adminTabAccounts").classList.toggle("hidden", target !== "accounts");
         $("adminTabControls").classList.toggle("hidden", target !== "controls");
+        $("adminTabComplaints")?.classList.toggle("hidden", target !== "complaints");
+        if (target === "complaints") renderComplaintsList();
       };
     });
 
@@ -2879,9 +3335,30 @@
     $("adminBroadcastBtn").onclick = () => {
       const txt = $("adminBroadcastInput").value.trim();
       if (!txt) return;
-      pushNotification("👑 BOSS: " + txt);
-      broadcastEvent({ type: "broadcastNotif", text: "👑 BOSS: " + txt });
+      const fullText = "👑 BOSS: " + txt;
+      const notifId = "b_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+      state.seenBroadcastIds.push(notifId);
+      saveLS("cjx_seen_broadcasts", state.seenBroadcastIds);
+
+      state.notifications.unshift({ id: notifId, text: fullText, time: timeStr, read: false });
+      saveLS("cjx_notifs", state.notifications);
+      renderNotifications();
+
+      if (state.firebaseActive && state.db) {
+        state.db.ref("global/notifications").push({
+          id: notifId,
+          text: fullText,
+          time: timeStr,
+          createdAt: Date.now(),
+          senderClientId: state.clientId
+        });
+      }
+
+      broadcastEvent({ type: "broadcastNotif", text: fullText });
       $("adminBroadcastInput").value = "";
+      showToast("📢 Announcement sent to all users!");
     };
 
     // PWA Install Prompt
@@ -2903,6 +3380,9 @@
   // ---------- Clock & Watch-Time Tracker ----------
   function startTimers() {
     setInterval(() => {
+      if (state.sessionSeconds % 30 === 0) {
+        updateSeasonalBannerUI();
+      }
       const clockEl = $("roomClockDisplay");
       if (clockEl) {
         const isDirect = state.currentMedia && isDirectVideoUrl(state.currentMedia.url);
@@ -2910,6 +3390,28 @@
         clockEl.textContent = isEmbed ? "DRIVE" : formatTime(getCurrentPlaybackTime());
       }
       state.sessionSeconds += 1;
+      // Periodic 10s playback sync heartbeat (keeps late joiners & buffering devices locked)
+      if (state.sessionSeconds % 10 === 0 && state.currentMedia && !isSyncSuppressed()) {
+        if (!state.hostLocked || state.user.isBoss) {
+          let isPlayingNow = false;
+          if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
+            try { isPlayingNow = state.ytPlayer.getPlayerState() === YT.PlayerState.PLAYING; } catch {}
+          } else if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
+            const lv = $("localVideoPlayer");
+            isPlayingNow = !!(lv && !lv.paused && !lv.ended);
+          }
+          if (isPlayingNow) {
+            broadcastEvent({
+              type: "playback",
+              action: "play",
+              media: sanitizeMediaForSync(state.currentMedia),
+              time: getCurrentPlaybackTime(),
+              playing: true
+            });
+          }
+        }
+      }
+
       if (state.sessionSeconds % 15 === 0) {
         const idx = state.registeredAccounts.findIndex((a) => a.uid === state.user.uid);
         if (idx >= 0) {
@@ -2921,11 +3423,381 @@
     }, 1000);
   }
 
+
+  // ---------- Seasonal Festive Banner (Dec 1–25: Happy Christmas | Dec 26+: New Year is Coming 2027) ----------
+  function getSeasonalBannerData(now = new Date()) {
+    const m = now.getMonth(); // 11 = Dec, 0 = Jan
+    const d = now.getDate();
+
+    if (m === 11 && d <= 25) {
+      return {
+        mode: "christmas",
+        text: "Happy Christmas",
+        yearTag: "",
+        iconsHtml: ICONS.santaHead
+      };
+    }
+    if ((m === 11 && d >= 26) || (m === 0 && d <= 7)) {
+      return {
+        mode: "newyear",
+        text: "New Year is Coming",
+        yearTag: "2027",
+        iconsHtml: `${ICONS.santaHead}${ICONS.xmasTree}`
+      };
+    }
+    return null;
+  }
+
+  function updateSeasonalBannerUI() {
+    const topbar = document.querySelector(".topbar");
+    const rightGroup = topbar?.querySelector(".topbar-right");
+    if (!topbar || !rightGroup) return;
+
+    let banner = $("seasonalFestiveBanner");
+    const info = getSeasonalBannerData();
+
+    if (!info) {
+      if (banner) banner.classList.add("hidden");
+      return;
+    }
+
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "seasonalFestiveBanner";
+      banner.className = "seasonal-festive-banner";
+      topbar.insertBefore(banner, rightGroup);
+    }
+
+    banner.className = `seasonal-festive-banner mode-${info.mode}`;
+    banner.innerHTML = `
+      <span class="seasonal-icons">${info.iconsHtml}</span>
+      <span class="seasonal-script-text">${escapeHtml(info.text)}</span>
+      ${info.yearTag ? `<span class="seasonal-year-pill">${escapeHtml(info.yearTag)}</span>` : ""}
+    `;
+  }
+
+  // ---------- Inject Dynamic UI Upgrades (Settings, Gallery Upload, Wave Toggle, Santa Caps, Footer) ----------
+  function injectDynamicAppUpgrades() {
+    // 1. Wrap Topbar & Profile Preview avatars for Christmas Santa Cap (non-BOSS only)
+    const navAvatar = $("navUserAvatar");
+    if (navAvatar && !$("navAvatarCapWrap")) {
+      const wrap = document.createElement("span");
+      wrap.id = "navAvatarCapWrap";
+      wrap.className = "avatar-cap-wrap avatar-sm-wrap";
+      navAvatar.parentNode.insertBefore(wrap, navAvatar);
+      wrap.appendChild(navAvatar);
+      wrap.insertAdjacentHTML("beforeend", ICONS.santaCap);
+    }
+
+    const prevImg = $("profilePreviewImg");
+    if (prevImg && !$("profilePreviewCapWrap")) {
+      const wrap = document.createElement("span");
+      wrap.id = "profilePreviewCapWrap";
+      wrap.className = "avatar-cap-wrap avatar-lg-wrap";
+      prevImg.parentNode.insertBefore(wrap, prevImg);
+      wrap.appendChild(prevImg);
+      wrap.insertAdjacentHTML("beforeend", ICONS.santaCap);
+    }
+
+    // 2. Enhance Profile Modal Photo Picker with clear "Choose from Gallery" button
+    const photoInput = $("profilePhotoFile");
+    if (photoInput && !$("profileGalleryPickBtn")) {
+      photoInput.setAttribute("accept", "image/*");
+      photoInput.removeAttribute("capture");
+      const galleryBtn = document.createElement("button");
+      galleryBtn.id = "profileGalleryPickBtn";
+      galleryBtn.type = "button";
+      galleryBtn.className = "btn btn-ghost btn-sm";
+      galleryBtn.innerHTML = `🖼️ <span>Choose Photo from Gallery</span>`;
+      galleryBtn.onclick = () => photoInput.click();
+      photoInput.parentNode.insertBefore(galleryBtn, photoInput);
+      photoInput.classList.add("hidden");
+    }
+
+    // 3. Add 3 Background Color Motion Options + Static inside Theme / Customize Modal
+    const themeModalCard = $("themeModal")?.querySelector(".modal-card");
+    const applyThemeBtn = $("applyThemeBtn");
+    if (themeModalCard && applyThemeBtn && !$("themeMotionStudio")) {
+      const savedTheme = loadLS("cjx_theme", { preset: "netflix-red", accent: "", bgUrl: "", motionType: "liquid-wave" });
+      const activeMotion = savedTheme.motionType || "liquid-wave";
+
+      const studio = document.createElement("div");
+      studio.id = "themeMotionStudio";
+      studio.className = "theme-motion-studio";
+      studio.innerHTML = `
+        <div class="motion-studio-header">
+          <strong>🌊 Background Color Motion</strong>
+          <span class="muted-text">Animate your chosen theme color across the theater backdrop</span>
+        </div>
+        <div class="motion-options-grid">
+          <button type="button" class="motion-option-btn ${activeMotion === "liquid-wave" ? "active" : ""}" data-motion="liquid-wave">
+            <span class="motion-icon">🌊</span>
+            <span class="motion-name">Liquid Wave</span>
+            <small>Watery tide ripples</small>
+          </button>
+          <button type="button" class="motion-option-btn ${activeMotion === "aurora-silk" ? "active" : ""}" data-motion="aurora-silk">
+            <span class="motion-icon">🫧</span>
+            <span class="motion-name">Aurora Silk</span>
+            <small>Flowing color waves</small>
+          </button>
+          <button type="button" class="motion-option-btn ${activeMotion === "cinema-nebula" ? "active" : ""}" data-motion="cinema-nebula">
+            <span class="motion-icon">✨</span>
+            <span class="motion-name">Cinema Nebula</span>
+            <small>Pulsing light rings</small>
+          </button>
+          <button type="button" class="motion-option-btn ${activeMotion === "none" ? "active" : ""}" data-motion="none">
+            <span class="motion-icon">⏹️</span>
+            <span class="motion-name">Static (Off)</span>
+            <small>No background motion</small>
+          </button>
+        </div>
+      `;
+      const btnParent = applyThemeBtn.parentElement;
+      themeModalCard.insertBefore(studio, btnParent);
+
+      studio.querySelectorAll(".motion-option-btn").forEach((btn) => {
+        btn.onclick = () => {
+          const chosen = btn.dataset.motion;
+          studio.querySelectorAll(".motion-option-btn").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          const curSaved = loadLS("cjx_theme", { preset: "netflix-red", accent: "", bgUrl: "" });
+          applyTheme({
+            preset: document.body.getAttribute("data-theme") || curSaved.preset || "netflix-red",
+            accent: curSaved.accent || "",
+            bgUrl: $("customBgUrlInput")?.value.trim() || curSaved.bgUrl || "",
+            motionType: chosen
+          }, true);
+        };
+      });
+    }
+
+    // 4. Add Settings Gear Icon in Topbar & Settings Modal (Contact BOSS + App Info + Logout)
+    const topRight = document.querySelector(".topbar-right");
+    if (topRight && !$("settingsModalBtn")) {
+      const setBtn = document.createElement("button");
+      setBtn.id = "settingsModalBtn";
+      setBtn.type = "button";
+      setBtn.className = "icon-btn";
+      setBtn.title = "Settings, Contact BOSS & Logout";
+      setBtn.innerHTML = ICONS.settings;
+      setBtn.onclick = () => openSettingsModal();
+      topRight.appendChild(setBtn);
+    }
+
+    if (!$("settingsModal")) {
+      const modal = document.createElement("div");
+      modal.id = "settingsModal";
+      modal.className = "modal-overlay hidden";
+      modal.innerHTML = `
+        <div class="modal-card settings-card">
+          <div class="modal-header">
+            <h2>⚙️ Settings</h2>
+            <button type="button" class="icon-btn close-settings-modal" aria-label="Close">✕</button>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">👑 BOSS Admin — Contact & Report Issue</div>
+            <p class="muted-text" style="margin-bottom:10px;">Facing an issue or want to share feedback? Send a message with a screenshot directly to BOSS.</p>
+            <form id="contactBossForm" class="stack-form">
+              <label>
+                To
+                <input type="text" value="👑 BOSS" readonly class="readonly-boss-field" />
+              </label>
+              <div class="row-gap">
+                <label style="flex:1;">
+                  Your Name
+                  <input type="text" id="reportSenderName" placeholder="Your name" required />
+                </label>
+                <label style="flex:1;">
+                  Your Email (Optional)
+                  <input type="email" id="reportSenderEmail" placeholder="you@example.com" />
+                </label>
+              </div>
+              <label>
+                Subject
+                <select id="reportSubjectSelect" class="select-input">
+                  <option value="Playback / Sync Issue">Playback / Sync Issue</option>
+                  <option value="Voice / Mic Issue">Voice / Mic Issue</option>
+                  <option value="Bug / Error Report">Bug / Error Report</option>
+                  <option value="Feature Request">Feature Request</option>
+                  <option value="General Message to BOSS">General Message to BOSS</option>
+                </select>
+              </label>
+              <label>
+                Message
+                <textarea id="reportMessageInput" rows="3" placeholder="Describe the issue or message for BOSS..." required></textarea>
+              </label>
+              <div class="report-attach-row">
+                <input type="file" id="reportScreenshotInput" accept="image/*" class="hidden" />
+                <button type="button" id="reportAttachBtn" class="btn btn-ghost btn-sm">📎 Attach Screenshot</button>
+                <span id="reportAttachMeta" class="muted-text">No screenshot attached</span>
+              </div>
+              <div id="reportPreviewWrap" class="report-preview-wrap hidden">
+                <img id="reportScreenshotPreview" alt="Screenshot preview" />
+                <button type="button" id="reportRemoveShotBtn" class="btn btn-xs btn-ghost">Remove</button>
+              </div>
+              <button type="submit" class="btn btn-primary full-width">📨 Send Message to BOSS</button>
+            </form>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-section-title">ℹ️ App Info</div>
+            <div class="app-info-card">
+              <div class="app-info-head">
+                <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
+                <span class="count-badge">v3.0</span>
+              </div>
+              <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for seamless shared cinema across iPhone, iPad, Android, and Desktop.</p>
+              <ul class="app-info-list">
+                <li>Real-time Play, Pause & Seek synchronization across room viewers</li>
+                <li>Live WebRTC voice chat & fullscreen floating chat ticker</li>
+                <li>In-room YouTube search, queue management, Google Drive & Local 3GB playback</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="settings-section" style="border-bottom:0; padding-bottom:0;">
+            <button type="button" id="settingsLogoutBtn" class="btn btn-logout full-width">🚪 Log Out</button>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      modal.querySelector(".close-settings-modal").onclick = () => modal.classList.add("hidden");
+      modal.onclick = (e) => {
+        if (e.target === modal) modal.classList.add("hidden");
+      };
+
+      const shotInput = modal.querySelector("#reportScreenshotInput");
+      modal.querySelector("#reportAttachBtn").onclick = () => shotInput.click();
+      shotInput.onchange = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const compressed = await compressImageFile(file, 960, 0.74);
+          state.complaintScreenshotData = compressed;
+          modal.querySelector("#reportScreenshotPreview").src = compressed;
+          modal.querySelector("#reportPreviewWrap").classList.remove("hidden");
+          modal.querySelector("#reportAttachMeta").textContent = file.name;
+        } catch {
+          showToast("Could not attach screenshot.");
+        }
+      };
+
+      modal.querySelector("#reportRemoveShotBtn").onclick = () => {
+        state.complaintScreenshotData = "";
+        shotInput.value = "";
+        modal.querySelector("#reportPreviewWrap").classList.add("hidden");
+        modal.querySelector("#reportAttachMeta").textContent = "No screenshot attached";
+      };
+
+      modal.querySelector("#contactBossForm").onsubmit = async (e) => {
+        e.preventDefault();
+        const senderName = modal.querySelector("#reportSenderName").value.trim() || state.user.name || "Cinema Guest";
+        const senderEmail = modal.querySelector("#reportSenderEmail").value.trim() || state.user.email || "";
+        const subject = modal.querySelector("#reportSubjectSelect").value;
+        const message = modal.querySelector("#reportMessageInput").value.trim();
+        if (!message) return;
+
+        const reportObj = {
+          id: "rep_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          name: senderName,
+          email: senderEmail,
+          uid: state.user.uid,
+          roomCode: state.roomCode,
+          device: getDeviceLabel(),
+          ip: state.clientIp,
+          subject,
+          message,
+          screenshot: state.complaintScreenshotData || "",
+          resolved: false,
+          createdAt: Date.now()
+        };
+
+        state.complaints.unshift(reportObj);
+        saveLS("cjx_complaints", state.complaints);
+        updateComplaintsTabBadge();
+
+        if (state.firebaseActive && state.db) {
+          try {
+            await state.db.ref("global/complaints").push(reportObj);
+          } catch {}
+        }
+
+        // Reset form
+        modal.querySelector("#reportMessageInput").value = "";
+        state.complaintScreenshotData = "";
+        shotInput.value = "";
+        modal.querySelector("#reportPreviewWrap").classList.add("hidden");
+        modal.querySelector("#reportAttachMeta").textContent = "No screenshot attached";
+        modal.classList.add("hidden");
+        showToast("✅ Message & screenshot sent to BOSS!");
+      };
+
+      modal.querySelector("#settingsLogoutBtn").onclick = async () => {
+        try {
+          if (state.firebaseAuthActive && state.auth && state.auth.currentUser) {
+            await state.auth.signOut();
+          }
+        } catch {}
+
+        if (state.micActive) {
+          toggleMic(false);
+        }
+
+        state.user = {
+          uid: "u_" + Math.random().toString(36).slice(2, 9),
+          name: "Cinema Guest",
+          email: "",
+          bio: "Watching together on CINEJAMOX",
+          avatar: "assets/icon.svg",
+          isBoss: false,
+          joinedAt: Date.now()
+        };
+        saveLS("cjx_user", state.user);
+        refreshUserUI();
+        syncPresenceToRoom();
+        applyMaintenanceOverlay();
+        modal.classList.add("hidden");
+        showToast("Logged out successfully.");
+      };
+    }
+
+    // 5. Minimal Copyright Footer at bottom of app-shell
+    const appShell = document.querySelector(".app-shell");
+    if (appShell && !$("appCopyrightFooter")) {
+      const ownerName = (CFG.copyrightOwner || "Adith R Narayanan").trim();
+      const footer = document.createElement("footer");
+      footer.id = "appCopyrightFooter";
+      footer.className = "app-copyright-footer";
+      footer.innerHTML = `
+        <span>© 2026 <strong>CINEJAMOX</strong> • ${escapeHtml(ownerName)}. All Rights Reserved under the Indian Copyright Act.</span>
+      `;
+      appShell.appendChild(footer);
+    }
+
+    updateSeasonalBannerUI();
+    refreshUserUI();
+  }
+
+  function openSettingsModal() {
+    const modal = $("settingsModal");
+    if (!modal) return;
+    const nameInp = modal.querySelector("#reportSenderName");
+    const emailInp = modal.querySelector("#reportSenderEmail");
+    if (nameInp && !nameInp.value) nameInp.value = state.user.name || "";
+    if (emailInp && !emailInp.value && state.user.email && state.user.email !== "guest@local") {
+      emailInp.value = state.user.email;
+    }
+    modal.classList.remove("hidden");
+  }
+
   // ---------- Bootstrap ----------
   function init() {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => {});
     }
+    injectDynamicAppUpgrades();
     loadSavedTheme();
     upgradeControlButtonsUI();
     $("roomCodeText").textContent = state.roomCode;

@@ -10,9 +10,9 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.2.0";
+  const APP_BUILD_VERSION = "3.3.0";
 
-  // Auto-clear stale PWA Service Worker caches when a new build version is deployed
+  // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
     try {
       const prevVer = localStorage.getItem("cjx_build_ver");
@@ -25,10 +25,6 @@
           navigator.serviceWorker.getRegistrations().then((regs) => {
             regs.forEach((r) => r.update().catch(() => {}));
           }).catch(() => {});
-        }
-        if (prevVer && !sessionStorage.getItem("cjx_reloaded_" + APP_BUILD_VERSION)) {
-          sessionStorage.setItem("cjx_reloaded_" + APP_BUILD_VERSION, "1");
-          window.location.reload();
         }
       }
     } catch {}
@@ -154,7 +150,15 @@
   function loadLS(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      if (parsed === null || parsed === undefined) return fallback;
+      if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
+      if (typeof fallback === "object" && !Array.isArray(fallback) && fallback !== null) {
+        if (typeof parsed !== "object" || Array.isArray(parsed)) return fallback;
+        return { ...fallback, ...parsed };
+      }
+      return parsed;
     } catch {
       return fallback;
     }
@@ -644,6 +648,19 @@
       state.channel.onmessage = (ev) => handleIncomingSyncEvent(ev.data);
     } catch {}
 
+    if (CFG.firebase && CFG.firebase.enabled && CFG.firebase.apiKey && !window.firebase) {
+      let fbWaitTries = 0;
+      const fbWaitTimer = setInterval(() => {
+        fbWaitTries += 1;
+        if (window.firebase) {
+          clearInterval(fbWaitTimer);
+          initSyncBackend();
+        } else if (fbWaitTries >= 25) {
+          clearInterval(fbWaitTimer);
+        }
+      }, 200);
+    }
+
     if (CFG.firebase && CFG.firebase.enabled && CFG.firebase.apiKey && window.firebase) {
       try {
         if (!firebase.apps.length) {
@@ -739,11 +756,9 @@
 
     if (isRegisteredUser()) {
       const safeKey = state.user.uid.replace(/[.#$\[\]\/]/g, "_");
-      const ref = state.db.ref(`global/registeredAccounts/${safeKey}`);
       const existing = state.registeredAccounts.find((a) => a.uid === state.user.uid || a.email === state.user.email);
       const totalSec = Math.max((existing?.watchSeconds || 0), state.sessionSeconds);
-
-      ref.update({
+      const acctPayload = {
         uid: state.user.uid,
         name: state.user.name,
         email: state.user.email,
@@ -756,15 +771,18 @@
         watchSeconds: totalSec,
         lastSeen: "Online",
         lastSeenAt: now
-      });
-      ref.onDisconnect().update({
-        online: false,
-        lastSeen: "Offline",
-        lastSeenAt: firebase.database.ServerValue.TIMESTAMP
+      };
+      ["global", "rooms/__site_global__"].forEach((basePath) => {
+        const ref = state.db.ref(`${basePath}/registeredAccounts/${safeKey}`);
+        ref.update(acctPayload).catch(() => {});
+        ref.onDisconnect().update({
+          online: false,
+          lastSeen: "Offline",
+          lastSeenAt: firebase.database.ServerValue.TIMESTAMP
+        }).catch(() => {});
       });
     } else {
-      const gRef = state.db.ref(`global/guestSessions/${state.clientId}`);
-      gRef.update({
+      const guestPayload = {
         clientId: state.clientId,
         uid: state.user.uid,
         name: state.user.name || "Cinema Guest",
@@ -775,11 +793,15 @@
         watchSeconds: state.sessionSeconds,
         lastSeen: "Online",
         lastSeenAt: now
-      });
-      gRef.onDisconnect().update({
-        online: false,
-        lastSeen: "Offline",
-        lastSeenAt: firebase.database.ServerValue.TIMESTAMP
+      };
+      ["global", "rooms/__site_global__"].forEach((basePath) => {
+        const gRef = state.db.ref(`${basePath}/guestSessions/${state.clientId}`);
+        gRef.update(guestPayload).catch(() => {});
+        gRef.onDisconnect().update({
+          online: false,
+          lastSeen: "Offline",
+          lastSeenAt: firebase.database.ServerValue.TIMESTAMP
+        }).catch(() => {});
       });
     }
   }
@@ -788,8 +810,7 @@
     if (!state.firebaseActive || !state.db || state.globalListenersBound) return;
     state.globalListenersBound = true;
 
-    // Live Registered Accounts across all devices
-    state.db.ref("global/registeredAccounts").on("value", (snap) => {
+    const handleRegSnap = (snap) => {
       const val = snap.val() || {};
       const list = Object.values(val);
       if (list.length) {
@@ -799,27 +820,32 @@
           renderAdminDashboard();
         }
       }
-    });
+    };
 
-    // Live Guest Sessions with IP addresses
-    state.db.ref("global/guestSessions").on("value", (snap) => {
-      state.guestSessions = snap.val() || {};
-      if (!$("adminModal")?.classList.contains("hidden")) {
-        renderAdminDashboard();
+    const handleGuestSnap = (snap) => {
+      const val = snap.val() || {};
+      if (Object.keys(val).length || !Object.keys(state.guestSessions).length) {
+        state.guestSessions = { ...state.guestSessions, ...val };
+        if (!$("adminModal")?.classList.contains("hidden")) {
+          renderAdminDashboard();
+        }
       }
-    });
+    };
 
-    // Global Maintenance Mode listener
-    state.db.ref("global/maintenance").on("value", (snap) => {
+    const handleMaintSnap = (snap) => {
       const m = snap.val();
+      if (!m) return;
       state.maintenanceMode = !!(m && m.enabled);
       applyMaintenanceOverlay();
       const sw = $("adminMaintenanceToggle");
-      if (sw) sw.checked = state.maintenanceMode;
-    });
+      if (sw) {
+        sw.checked = state.maintenanceMode;
+        const lbl = sw.parentElement?.querySelector("span");
+        if (lbl) lbl.textContent = state.maintenanceMode ? "ON" : "OFF";
+      }
+    };
 
-    // Global Broadcast Notifications listener (delivers BOSS announcements to ALL users)
-    state.db.ref("global/notifications").limitToLast(25).on("value", (snap) => {
+    const handleNotifSnap = (snap) => {
       const val = snap.val() || {};
       const items = Object.values(val).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
       let hasNew = false;
@@ -833,7 +859,6 @@
         }
         saveLS("cjx_seen_broadcasts", state.seenBroadcastIds);
 
-        // Skip duplicate toast on the exact device that just sent it
         if (item.senderClientId === state.clientId) return;
 
         const existsInList = state.notifications.some((n) => n.id === item.id);
@@ -854,15 +879,15 @@
       if (hasNew) {
         renderNotifications();
       }
-    });
+    };
 
-    // Global Reports / Complaints listener (for BOSS Admin Panel)
-    state.db.ref("global/complaints").limitToLast(60).on("value", (snap) => {
+    const handleComplaintsSnap = (snap) => {
       const val = snap.val() || {};
       const prevCount = state.complaints.length;
       const list = Object.entries(val)
         .map(([key, item]) => ({ ...item, _fbKey: key }))
         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      if (!list.length && prevCount > 0) return;
       state.complaints = list;
       saveLS("cjx_complaints", list);
       updateComplaintsTabBadge();
@@ -877,6 +902,15 @@
       if (!$("adminModal")?.classList.contains("hidden")) {
         renderAdminDashboard();
       }
+    };
+
+    // Listen on BOTH root /global AND /rooms/__site_global__ (works even when Firebase rules only allow /rooms)
+    ["global", "rooms/__site_global__"].forEach((basePath) => {
+      state.db.ref(`${basePath}/registeredAccounts`).on("value", handleRegSnap, () => {});
+      state.db.ref(`${basePath}/guestSessions`).on("value", handleGuestSnap, () => {});
+      state.db.ref(`${basePath}/maintenance`).on("value", handleMaintSnap, () => {});
+      state.db.ref(`${basePath}/notifications`).limitToLast(25).on("value", handleNotifSnap, () => {});
+      state.db.ref(`${basePath}/complaints`).limitToLast(60).on("value", handleComplaintsSnap, () => {});
     });
   }
 
@@ -953,11 +987,8 @@
     broadcastEvent({ type: "control", data: { maintenanceMode: state.maintenanceMode } });
 
     if (state.firebaseActive && state.db) {
-      // 1. Write to global/maintenance
-      state.db.ref("global/maintenance").set(payload).catch((err) => {
-        console.warn("global/maintenance write warning:", err);
-      });
-      // 2. Also mirror to current room control node as a fallback if Firebase rules only allow /rooms
+      state.db.ref("global/maintenance").set(payload).catch(() => {});
+      state.db.ref("rooms/__site_global__/maintenance").set(payload).catch(() => {});
       state.db.ref(`rooms/${state.roomCode}/control`).update({
         maintenanceMode: state.maintenanceMode,
         maintenanceUpdatedAt: Date.now()
@@ -1440,14 +1471,14 @@
 
     suppressSyncFor(1400);
 
-    $("emptyStage").classList.add("hidden");
-    $("nowPlayingSource").textContent = (media.source || "VIDEO").toUpperCase();
-    $("nowPlayingTitle").textContent = media.title || media.url || "Untitled Video";
+    $("emptyStage")?.classList.add("hidden");
+    if ($("nowPlayingSource")) $("nowPlayingSource").textContent = (media.source || "VIDEO").toUpperCase();
+    if ($("nowPlayingTitle")) $("nowPlayingTitle").textContent = media.title || media.url || "Untitled Video";
 
-    $("youtubePlayerWrap").classList.add("hidden");
-    $("iframePlayerWrap").classList.add("hidden");
-    $("localPlayerWrap").classList.add("hidden");
-    $("ottFallbackBanner").classList.add("hidden");
+    $("youtubePlayerWrap")?.classList.add("hidden");
+    $("iframePlayerWrap")?.classList.add("hidden");
+    $("localPlayerWrap")?.classList.add("hidden");
+    $("ottFallbackBanner")?.classList.add("hidden");
 
     try { if (state.ytPlayer && typeof state.ytPlayer.stopVideo === "function") state.ytPlayer.stopVideo(); } catch {}
     const extFrame = $("externalIframe");
@@ -1463,10 +1494,10 @@
         showToast("Invalid YouTube link or ID. Try clicking Search.");
         return;
       }
-      $("youtubePlayerWrap").classList.remove("hidden");
+      $("youtubePlayerWrap")?.classList.remove("hidden");
       loadYouTubeVideo(videoId, startTime, shouldPlay);
     } else if (useHtml5Video) {
-      $("localPlayerWrap").classList.remove("hidden");
+      $("localPlayerWrap")?.classList.remove("hidden");
       const srcUrl = media.source === "local" ? media.objectUrl : media.url;
       if (srcUrl && localVid) {
         if (localVid.src !== srcUrl) localVid.src = srcUrl;
@@ -1475,7 +1506,7 @@
         else localVid.pause();
       }
     } else {
-      $("iframePlayerWrap").classList.remove("hidden");
+      $("iframePlayerWrap")?.classList.remove("hidden");
       let embedUrl = (media.url || "").trim().replace(/^http:\/\//i, "https://");
       let needsOttBanner = false;
 
@@ -1497,8 +1528,8 @@
       }
 
       if (needsOttBanner) {
-        $("ottFallbackBanner").classList.remove("hidden");
-        $("ottExternalLink").href = media.url;
+        $("ottFallbackBanner")?.classList.remove("hidden");
+        if ($("ottExternalLink")) $("ottExternalLink").href = media.url;
       }
     }
 
@@ -1914,8 +1945,9 @@
   }
 
   function renderQueue() {
-    $("queueCount").textContent = state.queue.length;
+    if ($("queueCount")) $("queueCount").textContent = state.queue.length;
     const list = $("queueList");
+    if (!list) return;
     if (!state.queue.length) {
       list.innerHTML = `<div class="muted-text">Queue is empty. Search YouTube or paste a link above to add videos to <strong>Play Next</strong> or <strong>Queue</strong>.</div>`;
       return;
@@ -2195,8 +2227,9 @@
   // ---------- Participants & Live Chat ----------
   function renderParticipants() {
     const list = Object.values(state.participants);
-    $("participantCountBadge").textContent = `${list.length} / ${MAX_USERS}`;
+    if ($("participantCountBadge")) $("participantCountBadge").textContent = `${list.length} / ${MAX_USERS}`;
     const box = $("participantsList");
+    if (!box) return;
     box.innerHTML = "";
 
     list.forEach((p) => {
@@ -2248,6 +2281,7 @@
 
   function renderChat() {
     const box = $("chatMessages");
+    if (!box) return;
     box.innerHTML = "";
     state.messages.forEach((m) => {
       if (m.system && typeof m.text === "string" && m.text.startsWith("Welcome to room")) return;
@@ -2360,11 +2394,11 @@
   }
 
   function refreshUserUI() {
-    $("navUserName").textContent = state.user.name;
-    $("navUserAvatar").src = state.user.avatar || "assets/icon.svg";
-    $("profilePreviewImg").src = state.user.avatar || "assets/icon.svg";
-    $("profileNameInput").value = state.user.name;
-    $("profileBioInput").value = state.user.bio || "";
+    if ($("navUserName")) $("navUserName").textContent = state.user.name;
+    if ($("navUserAvatar")) $("navUserAvatar").src = state.user.avatar || "assets/icon.svg";
+    if ($("profilePreviewImg")) $("profilePreviewImg").src = state.user.avatar || "assets/icon.svg";
+    if ($("profileNameInput")) $("profileNameInput").value = state.user.name;
+    if ($("profileBioInput")) $("profileBioInput").value = state.user.bio || "";
 
     const showUserCap = !state.user.isBoss && isChristmasSeasonActive();
     const navWrap = $("navAvatarCapWrap");
@@ -2373,11 +2407,11 @@
     if (prevWrap) prevWrap.classList.toggle("cap-hidden", !showUserCap);
 
     if (state.user.isBoss) {
-      $("navBossTag").classList.remove("hidden");
-      $("adminPanelBtn").classList.remove("hidden");
+      $("navBossTag")?.classList.remove("hidden");
+      $("adminPanelBtn")?.classList.remove("hidden");
     } else {
-      $("navBossTag").classList.add("hidden");
-      $("adminPanelBtn").classList.add("hidden");
+      $("navBossTag")?.classList.add("hidden");
+      $("adminPanelBtn")?.classList.add("hidden");
     }
   }
 
@@ -2535,6 +2569,7 @@
         saveLS("cjx_complaints", state.complaints);
         if (state.firebaseActive && state.db && c._fbKey) {
           state.db.ref(`global/complaints/${c._fbKey}/resolved`).set(c.resolved).catch(() => {});
+          state.db.ref(`rooms/__site_global__/complaints/${c._fbKey}/resolved`).set(c.resolved).catch(() => {});
         }
         updateComplaintsTabBadge();
         renderComplaintsList();
@@ -2545,6 +2580,7 @@
         saveLS("cjx_complaints", state.complaints);
         if (state.firebaseActive && state.db && c._fbKey) {
           state.db.ref(`global/complaints/${c._fbKey}`).remove().catch(() => {});
+          state.db.ref(`rooms/__site_global__/complaints/${c._fbKey}`).remove().catch(() => {});
         }
         updateComplaintsTabBadge();
         renderComplaintsList();
@@ -2673,9 +2709,11 @@
   function renderNotifications() {
     const unread = state.notifications.filter((n) => !n.read).length;
     const badge = $("notifBadge");
-    badge.textContent = unread;
-    badge.classList.toggle("hidden", unread === 0);
-
+    if (badge) {
+      badge.textContent = unread;
+      badge.classList.toggle("hidden", unread === 0);
+    }
+    if (!$("notifList")) return;
     $("notifList").innerHTML = state.notifications
       .map((n) => `<div class="notif-item ${n.read ? "read" : ""}">${escapeHtml(n.text)}<small>${escapeHtml(n.time)}</small></div>`)
       .join("");
@@ -2691,6 +2729,10 @@
       layer.setAttribute("aria-hidden", "true");
       layer.innerHTML = `
         <div class="motion-caustic-glow"></div>
+        <div class="festive-snow-stage">
+          <div class="snow-layer snow-layer-1"></div>
+          <div class="snow-layer snow-layer-2"></div>
+        </div>
         <div class="liquid-wave-stage">
           <svg class="liquid-wave-svg wave-back" viewBox="0 0 1440 320" preserveAspectRatio="none">
             <path d="M0,192 C240,120 480,264 720,192 C960,120 1200,264 1440,192 L1440,320 L0,320 Z"></path>
@@ -2837,8 +2879,8 @@
     const url = new URL(window.location.href);
     url.searchParams.set("room", clean);
     window.history.replaceState({}, "", url.toString());
-    $("roomCodeText").textContent = clean;
-    $("shareRoomUrlInput").value = url.toString();
+    if ($("roomCodeText")) $("roomCodeText").textContent = clean;
+    if ($("shareRoomUrlInput")) $("shareRoomUrlInput").value = url.toString();
     state.participants = {};
     state.messages = [];
     state.lastAppliedPacketKey = "";
@@ -2852,7 +2894,7 @@
     // Unlock remote WebRTC audio on first user interaction anywhere on page
     document.addEventListener("pointerdown", unlockRemoteAudioPlayback, { passive: true });
 
-    $("enterAppBtn").onclick = () => {
+    if ($("enterAppBtn")) $("enterAppBtn").onclick = () => {
       unlockRemoteAudioPlayback();
       playCinematicIntroSound();
       $("splashScreen").classList.add("fade-out");
@@ -2863,17 +2905,17 @@
       btn.onclick = () => $(btn.dataset.close).classList.add("hidden");
     });
 
-    $("roomPill").onclick = () => {
+    if ($("roomPill")) $("roomPill").onclick = () => {
       navigator.clipboard?.writeText(state.roomCode).catch(() => {});
       showToast(`Room code ${state.roomCode} copied!`);
     };
 
-    $("joinRoomOpenBtn").onclick = () => {
+    if ($("joinRoomOpenBtn")) $("joinRoomOpenBtn").onclick = () => {
       $("shareRoomUrlInput").value = window.location.href;
       $("roomModal").classList.remove("hidden");
     };
 
-    $("joinRoomConfirmBtn").onclick = () => {
+    if ($("joinRoomConfirmBtn")) $("joinRoomConfirmBtn").onclick = () => {
       const code = $("joinRoomCodeInput").value.trim();
       if (code) {
         switchRoom(code);
@@ -2881,12 +2923,12 @@
       }
     };
 
-    $("createNewRoomBtn").onclick = () => {
+    if ($("createNewRoomBtn")) $("createNewRoomBtn").onclick = () => {
       switchRoom("CJX-" + Math.floor(100 + Math.random() * 899));
       $("roomModal").classList.add("hidden");
     };
 
-    $("copyShareUrlBtn").onclick = () => {
+    if ($("copyShareUrlBtn")) $("copyShareUrlBtn").onclick = () => {
       navigator.clipboard?.writeText($("shareRoomUrlInput").value).catch(() => {});
       showToast("Shareable room link copied!");
     };
@@ -2917,7 +2959,7 @@
     });
 
     // Load Media & Queue (with automatic URL platform detection)
-    $("loadMediaBtn").onclick = () => {
+    if ($("loadMediaBtn")) $("loadMediaBtn").onclick = () => {
       if (!canControlPlayback()) return;
       const val = $("mediaUrlInput").value.trim();
       if (!val) return showToast("Paste a URL or search query first.");
@@ -2932,7 +2974,7 @@
       loadMedia({ source: detectedSrc, url: val, title: val, playing: false }, true);
     };
 
-    $("addQueueBtn").onclick = () => {
+    if ($("addQueueBtn")) $("addQueueBtn").onclick = () => {
       const val = $("mediaUrlInput").value.trim();
       if (!val) return showToast("Enter a URL or YouTube search term to queue.");
       const detectedSrc = detectMediaSourceFromUrl(val, state.activeSource);
@@ -2948,16 +2990,16 @@
       $("mediaUrlInput").value = "";
     };
 
-    $("ytSearchBtn").onclick = () => searchYouTubeInRoom();
+    if ($("ytSearchBtn")) $("ytSearchBtn").onclick = () => searchYouTubeInRoom();
     $("closeYtResultsBtn")?.addEventListener("click", hideYtResults);
 
-    $("mediaUrlInput").addEventListener("input", (e) => {
+    if ($("mediaUrlInput")) $("mediaUrlInput").addEventListener("input", (e) => {
       clearTimeout(ytSuggestTimer);
       const val = e.target.value;
       ytSuggestTimer = setTimeout(() => fetchYouTubeSuggestions(val), 220);
     });
 
-    $("mediaUrlInput").addEventListener("keydown", (e) => {
+    if ($("mediaUrlInput")) $("mediaUrlInput").addEventListener("keydown", (e) => {
       if (e.key === "ArrowDown" && ytSuggestItems.length) {
         e.preventDefault();
         ytSuggestIndex = (ytSuggestIndex + 1) % ytSuggestItems.length;
@@ -2989,13 +3031,13 @@
       }
     });
 
-    $("ytAccountBtn").onclick = () => {
+    if ($("ytAccountBtn")) $("ytAccountBtn").onclick = () => {
       $("authModal").classList.remove("hidden");
     };
 
     // Fullscreen Button & Exit
-    $("fullscreenBtn").onclick = () => setPlayerFullscreen(!state.isFullscreen);
-    $("exitFullscreenBtn").onclick = () => setPlayerFullscreen(false);
+    if ($("fullscreenBtn")) $("fullscreenBtn").onclick = () => setPlayerFullscreen(!state.isFullscreen);
+    if ($("exitFullscreenBtn")) $("exitFullscreenBtn").onclick = () => setPlayerFullscreen(false);
 
     document.addEventListener("fullscreenchange", () => {
       if (!document.fullscreenElement && state.isFullscreen) {
@@ -3014,7 +3056,7 @@
     });
 
     // Local 3GB File Upload + Full Play/Pause/Seek Sync Listeners
-    $("localFileInput").onchange = (e) => {
+    if ($("localFileInput")) $("localFileInput").onchange = (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       if (file.size > MAX_LOCAL_BYTES) {
@@ -3083,12 +3125,12 @@
     }
 
     // Quick Demo button
-    $("quickDemoYtBtn").onclick = () => {
+    if ($("quickDemoYtBtn")) $("quickDemoYtBtn").onclick = () => {
       loadMedia({ source: "youtube", url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", title: "Big Buck Bunny — 4K Cinema Demo", playing: false }, true);
     };
 
     // Transport Controls
-    $("syncPlayBtn").onclick = () => {
+    if ($("syncPlayBtn")) $("syncPlayBtn").onclick = () => {
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to play.");
       const t = getCurrentPlaybackTime();
@@ -3106,7 +3148,7 @@
       }
     };
 
-    $("syncPauseBtn").onclick = () => {
+    if ($("syncPauseBtn")) $("syncPauseBtn").onclick = () => {
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to pause.");
       const t = getCurrentPlaybackTime();
@@ -3124,7 +3166,7 @@
       }
     };
 
-    $("forceSyncBtn").onclick = () => {
+    if ($("forceSyncBtn")) $("forceSyncBtn").onclick = () => {
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("No active video to sync.");
       const isDirect = isDirectVideoUrl(state.currentMedia.url);
@@ -3154,17 +3196,17 @@
       showToast(`Synced all room viewers to ${formatTime(t)}`);
     };
 
-    $("prevEpBtn").onclick = () => {
+    if ($("prevEpBtn")) $("prevEpBtn").onclick = () => {
       if (canControlPlayback()) playPreviousFromHistory();
     };
 
-    $("nextEpBtn").onclick = () => {
+    if ($("nextEpBtn")) $("nextEpBtn").onclick = () => {
       if (!canControlPlayback()) return;
       if (!playNextFromQueue()) showToast("Upcoming Queue is empty. Add a video to Queue first.");
     };
 
     // Chat & Reactions & Single Mic Button
-    $("chatForm").onsubmit = (e) => {
+    if ($("chatForm")) $("chatForm").onsubmit = (e) => {
       e.preventDefault();
       const txt = $("chatInput").value.trim();
       if (!txt) return;
@@ -3176,15 +3218,15 @@
       b.onclick = () => pushChatMessage(b.dataset.react);
     });
 
-    $("micToggleBtn").onclick = () => toggleMic();
+    if ($("micToggleBtn")) $("micToggleBtn").onclick = () => toggleMic();
 
     // Profile Modal
-    $("profileTriggerBtn").onclick = () => {
+    if ($("profileTriggerBtn")) $("profileTriggerBtn").onclick = () => {
       refreshUserUI();
       $("profileModal").classList.remove("hidden");
     };
 
-    $("profilePhotoFile").onchange = async (e) => {
+    if ($("profilePhotoFile")) $("profilePhotoFile").onchange = async (e) => {
       const f = e.target.files?.[0];
       if (!f) return;
       try {
@@ -3197,7 +3239,7 @@
       }
     };
 
-    $("profileForm").onsubmit = (e) => {
+    if ($("profileForm")) $("profileForm").onsubmit = (e) => {
       e.preventDefault();
       state.user.name = $("profileNameInput").value.trim() || "Cinema Guest";
       state.user.bio = $("profileBioInput").value.trim();
@@ -3209,13 +3251,13 @@
       showToast("Profile updated!");
     };
 
-    $("openAuthFromProfileBtn").onclick = () => {
+    if ($("openAuthFromProfileBtn")) $("openAuthFromProfileBtn").onclick = () => {
       $("profileModal").classList.add("hidden");
       $("authModal").classList.remove("hidden");
     };
 
     // Auth Modal (Google + Email/Password)
-    $("googleSignInBtn").onclick = async () => {
+    if ($("googleSignInBtn")) $("googleSignInBtn").onclick = async () => {
       if (state.firebaseAuthActive && state.auth) {
         const provider = new firebase.auth.GoogleAuthProvider();
         try {
@@ -3240,7 +3282,7 @@
       showToast("Enable Firebase in config.js for live Google Sign-In, or use Email Sign-In below.");
     };
 
-    $("emailAuthForm").onsubmit = async (e) => {
+    if ($("emailAuthForm")) $("emailAuthForm").onsubmit = async (e) => {
       e.preventDefault();
       const name = $("authNameInput").value.trim();
       const email = $("authEmailInput").value.trim();
@@ -3278,7 +3320,7 @@
     let pendingCustomAccent = loadLS("cjx_theme", {}).accent || "";
     let pendingMotionType = document.body.getAttribute("data-motion") || "liquid-wave";
 
-    $("themeModalBtn").onclick = () => {
+    if ($("themeModalBtn")) $("themeModalBtn").onclick = () => {
       const saved = loadLS("cjx_theme", { preset: "netflix-red", accent: "", bgUrl: "", motionType: "liquid-wave" });
       pendingPreset = saved.preset || "netflix-red";
       pendingCustomAccent = saved.accent || "";
@@ -3319,7 +3361,7 @@
       });
     }
 
-    $("applyThemeBtn").onclick = () => {
+    if ($("applyThemeBtn")) $("applyThemeBtn").onclick = () => {
       applyTheme({
         preset: pendingPreset,
         accent: pendingCustomAccent,
@@ -3330,7 +3372,7 @@
       showToast("Theme & Background Motion updated!");
     };
 
-    $("resetThemeBtn").onclick = () => {
+    if ($("resetThemeBtn")) $("resetThemeBtn").onclick = () => {
       pendingPreset = "netflix-red";
       pendingCustomAccent = "";
       pendingMotionType = "liquid-wave";
@@ -3342,7 +3384,7 @@
     };
 
     // AI Chatbot Modal
-    $("aiBotBtn").onclick = () => {
+    if ($("aiBotBtn")) $("aiBotBtn").onclick = () => {
       const aiTitle = $("aiModal")?.querySelector(".modal-header h2");
       if (aiTitle) aiTitle.textContent = "🤖 JAMOX AI — Watch Party Assistant";
       const aiInp = $("aiChatInput");
@@ -3353,7 +3395,7 @@
       $("aiModal").classList.remove("hidden");
     };
 
-    $("aiChatForm").onsubmit = (e) => {
+    if ($("aiChatForm")) $("aiChatForm").onsubmit = (e) => {
       e.preventDefault();
       const q = $("aiChatInput").value.trim();
       if (!q) return;
@@ -3362,19 +3404,19 @@
     };
 
     // Notifications Modal
-    $("notifBtn").onclick = () => {
+    if ($("notifBtn")) $("notifBtn").onclick = () => {
       renderNotifications();
       $("notifModal").classList.remove("hidden");
     };
 
-    $("markAllReadBtn").onclick = () => {
+    if ($("markAllReadBtn")) $("markAllReadBtn").onclick = () => {
       state.notifications.forEach((n) => (n.read = true));
       saveLS("cjx_notifs", state.notifications);
       renderNotifications();
     };
 
     // BOSS Admin Console
-    $("adminPanelBtn").onclick = () => {
+    if ($("adminPanelBtn")) $("adminPanelBtn").onclick = () => {
       renderAdminDashboard();
       $("adminModal").classList.remove("hidden");
     };
@@ -3392,18 +3434,18 @@
       };
     });
 
-    $("hostLockToggle").onchange = (e) => {
+    if ($("hostLockToggle")) $("hostLockToggle").onchange = (e) => {
       state.hostLocked = e.target.checked;
       broadcastEvent({ type: "control", data: { hostLocked: state.hostLocked } });
       showToast(state.hostLocked ? "Playback locked to BOSS" : "Playback unlocked for room");
     };
 
-    $("adminMuteAllBtn").onclick = () => {
+    if ($("adminMuteAllBtn")) $("adminMuteAllBtn").onclick = () => {
       broadcastEvent({ type: "control", data: { muteAll: true, muteAllAt: Date.now() } });
       showToast("Muted all viewers in room");
     };
 
-    $("adminClearChatBtn").onclick = () => {
+    if ($("adminClearChatBtn")) $("adminClearChatBtn").onclick = () => {
       state.messages = [];
       renderChat();
       if (state.firebaseActive && state.db) {
@@ -3413,7 +3455,7 @@
       showToast("Room chat cleared");
     };
 
-    $("adminBroadcastBtn").onclick = () => {
+    if ($("adminBroadcastBtn")) $("adminBroadcastBtn").onclick = () => {
       const txt = $("adminBroadcastInput").value.trim();
       if (!txt) return;
       const fullText = "👑 BOSS: " + txt;
@@ -3436,6 +3478,7 @@
           senderClientId: state.clientId
         };
         state.db.ref("global/notifications").push(notifData).catch(() => {});
+        state.db.ref("rooms/__site_global__/notifications").push(notifData).catch(() => {});
         state.db.ref(`rooms/${state.roomCode}/notifications`).push(notifData).catch(() => {});
       }
 
@@ -3451,7 +3494,7 @@
       $("installPwaBtn").classList.remove("hidden");
     });
 
-    $("installPwaBtn").onclick = async () => {
+    if ($("installPwaBtn")) $("installPwaBtn").onclick = async () => {
       if (!state.deferredInstallPrompt) return;
       state.deferredInstallPrompt.prompt();
       await state.deferredInstallPrompt.userChoice;
@@ -3459,11 +3502,10 @@
       $("installPwaBtn").classList.add("hidden");
     };
   }
-
   // ---------- Clock & Watch-Time Tracker ----------
   function startTimers() {
     setInterval(() => {
-      if (state.sessionSeconds % 30 === 0) {
+      if (state.sessionSeconds % 5 === 0) {
         updateSeasonalBannerUI();
       }
       const clockEl = $("roomClockDisplay");
@@ -3540,9 +3582,12 @@
     const info = getSeasonalBannerData();
 
     if (!info) {
+      document.body.removeAttribute("data-season");
       if (banner) banner.classList.add("hidden");
       return;
     }
+
+    document.body.setAttribute("data-season", info.mode);
 
     if (!banner) {
       banner = document.createElement("div");
@@ -3728,7 +3773,7 @@
             <div class="app-info-card">
               <div class="app-info-head">
                 <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-                <span class="count-badge">v3.2</span>
+                <span class="count-badge">v3.3</span>
               </div>
               <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for seamless shared cinema across iPhone, iPad, Android, and Desktop.</p>
               <ul class="app-info-list">
@@ -3803,7 +3848,7 @@
 
         if (state.firebaseActive && state.db) {
           try {
-            await state.db.ref("global/complaints").push(reportObj);
+            await Promise.allSettled([state.db.ref("global/complaints").push(reportObj), state.db.ref("rooms/__site_global__/complaints").push(reportObj)]);
           } catch {}
         }
 
@@ -3875,25 +3920,34 @@
     modal.classList.remove("hidden");
   }
 
-  // ---------- Bootstrap ----------
+  // ---------- Bootstrap (Fault-Isolated & ReadyState-Safe) ----------
+  let appInitialized = false;
   function init() {
+    if (appInitialized) return;
+    appInitialized = true;
+
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("sw.js").catch(() => {});
     }
-    injectDynamicAppUpgrades();
-    loadSavedTheme();
-    upgradeControlButtonsUI();
-    $("roomCodeText").textContent = state.roomCode;
-    refreshUserUI();
-    renderQueue();
-    renderNotifications();
-    bindEvents();
-    initSyncBackend();
-    startTimers();
-    startYouTubeSeekWatcher();
-    detectClientIp();
-    // Clean chat on join (no repeated welcome spam)
+    try { bindEvents(); } catch (e) { console.error("bindEvents error:", e); }
+    try { injectDynamicAppUpgrades(); } catch (e) { console.error("injectDynamicAppUpgrades error:", e); }
+    try { loadSavedTheme(); } catch (e) { console.error("loadSavedTheme error:", e); }
+    try { upgradeControlButtonsUI(); } catch (e) { console.error("upgradeControlButtonsUI error:", e); }
+    try {
+      if ($("roomCodeText")) $("roomCodeText").textContent = state.roomCode;
+      refreshUserUI();
+      renderQueue();
+      renderNotifications();
+    } catch (e) { console.error("UI init error:", e); }
+    try { initSyncBackend(); } catch (e) { console.error("initSyncBackend error:", e); }
+    try { startTimers(); } catch (e) { console.error("startTimers error:", e); }
+    try { startYouTubeSeekWatcher(); } catch (e) { console.error("startYouTubeSeekWatcher error:", e); }
+    try { detectClientIp(); } catch (e) { console.error("detectClientIp error:", e); }
   }
 
-  document.addEventListener("DOMContentLoaded", init);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
 })();

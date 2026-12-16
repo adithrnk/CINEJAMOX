@@ -2124,76 +2124,165 @@ body[data-motion="cinema-nebula"] .cinema-nebula-stage {
   color: var(--text-muted);
 }
 
-/* Minimal Date-Aware Seasonal Banner (Dec 1-25 Happy Christmas | Dec 26+ New Year is Coming 2027) */
+/* Responsive Topbar & Date-Aware Seasonal Banner (Aligned across Desktop, iPad & Mobile) */
+@media (min-width: 1140px) {
+  .topbar {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+  }
+  .topbar-left {
+    justify-self: start;
+  }
+  .seasonal-festive-banner {
+    justify-self: center;
+  }
+  .topbar-right {
+    justify-self: end;
+  }
+}
+
 .seasonal-festive-banner {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  padding: 5px 14px;
+  gap: 8px;
+  padding: 5px 15px;
   border-radius: 999px;
-  background: linear-gradient(135deg, rgba(229, 9, 20, 0.16), rgba(245, 158, 11, 0.12));
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(135deg, rgba(229, 9, 20, 0.22), rgba(251, 191, 36, 0.18));
+  border: 1px solid rgba(253, 224, 71, 0.36);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.22), 0 4px 16px rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   pointer-events: none;
   user-select: none;
+  flex-shrink: 0;
+  animation: cjxFestiveBrightPulse 3.6s ease-in-out infinite alternate;
 }
 
 .seasonal-festive-banner.mode-newyear {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(16, 185, 129, 0.14));
-  border-color: rgba(251, 191, 36, 0.32);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.24), rgba(16, 185, 129, 0.18));
+  border-color: rgba(253, 224, 71, 0.45);
+}
+
+@keyframes cjxFestiveBrightPulse {
+  0% {
+    box-shadow: 0 0 14px rgba(251, 191, 36, 0.18), 0 4px 14px rgba(0, 0, 0, 0.35);
+    border-color: rgba(253, 224, 71, 0.3);
+  }
+  100% {
+    box-shadow: 0 0 26px rgba(253, 224, 71, 0.38), 0 4px 18px rgba(0, 0, 0, 0.45);
+    border-color: rgba(253, 224, 71, 0.58);
+  }
 }
 
 .seasonal-icons {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
 }
 
 .festive-svg {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
   display: block;
   flex-shrink: 0;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.5));
 }
 
 .seasonal-script-text {
   font-family: 'Georgia', 'Times New Roman', serif;
   font-style: italic;
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   letter-spacing: 0.03em;
-  background: linear-gradient(90deg, #ffffff, #fde68a, #ffffff);
+  background: linear-gradient(90deg, #ffffff 0%, #fef08a 45%, #fde047 65%, #ffffff 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 8px rgba(253, 224, 71, 0.35));
   white-space: nowrap;
 }
 
 .seasonal-year-pill {
-  font-size: 0.68rem;
+  font-size: 0.69rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #fbbf24, #d97706);
+  background: linear-gradient(135deg, #fde047, #f59e0b);
   color: #111111;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.45);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1139px) {
+  .topbar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
   .seasonal-festive-banner {
-    align-self: center;
-    padding: 4px 12px;
-    margin: 1px auto;
+    order: 3;
+    flex-basis: 100%;
+    max-width: fit-content;
+    margin: 2px auto 0;
+    padding: 4px 13px;
   }
   .seasonal-script-text {
-    font-size: 0.8rem;
+    font-size: 0.82rem;
   }
   .festive-svg {
     width: 18px;
     height: 18px;
   }
+}
+
+/* Subtle Ambient Festive Snowfall / Snowballs (Active during Dec/Jan when motion != none) */
+.festive-snow-stage {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity 0.6s ease;
+}
+
+body[data-season]:not([data-motion="none"]) .festive-snow-stage {
+  opacity: 1;
+}
+
+.snow-layer {
+  position: absolute;
+  inset: -240px 0 0 0;
+  background-repeat: repeat;
+  will-change: transform;
+}
+
+.snow-layer-1 {
+  background-image:
+    radial-gradient(2.5px 2.5px at 24px 36px, rgba(255, 255, 255, 0.55) 50%, transparent 100%),
+    radial-gradient(3.5px 3.5px at 96px 128px, rgba(255, 255, 255, 0.45) 50%, transparent 100%),
+    radial-gradient(2px 2px at 172px 74px, rgba(255, 255, 255, 0.5) 50%, transparent 100%),
+    radial-gradient(3px 3px at 218px 190px, rgba(255, 255, 255, 0.4) 50%, transparent 100%);
+  background-size: 240px 240px;
+  animation: cjxSnowFallSlow 18s linear infinite;
+}
+
+.snow-layer-2 {
+  background-image:
+    radial-gradient(4px 4px at 52px 84px, rgba(255, 255, 255, 0.32) 50%, transparent 100%),
+    radial-gradient(2.5px 2.5px at 148px 164px, rgba(255, 255, 255, 0.38) 50%, transparent 100%),
+    radial-gradient(3px 3px at 268px 42px, rgba(255, 255, 255, 0.28) 50%, transparent 100%);
+  background-size: 320px 320px;
+  animation: cjxSnowFallFast 26s linear infinite;
+}
+
+@keyframes cjxSnowFallSlow {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(24px, 240px, 0); }
+}
+
+@keyframes cjxSnowFallFast {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-30px, 320px, 0); }
 }
 
 /* Santa Cap Overlay on Non-BOSS User Avatars */

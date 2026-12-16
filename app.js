@@ -1,5 +1,5 @@
 /* =========================================================
-   CINEJAMOX — Complete Watch Party Engine (v3.1 Audited Multi-Platform & Wave Motion Edition)
+   CINEJAMOX — Complete Watch Party Engine (v3.2 Cache-Busting, Dual-Sync Maintenance & Full Suite)
    Fixes:
    - Real-Time WebRTC Mesh Voice Chat (hear & talk across all devices in room)
    - Fullscreen Floating Mic Button (synced with sidebar mic)
@@ -10,6 +10,30 @@
    ========================================================= */
 
 (() => {
+  const APP_BUILD_VERSION = "3.2.0";
+
+  // Auto-clear stale PWA Service Worker caches when a new build version is deployed
+  (function ensureFreshAppBuild() {
+    try {
+      const prevVer = localStorage.getItem("cjx_build_ver");
+      if (prevVer !== APP_BUILD_VERSION) {
+        localStorage.setItem("cjx_build_ver", APP_BUILD_VERSION);
+        if ("caches" in window) {
+          caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => {});
+        }
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.getRegistrations().then((regs) => {
+            regs.forEach((r) => r.update().catch(() => {}));
+          }).catch(() => {});
+        }
+        if (prevVer && !sessionStorage.getItem("cjx_reloaded_" + APP_BUILD_VERSION)) {
+          sessionStorage.setItem("cjx_reloaded_" + APP_BUILD_VERSION, "1");
+          window.location.reload();
+        }
+      }
+    } catch {}
+  })();
+
   const CFG = window.CINEJAMOX_CONFIG || {};
   const MAX_USERS = CFG.maxRoomUsers || 4;
   const MAX_LOCAL_BYTES = CFG.maxLocalFileSizeBytes || (3 * 1024 * 1024 * 1024);
@@ -880,21 +904,26 @@
       bossBanner.id = "bossMaintenanceBanner";
       bossBanner.className = "boss-maintenance-banner hidden";
       bossBanner.innerHTML = `
-        <span>🛠️ Maintenance Mode is ON (Viewers are blocked)</span>
+        <span>🛠️ Maintenance ON (Viewers blocked; log out to preview)</span>
         <button type="button" id="bossDisableMaintQuickBtn" class="btn btn-xs btn-primary">Turn OFF</button>
       `;
       document.body.appendChild(bossBanner);
       bossBanner.querySelector("#bossDisableMaintQuickBtn").onclick = () => setMaintenanceMode(false);
     }
 
+    const isBossAccount = !!(state.user && (state.user.isBoss || isBossEmail(state.user.email)));
+
     if (state.maintenanceMode) {
-      if (state.user.isBoss) {
+      if (isBossAccount) {
         overlay.classList.add("hidden");
         bossBanner.classList.remove("hidden");
       } else {
         overlay.classList.remove("hidden");
         bossBanner.classList.add("hidden");
-        // Pause active media for non-boss viewers
+        // Exit fullscreen & pause active media for non-boss viewers
+        if (state.isFullscreen) {
+          try { setPlayerFullscreen(false); } catch {}
+        }
         try { if (state.ytPlayer?.pauseVideo) state.ytPlayer.pauseVideo(); } catch {}
         try { $("localVideoPlayer")?.pause(); } catch {}
       }
@@ -908,14 +937,33 @@
     state.maintenanceMode = !!enable;
     applyMaintenanceOverlay();
     const sw = $("adminMaintenanceToggle");
-    if (sw) sw.checked = state.maintenanceMode;
-    if (state.firebaseActive && state.db) {
-      state.db.ref("global/maintenance").set({
-        enabled: state.maintenanceMode,
-        updatedBy: state.user.name,
-        updatedAt: Date.now()
-      });
+    if (sw) {
+      sw.checked = state.maintenanceMode;
+      const lbl = sw.parentElement?.querySelector("span");
+      if (lbl) lbl.textContent = state.maintenanceMode ? "ON" : "OFF";
     }
+
+    const payload = {
+      enabled: state.maintenanceMode,
+      updatedBy: state.user.name,
+      updatedAt: Date.now()
+    };
+
+    // Broadcast locally across tabs
+    broadcastEvent({ type: "control", data: { maintenanceMode: state.maintenanceMode } });
+
+    if (state.firebaseActive && state.db) {
+      // 1. Write to global/maintenance
+      state.db.ref("global/maintenance").set(payload).catch((err) => {
+        console.warn("global/maintenance write warning:", err);
+      });
+      // 2. Also mirror to current room control node as a fallback if Firebase rules only allow /rooms
+      state.db.ref(`rooms/${state.roomCode}/control`).update({
+        maintenanceMode: state.maintenanceMode,
+        maintenanceUpdatedAt: Date.now()
+      }).catch(() => {});
+    }
+
     showToast(state.maintenanceMode ? "🛠️ Maintenance Mode ENABLED for all users" : "✅ Maintenance Mode DISABLED — Site is live");
   }
 
@@ -956,11 +1004,39 @@
       renderQueue();
     });
 
+    roomRef.child("notifications").limitToLast(15).on("value", (snap) => {
+      const val = snap.val() || {};
+      const items = Object.values(val).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      let hasNew = false;
+      items.forEach((item) => {
+        if (!item || !item.id || state.seenBroadcastIds.includes(item.id)) return;
+        state.seenBroadcastIds.push(item.id);
+        saveLS("cjx_seen_broadcasts", state.seenBroadcastIds);
+        if (item.senderClientId === state.clientId) return;
+        if (!state.notifications.some((n) => n.id === item.id)) {
+          state.notifications.unshift({
+            id: item.id,
+            text: item.text,
+            time: item.time || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            read: false
+          });
+          saveLS("cjx_notifs", state.notifications);
+          hasNew = true;
+          showToast("🔔 " + item.text);
+        }
+      });
+      if (hasNew) renderNotifications();
+    });
+
     roomRef.child("control").on("value", (snap) => {
       const ctrl = snap.val();
       if (!ctrl) return;
       state.hostLocked = !!ctrl.hostLocked;
       state.chatLocked = !!ctrl.chatLocked;
+      if (typeof ctrl.maintenanceMode === "boolean" && ctrl.maintenanceMode !== state.maintenanceMode) {
+        state.maintenanceMode = ctrl.maintenanceMode;
+        applyMaintenanceOverlay();
+      }
       if ($("hostLockToggle")) $("hostLockToggle").checked = state.hostLocked;
       if ($("chatLockToggle")) $("chatLockToggle").checked = state.chatLocked;
       if (ctrl.muteAllAt && ctrl.muteAllAt > (state.lastMuteAll || 0)) {
@@ -1027,6 +1103,11 @@
       renderQueue();
     } else if (packet.type === "control" && packet.data) {
       if (typeof packet.data.hostLocked === "boolean") state.hostLocked = packet.data.hostLocked;
+      if (typeof packet.data.chatLocked === "boolean") state.chatLocked = packet.data.chatLocked;
+      if (typeof packet.data.maintenanceMode === "boolean") {
+        state.maintenanceMode = packet.data.maintenanceMode;
+        applyMaintenanceOverlay();
+      }
       if (packet.data.muteAll && state.micActive && !state.user.isBoss) toggleMic(false);
       if (packet.data.clearChat) { state.messages = []; renderChat(); }
     } else if (packet.type === "broadcastNotif" && packet.text) {
@@ -3347,13 +3428,15 @@
       renderNotifications();
 
       if (state.firebaseActive && state.db) {
-        state.db.ref("global/notifications").push({
+        const notifData = {
           id: notifId,
           text: fullText,
           time: timeStr,
           createdAt: Date.now(),
           senderClientId: state.clientId
-        });
+        };
+        state.db.ref("global/notifications").push(notifData).catch(() => {});
+        state.db.ref(`rooms/${state.roomCode}/notifications`).push(notifData).catch(() => {});
       }
 
       broadcastEvent({ type: "broadcastNotif", text: fullText });
@@ -3645,7 +3728,7 @@
             <div class="app-info-card">
               <div class="app-info-head">
                 <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-                <span class="count-badge">v3.0</span>
+                <span class="count-badge">v3.2</span>
               </div>
               <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for seamless shared cinema across iPhone, iPad, Android, and Desktop.</p>
               <ul class="app-info-list">

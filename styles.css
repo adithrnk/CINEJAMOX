@@ -1795,7 +1795,7 @@ input:focus, textarea:focus, .select-input:focus {
 .maintenance-overlay {
   position: fixed;
   inset: 0;
-  z-index: 99999;
+  z-index: 999999;
   background: radial-gradient(circle at center, #1b0608 0%, #06060a 75%);
   display: flex;
   align-items: center;
@@ -1851,7 +1851,7 @@ input:focus, textarea:focus, .select-input:focus {
   bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 9800;
+  z-index: 98000;
   display: flex;
   align-items: center;
   gap: 10px;

@@ -10,7 +10,7 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "3.22.0",
+  version: "3.23.0",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 

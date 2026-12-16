@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.21.0";
+  const APP_BUILD_VERSION = "3.23.0";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -728,9 +728,6 @@
     const durSel = $("embedDurationSelect");
 
     const isYouTube = src === "youtube";
-    const isNetMirror = src === "netmirror";
-    const isNmSeriesPlaying = isNetMirror && hasMediaInTab && state.currentMedia.isSeries === true;
-
     const ytSkipGroup = $("ytOnlySkipGroup");
     const nmNextEpBtn = $("nmNextEpisodeBtn");
     const reopenNm = $("reopenNetMirrorBtn");
@@ -743,23 +740,9 @@
     if (fsBtn) fsBtn.classList.toggle("is-highlighted-fs", isExternalEmbed);
     if (ytSkipGroup) ytSkipGroup.classList.toggle("hidden", !isYouTube);
     if (durSel) durSel.classList.toggle("hidden", !isExternalEmbed);
-    if (reopenNm) reopenNm.classList.toggle("hidden", !isNetMirror);
+    if (reopenNm) reopenNm.classList.add("hidden");
+    if (nmNextEpBtn) nmNextEpBtn.classList.add("hidden");
     if (clearStageBtn) clearStageBtn.classList.toggle("hidden", !hasMediaInTab);
-
-    // NetMirror-Only Next Episode Button: darkened & locked unless a NetMirror Web Series is playing!
-    if (nmNextEpBtn) {
-      nmNextEpBtn.classList.toggle("hidden", !isNetMirror);
-      nmNextEpBtn.disabled = !isNmSeriesPlaying;
-      nmNextEpBtn.classList.toggle("is-series-locked", !isNmSeriesPlaying);
-      nmNextEpBtn.classList.toggle("is-series-active", isNmSeriesPlaying);
-      if (isNmSeriesPlaying) {
-        const s = state.currentMedia.season || 1;
-        const e = state.currentMedia.episode || 1;
-        nmNextEpBtn.title = `Play Next Episode (Current: S${String(s).padStart(2, "0")} E${String(e).padStart(2, "0")})`;
-      } else {
-        nmNextEpBtn.title = "Darkened — Active only when a NetMirror Web Series is playing";
-      }
-    }
   }
 
   // ---------- Synthesized Cinematic Splash Sound ----------
@@ -2337,7 +2320,7 @@
     if (/(?:terabox\.com|1024terabox\.com|teraboxapp\.com|freeterabox\.com|momerybox\.com|nephobox\.com)/i.test(val)) return "terabox";
     if (/(?:jiohotstar\.com|hotstar\.com)/i.test(val)) return "jiohotstar";
     if (/mxplayer\.in/i.test(val)) return "mxplayer";
-    if (/netmirror\.(?:movie|ltd|app|cc|tv|me)/i.test(val)) return "netmirror";
+    if (/(?:netmirror\.[a-z0-9.-]+|net20\.cc|netfree2?\.cc)/i.test(val)) return "netmirror";
     return fallbackSource;
   }
 
@@ -2349,251 +2332,12 @@
     }
   }
 
-  // =========================================================
-  // NATIVE NETMIRROR LIVE CATALOG & ONE-CLICK HLS ENGINE (v3.20.0)
-  // - ZERO fake cartoons, ZERO per-movie link pasting
-  // - Connects to Cloudflare Worker (GitHub Pages compatible)
-  // =========================================================
-  function getNmEngine() {
-    const eng = window.CINEJAMOX_NETMIRROR;
-    if (eng && typeof eng.resolveStreamAsync === "function") {
-      return eng;
-    }
-    return {
-      catalog: [],
-      status: "offline",
-      getProxyApiBase: () => "",
-      setProxyApiBase: () => "",
-      fetchLiveCatalog: async () => ({ fromBackend: false, catalog: [], status: "offline" }),
-      searchLiveCatalog: async () => null,
-      resolveStreamAsync: async () => ({ ok: false, reason: "ENGINE_NOT_LOADED" }),
-      fetchRealPoster: async () => "",
-      buildPosterSvg: () => ""
-    };
-  }
-
-  function getNetMirrorCatalog() {
-    return getNmEngine().catalog || [];
-  }
-
-  let activeNetMirrorCategory = "all";
-  let netMirrorSearchQuery = "";
-  let liveSearchItemsOverride = null;
-
-  function hideNetMirrorPanel() {
-    $("netmirrorPanel")?.classList.add("hidden");
-  }
-
-  function updateNetMirrorAccountUI() {
-    const nmUser = loadLS("cjx_nm_user", null);
-    const loginBtn = $("nmLoginBtn");
-    const connView = $("nmAccountConnectedView");
-    const formView = $("nmLoginForm");
-    const connLbl = $("nmConnectedUserLabel");
-    if (nmUser && nmUser.username) {
-      if (loginBtn) {
-        loginBtn.textContent = "👤 " + nmUser.username;
-        loginBtn.classList.add("is-nm-logged");
-      }
-      if (connLbl) connLbl.textContent = "Signed in as " + nmUser.username;
-      connView?.classList.remove("hidden");
-      formView?.classList.add("hidden");
-    } else {
-      if (loginBtn) {
-        loginBtn.textContent = "🔐 Login";
-        loginBtn.classList.remove("is-nm-logged");
-      }
-      connView?.classList.add("hidden");
-      formView?.classList.remove("hidden");
-    }
-
-    const srvBtn = $("nmBackendBtn");
-    const eng = getNmEngine();
-    const isLive = eng.status === "live" || !!eng.getProxyApiBase();
-    if (srvBtn) {
-      srvBtn.textContent = isLive ? "🟢 Server Live" : "⚡ Server Setup";
-      srvBtn.classList.toggle("is-nm-logged", isLive);
-    }
-  }
-
-  function openNmBackendModal(customMsg = "") {
-    const modal = $("nmBackendModal");
-    if (!modal) return;
-    const proxyInp = $("nmProxyBaseInput");
-    if (proxyInp) proxyInp.value = getNmEngine().getProxyApiBase() || "";
-    if (customMsg && $("nmBackendStatusBox")) {
-      $("nmBackendStatusBox").innerHTML = customMsg;
-    }
-    modal.classList.remove("hidden");
-  }
-
-  function buildNetMirrorPosterSvg(item) {
-    return getNmEngine().buildPosterSvg ? getNmEngine().buildPosterSvg(item) : "";
-  }
-
-  async function playNetMirrorItem(item, queueMode = "play", season = 1, episode = 1) {
-    if (!item) return;
-    if (queueMode === "play" && !canControlPlayback()) return;
-
-    const isSeries = item.isSeries === true;
-    const epTag = isSeries ? ` — S${String(season).padStart(2, "0")} E${String(episode).padStart(2, "0")}` : "";
-    const displayTitle = `${item.title}${epTag}`;
-
-    showToast(`⏳ Fetching stream for "${displayTitle}"...`);
-    const resolved = await getNmEngine().resolveStreamAsync(item, season, episode);
-    updateNetMirrorAccountUI();
-
-    if (!resolved || !resolved.ok || !resolved.url) {
-      if (resolved && resolved.reason === "NO_BACKEND") {
-        openNmBackendModal(
-          `<strong>⚡ One-Time Cloudflare Worker Setup Required to Play "${escapeHtml(displayTitle)}"</strong><br/>` +
-          `GitHub Pages serves static files only, so browsers block direct NetMirror streams (CORS/Cookie lock).<br/>` +
-          `Paste <code>cloudflare-worker.js</code> into <strong>Cloudflare Workers</strong> (free), click Deploy, and save your Worker URL once below (or in <code>config.js</code>).`
-        );
-      } else {
-        showToast(`⚠️ ${resolved?.message || "Could not extract stream from upstream. Check UPSTREAM_COOKIE in your Cloudflare Worker Variables."}`);
-      }
-      return;
-    }
-
-    const mediaObj = {
-      source: "netmirror",
-      url: resolved.url,
-      title: displayTitle,
-      isSeries,
-      seriesTitle: item.title,
-      season,
-      episode,
-      totalEpisodes: item.totalEpisodes || 10,
-      slug: item.slug || "",
-      watchUrl: item.watchUrl || "",
-      playing: true
-    };
-
-    if (queueMode === "next") {
-      addToQueue(mediaObj, true);
-      return;
-    }
-    if (queueMode === "queue") {
-      addToQueue(mediaObj, false);
-      return;
-    }
-
-    hideNetMirrorPanel();
-    loadMedia(mediaObj, true);
-    $("playerStage")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    showToast(`🎬 Playing "${displayTitle}"`);
-  }
-
-  function playNextNetMirrorEpisode() {
-    if (!canControlPlayback()) return;
-    const cur = state.currentMedia;
-    if (!cur || cur.source !== "netmirror" || cur.isSeries !== true) {
-      showToast("Next Episode works only when a NetMirror Web Series is playing.");
-      return;
-    }
-    let nextSeason = Number(cur.season || 1);
-    let nextEpisode = Number(cur.episode || 1) + 1;
-    const maxEp = Number(cur.totalEpisodes || 10);
-    if (nextEpisode > maxEp) {
-      nextSeason += 1;
-      nextEpisode = 1;
-    }
-    const baseTitle = cur.seriesTitle || cur.title.split(" — S")[0];
-    playNetMirrorItem({
-      title: baseTitle,
-      slug: cur.slug || baseTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-      watchUrl: cur.watchUrl || "",
-      isSeries: true,
-      totalEpisodes: maxEp
-    }, "play", nextSeason, nextEpisode);
-  }
-
-  function hydrateRealPosterForImg(imgEl, item) {
-    if (!imgEl || !item) return;
-    getNmEngine().fetchRealPoster(item).then((realUrl) => {
-      if (realUrl && imgEl.isConnected) {
-        imgEl.src = realUrl;
-      }
-    }).catch(() => {});
-  }
-
-  function renderNetMirrorCatalog() {
-    const grid = $("nmCatalogGrid");
-    if (!grid) return;
-
-    const q = (netMirrorSearchQuery || "").trim().toLowerCase();
-    const baseList = Array.isArray(liveSearchItemsOverride) && q ? liveSearchItemsOverride : getNetMirrorCatalog();
-
-    const matches = baseList.filter((item) => {
-      const catOk = activeNetMirrorCategory === "all" || (Array.isArray(item.cats) && item.cats.includes(activeNetMirrorCategory));
-      if (!catOk) return false;
-      if (!q || Array.isArray(liveSearchItemsOverride)) return true;
-      return (
-        (item.title || "").toLowerCase().includes(q) ||
-        (item.tag || "").toLowerCase().includes(q) ||
-        (item.year || "").toLowerCase().includes(q)
-      );
+  // Remove any legacy NetMirror panel/modal/button elements from DOM
+  function cleanupLegacyNetMirrorUI() {
+    ["netmirrorPanel", "reopenNetMirrorBtn", "nmNextEpisodeBtn", "netmirrorLoginModal", "nmBackendModal"].forEach((id) => {
+      const el = $(id);
+      if (el) el.remove();
     });
-
-    grid.innerHTML = "";
-
-    if (!matches.length) {
-      grid.innerHTML = `<div class="muted-text" style="grid-column:1/-1; padding:12px;">No matching titles found in this category. Tap <strong>🔍 Search</strong> to query live catalog.</div>`;
-      return;
-    }
-
-    matches.forEach((item) => {
-      const card = document.createElement("div");
-      card.className = "yt-card nm-card";
-
-      card.innerHTML = `
-        <img src="${buildNetMirrorPosterSvg(item)}" alt="${escapeHtml(item.title)}" loading="lazy" />
-        <div class="yt-card-body">
-          <div class="yt-card-title">${escapeHtml(item.title)} ${item.year ? `<span class="muted-text">(${escapeHtml(item.year)})</span>` : ""}</div>
-          <div class="yt-card-channel">${escapeHtml(item.tag || "")} ${item.rating ? "• ★ " + escapeHtml(item.rating) : ""}</div>
-          <div class="yt-card-actions">
-            <button type="button" class="btn btn-primary btn-xs nm-play-now" title="Play in Theater">${ICONS.play}<span>Play</span></button>
-            <button type="button" class="btn btn-ghost btn-xs nm-play-next" title="Play Next">${ICONS.playNext}<span>Next</span></button>
-            <button type="button" class="btn btn-ghost btn-xs nm-add-queue" title="Add to Queue">${ICONS.plus}<span>Queue</span></button>
-          </div>
-        </div>
-      `;
-
-      const imgEl = card.querySelector("img");
-      hydrateRealPosterForImg(imgEl, item);
-
-      card.onclick = () => playNetMirrorItem(item, "play", 1, 1);
-      card.querySelector(".nm-play-now").onclick = (e) => {
-        e.stopPropagation();
-        playNetMirrorItem(item, "play", 1, 1);
-      };
-      card.querySelector(".nm-play-next").onclick = (e) => {
-        e.stopPropagation();
-        playNetMirrorItem(item, "next", 1, 1);
-      };
-      card.querySelector(".nm-add-queue").onclick = (e) => {
-        e.stopPropagation();
-        playNetMirrorItem(item, "queue", 1, 1);
-      };
-
-      grid.appendChild(card);
-    });
-  }
-
-  function openNetMirrorPortal() {
-    const panel = $("netmirrorPanel");
-    if (!panel) return;
-    panel.classList.remove("hidden");
-    updateNetMirrorAccountUI();
-    renderNetMirrorCatalog();
-    // Auto-sync live catalog from Cloudflare Worker
-    getNmEngine().fetchLiveCatalog(false).then((res) => {
-      updateNetMirrorAccountUI();
-      if (res && res.fromBackend) {
-        renderNetMirrorCatalog();
-      }
-    }).catch(() => {});
   }
 
   function destroyHlsInstance() {
@@ -2639,7 +2383,7 @@
       terabox: { badge: "TERABOX", desc: "Paste a Terabox video link above and tap Load.", showDemo: false },
       jiohotstar: { badge: "JIOHOTSTAR", desc: "Paste a JioHotstar watch URL above and tap Load.", showDemo: false },
       mxplayer: { badge: "MX PLAYER", desc: "Paste an MX Player video URL above and tap Load.", showDemo: false },
-      netmirror: { badge: "NETMIRROR", desc: "Select any Movie, Web Series, or Documentary above to play directly here.", showDemo: false }
+      netmirror: { badge: "NETMIRROR", desc: "Paste a NetMirror video or movie link above and tap Load.", showDemo: false }
     };
     const info = labels[source] || { badge: source.toUpperCase(), desc: "Select or load a video to start watching.", showDemo: false };
 
@@ -2694,9 +2438,12 @@
       t.classList.toggle("active", t.dataset.source === source);
     });
     const isLocal = source === "local";
-    const isNetMirror = source === "netmirror";
 
-    $("urlSourceControls")?.classList.toggle("hidden", isLocal || isNetMirror);
+    const urlCtrl = $("urlSourceControls");
+    if (urlCtrl) {
+      urlCtrl.classList.toggle("hidden", isLocal);
+      urlCtrl.style.display = isLocal ? "none" : "";
+    }
     $("localSourceControls")?.classList.toggle("hidden", !isLocal);
     $("ytSearchBtn")?.classList.toggle("hidden", source !== "youtube");
 
@@ -2705,21 +2452,16 @@
       hideYtResults();
     }
 
-    if (isNetMirror) {
-      openNetMirrorPortal();
-    } else {
-      hideNetMirrorPanel();
-    }
-
     const placeholders = {
       youtube: isRegisteredUser() ? "Search YouTube or paste video link..." : "Paste YouTube link (or Login with YouTube to search)...",
       gdrive: "Paste Google Drive movie link (drive.google.com/file/d/...)",
       terabox: "Paste Terabox share or stream URL...",
       jiohotstar: "Paste JioHotstar watch URL...",
-      mxplayer: "Paste MX Player video or episode URL..."
+      mxplayer: "Paste MX Player video or episode URL...",
+      netmirror: "Paste Link (NetMirror movie or .m3u8/.mp4 URL)..."
     };
-    if (!isLocal && !isNetMirror && inp) {
-      inp.placeholder = placeholders[source] || "Paste video URL...";
+    if (!isLocal && inp) {
+      inp.placeholder = placeholders[source] || "Paste link...";
     }
 
     if (!opts.skipStageReset && prevSource !== source) {
@@ -2745,11 +2487,6 @@
 
   function loadMedia(media, emitSync = true, saveToHistory = true) {
     if (!media) return;
-    if (media.source === "netmirror" && !isDirectVideoUrl(media.url)) {
-      showToast("NetMirror requires a real direct .m3u8/.mp4 stream or self-hosted proxy.");
-      showFreshBlankStageForSource("netmirror");
-      return;
-    }
     if (saveToHistory && state.currentMedia && state.currentMedia.url !== media.url) {
       state.playHistory.push(state.currentMedia);
       if (state.playHistory.length > 20) state.playHistory.shift();
@@ -2838,7 +2575,9 @@
       }
     } else {
       $("iframePlayerWrap")?.classList.remove("hidden");
-      let embedUrl = (media.url || "").trim().replace(/^http:\/\//i, "https://");
+      let embedUrl = (media.url || "").trim();
+      if (embedUrl && !/^https?:\/\//i.test(embedUrl)) embedUrl = "https://" + embedUrl;
+      embedUrl = embedUrl.replace(/^http:\/\//i, "https://");
       let needsOttBanner = false;
 
       const durSelVal = Number($("embedDurationSelect")?.value || 9000);
@@ -2854,20 +2593,13 @@
       } else if (media.source === "terabox") {
         embedUrl = parseTeraboxEmbed(embedUrl);
         needsOttBanner = true;
-      } else if (["jiohotstar", "mxplayer"].includes(media.source)) {
+      } else if (["jiohotstar", "mxplayer", "netmirror"].includes(media.source)) {
         needsOttBanner = true;
-      } else if (media.source === "netmirror") {
-        hideNetMirrorPanel();
-        needsOttBanner = true;
-        if ($("ottBannerMsg")) {
-          $("ottBannerMsg").textContent = "Playing from NetMirror. If your browser blocks third-party cookies, open NetMirror in a companion tab or paste a direct .m3u8/.mp4 stream URL.";
-        }
       }
 
       if (extFrame) {
-        extFrame.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
-        extFrame.removeAttribute("allowfullscreen");
-        extFrame.removeAttribute("webkitallowfullscreen");
+        extFrame.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
+        extFrame.setAttribute("referrerpolicy", "no-referrer");
         extFrame.setAttribute("scrolling", media.source === "netmirror" ? "yes" : "no");
         extFrame.src = embedUrl;
       }
@@ -3354,10 +3086,6 @@
 
   function handleMediaEnded() {
     if (!$("autoPlayNextToggle")?.checked) return;
-    if (state.currentMedia?.source === "netmirror" && state.currentMedia?.isSeries === true) {
-      playNextNetMirrorEpisode();
-      return;
-    }
     playNextFromQueue();
   }
 
@@ -4651,138 +4379,11 @@
       }
     };
 
-    // Native NetMirror Selection Panel & Series Next Episode Controls
-    if ($("reopenNetMirrorBtn")) $("reopenNetMirrorBtn").onclick = () => {
-      activateSourceTabUI("netmirror", { skipStageReset: true });
-      openNetMirrorPortal();
-    };
-
-    if ($("nmNextEpisodeBtn")) $("nmNextEpisodeBtn").onclick = () => {
-      playNextNetMirrorEpisode();
-    };
-
     if ($("clearTabStageBtn")) $("clearTabStageBtn").onclick = () => {
       const src = state.activeSource;
       state.tabMediaStates[src] = null;
       showFreshBlankStageForSource(src);
-      if (src === "netmirror") openNetMirrorPortal();
       showToast(`Cleared ${src.toUpperCase()} panel`);
-    };
-
-    if ($("nmClosePanelBtn")) $("nmClosePanelBtn").onclick = () => {
-      hideNetMirrorPanel();
-    };
-
-    if ($("nmRefreshCatalogBtn")) $("nmRefreshCatalogBtn").onclick = async () => {
-      liveSearchItemsOverride = null;
-      showToast("🔄 Syncing live NetMirror catalog...");
-      const res = await getNmEngine().fetchLiveCatalog(true);
-      updateNetMirrorAccountUI();
-      renderNetMirrorCatalog();
-      if (res && res.fromBackend) {
-        showToast(`✅ Live catalog updated (${res.catalog.length} titles)`);
-      } else {
-        showToast("Backend server not connected yet. Tap ⚡ Server Setup.");
-      }
-    };
-
-    if ($("nmBackendBtn")) $("nmBackendBtn").onclick = () => {
-      openNmBackendModal();
-    };
-
-    if ($("nmProxyConfigForm")) $("nmProxyConfigForm").onsubmit = async (e) => {
-      e.preventDefault();
-      const base = ($("nmProxyBaseInput")?.value || "").trim();
-      if (!base || !/^https?:\/\//i.test(base)) {
-        showToast("Enter a valid https:// Cloudflare Worker URL.");
-        return;
-      }
-      getNmEngine().setProxyApiBase(base);
-      showToast("Connecting to backend & syncing live catalog...");
-      const res = await getNmEngine().fetchLiveCatalog(true);
-      updateNetMirrorAccountUI();
-      renderNetMirrorCatalog();
-      $("nmBackendModal")?.classList.add("hidden");
-      if (res && res.fromBackend) {
-        showToast(`✅ Connected! Loaded ${res.catalog.length} live titles.`);
-      } else {
-        showToast("Worker URL saved. Make sure cloudflare-worker.js is deployed on that URL.");
-      }
-    };
-
-    if ($("nmClearProxyBtn")) $("nmClearProxyBtn").onclick = () => {
-      getNmEngine().setProxyApiBase("");
-      if ($("nmProxyBaseInput")) $("nmProxyBaseInput").value = "";
-      updateNetMirrorAccountUI();
-      renderNetMirrorCatalog();
-      showToast("Cleared Cloudflare Worker URL.");
-    };
-
-            if ($("nmLoginBtn")) $("nmLoginBtn").onclick = () => {
-      updateNetMirrorAccountUI();
-      $("netmirrorLoginModal")?.classList.remove("hidden");
-    };
-
-    if ($("nmLoginForm")) $("nmLoginForm").onsubmit = (e) => {
-      e.preventDefault();
-      const u = $("nmLoginUserInput")?.value.trim();
-      if (!u) return;
-      saveLS("cjx_nm_user", { username: u.split("@")[0], email: u, loggedInAt: Date.now() });
-      updateNetMirrorAccountUI();
-      $("netmirrorLoginModal")?.classList.add("hidden");
-      showToast("🔐 Signed in to NetMirror as " + u.split("@")[0]);
-    };
-
-    if ($("nmSignOutBtn")) $("nmSignOutBtn").onclick = () => {
-      try { localStorage.removeItem("cjx_nm_user"); } catch {}
-      updateNetMirrorAccountUI();
-      showToast("Signed out of NetMirror");
-    };
-
-    document.querySelectorAll(".nm-cat-btn").forEach((btn) => {
-      btn.onclick = () => {
-        document.querySelectorAll(".nm-cat-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        activeNetMirrorCategory = btn.dataset.nmCat || "all";
-        renderNetMirrorCatalog();
-      };
-    });
-
-    const runNetMirrorSearch = async () => {
-      netMirrorSearchQuery = $("nmSearchInput")?.value.trim() || "";
-      liveSearchItemsOverride = null;
-      renderNetMirrorCatalog();
-      if (netMirrorSearchQuery) {
-        const liveHits = await getNmEngine().searchLiveCatalog(netMirrorSearchQuery);
-        if (Array.isArray(liveHits) && liveHits.length > 0) {
-          liveSearchItemsOverride = liveHits;
-          renderNetMirrorCatalog();
-        }
-      }
-    };
-
-    if ($("nmSearchBtn")) $("nmSearchBtn").onclick = runNetMirrorSearch;
-
-    if ($("nmSearchInput")) {
-      $("nmSearchInput").addEventListener("input", (e) => {
-        netMirrorSearchQuery = e.target.value;
-        $("nmClearSearchBtn")?.classList.toggle("hidden", !netMirrorSearchQuery.trim());
-        renderNetMirrorCatalog();
-      });
-      $("nmSearchInput").addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          runNetMirrorSearch();
-        }
-      });
-    }
-
-    if ($("nmClearSearchBtn")) $("nmClearSearchBtn").onclick = () => {
-      if ($("nmSearchInput")) $("nmSearchInput").value = "";
-      netMirrorSearchQuery = "";
-      liveSearchItemsOverride = null;
-      $("nmClearSearchBtn").classList.add("hidden");
-      renderNetMirrorCatalog();
     };
 
     // Working Cinema SeekBar Slider + -10s / +10s Step Controls (Reflects across ALL devices!)
@@ -5156,7 +4757,7 @@
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("No active video to sync.");
       const isDirect = isDirectVideoUrl(state.currentMedia.url);
-      const isEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source) && !isDirect;
+      const isEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer", "netmirror"].includes(state.currentMedia.source) && !isDirect;
       if (isEmbed) {
         const curT = getCurrentPlaybackTime();
         const isPlay = !!(state.embedSyncState && state.embedSyncState.playing);
@@ -6014,8 +5615,17 @@
     appInitialized = true;
 
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("sw.js").catch(() => {});
+      let swReloaded = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (swReloaded) return;
+        swReloaded = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker.register("sw.js").then((reg) => {
+        try { reg.update(); } catch {}
+      }).catch(() => {});
     }
+    try { cleanupLegacyNetMirrorUI(); } catch (e) { console.error("cleanupLegacyNetMirrorUI error:", e); }
     try { bindEvents(); } catch (e) { console.error("bindEvents error:", e); }
     try { injectDynamicAppUpgrades(); } catch (e) { console.error("injectDynamicAppUpgrades error:", e); }
     try { initLitePerformanceMode(); } catch (e) { console.error("initLitePerformanceMode error:", e); }

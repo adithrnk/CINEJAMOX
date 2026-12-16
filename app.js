@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.5.0";
+  const APP_BUILD_VERSION = "3.6.0";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -843,14 +843,14 @@
       }
     };
 
-    const MAINT_RESET_EPOCH = 1797410254295;
+    const MAINT_RESET_EPOCH = 1797411130099;
     const handleMaintSnap = (snap) => {
       const m = snap.val();
       if (!m) return;
       if (m.enabled && (!m.updatedAt || Number(m.updatedAt) < MAINT_RESET_EPOCH)) {
         state.maintenanceMode = false;
         applyMaintenanceOverlay();
-        const resetPayload = { enabled: false, updatedBy: "v3.5.0-reset", updatedAt: Date.now() };
+        const resetPayload = { enabled: false, updatedBy: "v3.6.0-reset", updatedAt: Date.now() };
         state.db.ref("global/maintenance").set(resetPayload).catch(() => {});
         state.db.ref("rooms/__site_global__/maintenance").set(resetPayload).catch(() => {});
         return;
@@ -1085,7 +1085,7 @@
       state.hostLocked = !!ctrl.hostLocked;
       state.chatLocked = !!ctrl.chatLocked;
       if (typeof ctrl.maintenanceMode === "boolean") {
-        if (ctrl.maintenanceMode && (!ctrl.maintenanceUpdatedAt || Number(ctrl.maintenanceUpdatedAt) < 1797410254295)) {
+        if (ctrl.maintenanceMode && (!ctrl.maintenanceUpdatedAt || Number(ctrl.maintenanceUpdatedAt) < 1797411130099)) {
           state.maintenanceMode = false;
           applyMaintenanceOverlay();
           roomRef.child("control").update({ maintenanceMode: false, maintenanceUpdatedAt: Date.now() }).catch(() => {});
@@ -2106,33 +2106,14 @@
       box.appendChild(hdr);
     }
 
-    ytSuggestItems.forEach((text) => {
-      const item = document.createElement("div");
+    ytSuggestItems.forEach((text, rowIdx) => {
+      const item = document.createElement("button");
+      item.type = "button";
       item.className = "yt-suggestion-item";
       item.setAttribute("role", "option");
+      item.dataset.suggIndex = String(rowIdx);
+      item.dataset.suggQuery = String(text);
       item.innerHTML = `<span class="yt-suggestion-icon">${isRecent ? "🕒" : "🔍"}</span><span class="yt-suggestion-text">${escapeHtml(text)}</span>`;
-
-      const chosenQuery = String(text);
-      let triggered = false;
-      const pickSuggestion = (ev) => {
-        if (ev) {
-          ev.preventDefault();
-          ev.stopPropagation();
-        }
-        if (triggered) return;
-        triggered = true;
-        const inp = $("mediaUrlInput");
-        if (inp) {
-          inp.value = chosenQuery;
-          try { inp.blur(); } catch {}
-        }
-        hideYtSuggestions();
-        searchYouTubeInRoom(chosenQuery, false);
-      };
-
-      item.addEventListener("touchstart", pickSuggestion, { passive: false });
-      item.addEventListener("mousedown", pickSuggestion);
-      item.addEventListener("click", pickSuggestion);
       box.appendChild(item);
     });
     box.classList.remove("hidden");
@@ -3221,8 +3202,55 @@
       }
     });
 
-    $("ytSuggestions")?.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
-    $("ytSuggestions")?.addEventListener("mousedown", (e) => e.stopPropagation());
+    const ytSuggBox = $("ytSuggestions");
+    if (ytSuggBox) {
+      let touchStartY = 0;
+      let lastPickedTs = 0;
+
+      const executeSuggestionPick = (targetEl, ev) => {
+        const row = targetEl?.closest?.(".yt-suggestion-item");
+        if (!row) return;
+        if (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        const now = Date.now();
+        if (now - lastPickedTs < 350) return;
+        lastPickedTs = now;
+
+        const chosenQuery = row.dataset.suggQuery || row.querySelector(".yt-suggestion-text")?.textContent || "";
+        if (!chosenQuery) return;
+        const inp = $("mediaUrlInput");
+        if (inp) {
+          inp.value = chosenQuery;
+          try { inp.blur(); } catch {}
+        }
+        hideYtSuggestions();
+        searchYouTubeInRoom(chosenQuery, false);
+      };
+
+      ytSuggBox.addEventListener("touchstart", (e) => {
+        e.stopPropagation();
+        touchStartY = e.touches?.[0]?.clientY || 0;
+      }, { passive: true });
+
+      ytSuggBox.addEventListener("touchend", (e) => {
+        const endY = e.changedTouches?.[0]?.clientY || 0;
+        if (Math.abs(endY - touchStartY) < 14) {
+          executeSuggestionPick(e.target, e);
+        }
+      }, { passive: false });
+
+      ytSuggBox.addEventListener("mousedown", (e) => {
+        e.stopPropagation();
+        executeSuggestionPick(e.target, e);
+      });
+
+      ytSuggBox.addEventListener("click", (e) => {
+        e.stopPropagation();
+        executeSuggestionPick(e.target, e);
+      });
+    }
 
     document.addEventListener("click", (e) => {
       if (!$("sourceInputPanel")?.contains(e.target)) {
@@ -3531,8 +3559,27 @@
       pendingMotionType = saved.motionType || "liquid-wave";
       const picker = $("customAccentPicker");
       if (picker) picker.value = pendingCustomAccent || PRESET_HEX[pendingPreset] || "#e50914";
+      document.querySelectorAll(".motion-option-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.motion === pendingMotionType);
+      });
       $("themeModal").classList.remove("hidden");
     };
+
+    document.querySelectorAll(".motion-option-btn").forEach((btn) => {
+      btn.onclick = () => {
+        pendingMotionType = btn.dataset.motion || "liquid-wave";
+        document.querySelectorAll(".motion-option-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        applyTheme({
+          preset: pendingPreset,
+          accent: pendingCustomAccent,
+          bgUrl: $("customBgUrlInput")?.value.trim() || "",
+          motionType: pendingMotionType
+        }, true);
+      };
+    });
+
+    if ($("settingsModalBtn")) $("settingsModalBtn").onclick = () => openSettingsModal();
 
     document.querySelectorAll(".swatch").forEach((sw) => {
       sw.onclick = () => {
@@ -3916,86 +3963,9 @@
       topRight.appendChild(setBtn);
     }
 
-    if (!$("settingsModal")) {
-      const modal = document.createElement("div");
-      modal.id = "settingsModal";
-      modal.className = "modal-overlay hidden";
-      modal.innerHTML = `
-        <div class="modal-card settings-card">
-          <div class="modal-header">
-            <h2>⚙️ Settings</h2>
-            <button type="button" class="icon-btn close-settings-modal" aria-label="Close">✕</button>
-          </div>
-
-          <div class="settings-section">
-            <div class="settings-section-title">👑 BOSS Admin — Contact & Report Issue</div>
-            <p class="muted-text" style="margin-bottom:10px;">Facing an issue or want to share feedback? Send a message with a screenshot directly to BOSS.</p>
-            <form id="contactBossForm" class="stack-form">
-              <label>
-                To
-                <input type="text" value="👑 BOSS" readonly class="readonly-boss-field" />
-              </label>
-              <div class="row-gap">
-                <label style="flex:1;">
-                  Your Name
-                  <input type="text" id="reportSenderName" placeholder="Your name" required />
-                </label>
-                <label style="flex:1;">
-                  Your Email (Optional)
-                  <input type="email" id="reportSenderEmail" placeholder="you@example.com" />
-                </label>
-              </div>
-              <label>
-                Subject
-                <select id="reportSubjectSelect" class="select-input">
-                  <option value="Playback / Sync Issue">Playback / Sync Issue</option>
-                  <option value="Voice / Mic Issue">Voice / Mic Issue</option>
-                  <option value="Bug / Error Report">Bug / Error Report</option>
-                  <option value="Feature Request">Feature Request</option>
-                  <option value="General Message to BOSS">General Message to BOSS</option>
-                </select>
-              </label>
-              <label>
-                Message
-                <textarea id="reportMessageInput" rows="3" placeholder="Describe the issue or message for BOSS..." required></textarea>
-              </label>
-              <div class="report-attach-row">
-                <input type="file" id="reportScreenshotInput" accept="image/*" class="hidden" />
-                <button type="button" id="reportAttachBtn" class="btn btn-ghost btn-sm">📎 Attach Screenshot</button>
-                <span id="reportAttachMeta" class="muted-text">No screenshot attached</span>
-              </div>
-              <div id="reportPreviewWrap" class="report-preview-wrap hidden">
-                <img id="reportScreenshotPreview" alt="Screenshot preview" />
-                <button type="button" id="reportRemoveShotBtn" class="btn btn-xs btn-ghost">Remove</button>
-              </div>
-              <button type="submit" class="btn btn-primary full-width">📨 Send Message to BOSS</button>
-            </form>
-          </div>
-
-          <div class="settings-section">
-            <div class="settings-section-title">ℹ️ App Info</div>
-            <div class="app-info-card">
-              <div class="app-info-head">
-                <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-                <span class="count-badge">v3.5</span>
-              </div>
-              <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for seamless shared cinema across iPhone, iPad, Android, and Desktop.</p>
-              <ul class="app-info-list">
-                <li><strong>YouTube Search Rule:</strong> Sign in with Google / YouTube to unlock direct in-room search & suggestions; guests can paste direct video links.</li>
-                <li><strong>Room Sync & Voice:</strong> Real-time Play, Pause & Seek sync for up to 4 viewers with WebRTC voice chat & fullscreen floating ticker.</li>
-                <li><strong>Multi-Source Support:</strong> YouTube, Google Drive, Local files (up to 3 GB), Terabox, JioHotstar & MX Player.</li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="settings-section" style="border-bottom:0; padding-bottom:0;">
-            <button type="button" id="settingsLogoutBtn" class="btn btn-logout full-width">🚪 Log Out</button>
-          </div>
-        </div>
-      `;
-      document.body.appendChild(modal);
-
-      modal.querySelector(".close-settings-modal").onclick = () => modal.classList.add("hidden");
+    const modal = $("settingsModal");
+    if (modal && !modal.dataset.bound) {
+      modal.dataset.bound = "1";
       modal.onclick = (e) => {
         if (e.target === modal) modal.classList.add("hidden");
       };
@@ -4058,11 +4028,13 @@
 
         if (state.firebaseActive && state.db) {
           try {
-            await Promise.allSettled([state.db.ref("global/complaints").push(reportObj), state.db.ref("rooms/__site_global__/complaints").push(reportObj)]);
+            await Promise.allSettled([
+              state.db.ref("global/complaints").push(reportObj),
+              state.db.ref("rooms/__site_global__/complaints").push(reportObj)
+            ]);
           } catch {}
         }
 
-        // Reset form
         modal.querySelector("#reportMessageInput").value = "";
         state.complaintScreenshotData = "";
         shotInput.value = "";

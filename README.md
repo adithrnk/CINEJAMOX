@@ -1,4 +1,4 @@
-# CINEJAMOX (v3.5) — Synchronized Private Watch Party Platform
+# CINEJAMOX (v3.6) — Synchronized Private Watch Party Platform
 
 **CINEJAMOX** is a modern, lightweight, single-page watch party web application designed for synchronized multi-device cinema across **iPhone, iPad, Android, Mac, and Windows**. Built for direct hosting on **GitHub Pages** with **Firebase Realtime Database**, **Firebase Authentication**, and **Google Cloud APIs**.
 

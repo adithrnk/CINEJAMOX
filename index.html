@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.5.0" />
+  <link rel="stylesheet" href="styles.css?v=3.6.0" />
 </head>
 <body data-theme="netflix-red">
   <!-- Cinematic Splash Screen -->
@@ -100,17 +100,25 @@
           ⬇ Install App
         </button>
 
-        <button id="themeModalBtn" class="icon-btn" title="Theme & Background Customization" aria-label="Customize Theme">
-          🎨
+        <button id="themeModalBtn" class="nav-tool-btn" title="Theme & Background Customization" aria-label="Customize Theme">
+          <span class="nav-tool-icon">🎨</span>
+          <span class="nav-tool-label">Customize</span>
         </button>
 
-        <button id="aiBotBtn" class="icon-btn" title="AI Assistant" aria-label="AI Assistant">
-          ✨
+        <button id="aiBotBtn" class="nav-tool-btn" title="JAMOX AI Assistant" aria-label="AI Assistant">
+          <span class="nav-tool-icon">✨</span>
+          <span class="nav-tool-label">AI Bot</span>
         </button>
 
-        <button id="notifBtn" class="icon-btn notif-btn" title="Updates & Notifications" aria-label="Notifications">
-          🔔
+        <button id="notifBtn" class="nav-tool-btn notif-btn" title="Updates & Notifications" aria-label="Notifications">
+          <span class="nav-tool-icon">🔔</span>
+          <span class="nav-tool-label">Updates</span>
           <span id="notifBadge" class="notif-badge">3</span>
+        </button>
+
+        <button id="settingsModalBtn" class="nav-tool-btn" title="Settings, Contact BOSS, App Info & Logout" aria-label="Settings">
+          <span class="nav-tool-icon">⚙️</span>
+          <span class="nav-tool-label">Settings</span>
         </button>
 
         <button id="adminPanelBtn" class="btn btn-boss btn-sm hidden" title="BOSS Admin Console">
@@ -386,6 +394,35 @@
           <input type="color" id="customAccentPicker" value="#e50914" />
         </label>
 
+        <div id="themeMotionStudio" class="theme-motion-studio">
+          <div class="motion-studio-header">
+            <strong>🌊 Background Color Motions (4 Modes)</strong>
+            <span class="muted-text">Select a live animated motion effect for your selected theme color</span>
+          </div>
+          <div class="motion-options-grid">
+            <button type="button" class="motion-option-btn active" data-motion="liquid-wave">
+              <span class="motion-icon">🌊</span>
+              <span class="motion-name">Liquid Wave</span>
+              <small>Watery tide ripples</small>
+            </button>
+            <button type="button" class="motion-option-btn" data-motion="aurora-silk">
+              <span class="motion-icon">🫧</span>
+              <span class="motion-name">Aurora Silk</span>
+              <small>Flowing color waves</small>
+            </button>
+            <button type="button" class="motion-option-btn" data-motion="cinema-nebula">
+              <span class="motion-icon">✨</span>
+              <span class="motion-name">Cinema Nebula</span>
+              <small>Pulsing light rings</small>
+            </button>
+            <button type="button" class="motion-option-btn" data-motion="none">
+              <span class="motion-icon">⏹️</span>
+              <span class="motion-name">Static (Off)</span>
+              <small>No background motion</small>
+            </button>
+          </div>
+        </div>
+
         <label>
           <span>Custom Background Image URL (Optional)</span>
           <input type="url" id="customBgUrlInput" placeholder="https://... (leave empty for dark cinema gradient)" />
@@ -478,6 +515,82 @@
     </div>
   </div>
 
+  <!-- Settings Modal (Contact BOSS, App Info & Log Out) -->
+  <div id="settingsModal" class="modal-overlay hidden">
+    <div class="modal-card settings-card">
+      <div class="modal-header">
+        <h2>⚙️ Settings</h2>
+        <button type="button" class="icon-btn close-modal" data-close="settingsModal" aria-label="Close">✕</button>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">👑 Contact BOSS — Report Issue / Feedback</div>
+        <p class="muted-text" style="margin-bottom:10px;">Send a message or bug report with a screenshot directly to BOSS.</p>
+        <form id="contactBossForm" class="stack-form">
+          <label>
+            <span>To</span>
+            <input type="text" value="👑 BOSS" readonly class="readonly-boss-field" />
+          </label>
+          <div class="row-gap">
+            <label style="flex:1;">
+              <span>Your Name</span>
+              <input type="text" id="reportSenderName" placeholder="Your name" required />
+            </label>
+            <label style="flex:1;">
+              <span>From Email</span>
+              <input type="email" id="reportSenderEmail" placeholder="Sign in to auto-fill email" required />
+            </label>
+          </div>
+          <label>
+            <span>Subject</span>
+            <select id="reportSubjectSelect" class="select-input">
+              <option value="Playback / Sync Issue">Playback / Sync Issue</option>
+              <option value="YouTube Search / Player Issue">YouTube Search / Player Issue</option>
+              <option value="Voice / Mic Issue">Voice / Mic Issue</option>
+              <option value="Bug / Error Report">Bug / Error Report</option>
+              <option value="Feature Request">Feature Request</option>
+              <option value="General Message to BOSS">General Message to BOSS</option>
+            </select>
+          </label>
+          <label>
+            <span>Message</span>
+            <textarea id="reportMessageInput" rows="3" placeholder="Describe the issue or message for BOSS..." required></textarea>
+          </label>
+          <div class="report-attach-row">
+            <input type="file" id="reportScreenshotInput" accept="image/*" class="hidden" />
+            <button type="button" id="reportAttachBtn" class="btn btn-ghost btn-sm">📎 Attach Screenshot</button>
+            <span id="reportAttachMeta" class="muted-text">No screenshot attached</span>
+          </div>
+          <div id="reportPreviewWrap" class="report-preview-wrap hidden">
+            <img id="reportScreenshotPreview" alt="Screenshot preview" />
+            <button type="button" id="reportRemoveShotBtn" class="btn btn-xs btn-ghost">Remove</button>
+          </div>
+          <button type="submit" class="btn btn-primary full-width">📨 Send Message to BOSS</button>
+        </form>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">ℹ️ App Info &amp; Rules</div>
+        <div class="app-info-card">
+          <div class="app-info-head">
+            <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
+            <span class="count-badge">v3.6</span>
+          </div>
+          <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
+          <ul class="app-info-list">
+            <li><strong>YouTube Search Rule:</strong> Sign in with Google / YouTube to unlock direct in-room search &amp; live suggestions; guests can paste direct video links.</li>
+            <li><strong>Room Sync &amp; Voice:</strong> Real-time Play, Pause &amp; Seek sync for 2–4 viewers with WebRTC voice chat &amp; fullscreen floating ticker.</li>
+            <li><strong>Multi-Source Support:</strong> YouTube, Google Drive, Local files (up to 3 GB), Terabox, JioHotstar &amp; MX Player.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="settings-section" style="border-bottom:0; padding-bottom:0;">
+        <button type="button" id="settingsLogoutBtn" class="btn btn-logout full-width">🚪 Log Out</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="toast-container"></div>
 
@@ -486,7 +599,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
-  <script src="config.js?v=3.5.0" defer></script>
-  <script src="app.js?v=3.5.0" defer></script>
+  <script src="config.js?v=3.6.0" defer></script>
+  <script src="app.js?v=3.6.0" defer></script>
 </body>
 </html>

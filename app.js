@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.12.0";
+  const APP_BUILD_VERSION = "3.13.0";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -304,6 +304,24 @@
     roomDeletedPendingRefresh: false,
     lastKnownYtTime: 0,
     activeSource: "youtube",
+    sourceInputDrafts: {
+      youtube: "",
+      gdrive: "",
+      local: "",
+      terabox: "",
+      jiohotstar: "",
+      mxplayer: "",
+      netmirror: ""
+    },
+    embedSyncState: {
+      playing: false,
+      baseTime: 0,
+      updatedAt: Date.now(),
+      duration: 9000
+    },
+    outboundSeq: 0,
+    inboundSeq: 0,
+    isScrubbingSeek: false,
     currentMedia: null,
     playHistory: [],
     queue: [],
@@ -434,6 +452,10 @@
       localStorage.setItem("cjx_last_room", fresh);
       localStorage.setItem("cjx_last_room_owned", "1");
       localStorage.setItem("cjx_last_room_ts", String(Date.now()));
+    }
+    // Pre-warm AES-256-GCM key immediately so first Play/Seek has 0ms key-derivation latency
+    if (state.roomCode) {
+      getRoomCryptoKey(state.roomCode).catch(() => {});
     }
     try {
       const url = new URL(window.location.href);
@@ -662,22 +684,24 @@
     const src = state.currentMedia?.source || state.activeSource;
     const isDirect = state.currentMedia?.url && isDirectVideoUrl(state.currentMedia.url);
     const isGdrive = src === "gdrive" && !isDirect;
-    const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(src) && !isDirect;
+    const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer", "netmirror"].includes(src) && !isDirect;
     const stage = $("playerStage");
     const transportBar = document.querySelector(".transport-bar");
     const playBtn = $("syncPlayBtn");
     const pauseBtn = $("syncPauseBtn");
     const fsBtn = $("fullscreenBtn");
+    const durSel = $("embedDurationSelect");
 
     const isYouTube = src === "youtube";
     const ytSkipGroup = $("ytOnlySkipGroup");
 
     if (stage) stage.classList.toggle("is-gdrive-mode", isGdrive);
-    if (transportBar) transportBar.classList.toggle("embed-controls-mode", isExternalEmbed);
-    if (playBtn) playBtn.classList.toggle("hidden", isExternalEmbed);
-    if (pauseBtn) pauseBtn.classList.toggle("hidden", isExternalEmbed);
+    if (transportBar) transportBar.classList.remove("embed-controls-mode");
+    if (playBtn) playBtn.classList.remove("hidden");
+    if (pauseBtn) pauseBtn.classList.remove("hidden");
     if (fsBtn) fsBtn.classList.toggle("is-highlighted-fs", isExternalEmbed);
     if (ytSkipGroup) ytSkipGroup.classList.toggle("hidden", !isYouTube);
+    if (durSel) durSel.classList.toggle("hidden", !isExternalEmbed);
   }
 
   // ---------- Synthesized Cinematic Splash Sound ----------
@@ -1312,7 +1336,7 @@
       if (m.enabled && (!m.updatedAt || Number(m.updatedAt) < MAINT_RESET_EPOCH)) {
         state.maintenanceMode = false;
         applyMaintenanceOverlay();
-        const resetPayload = { enabled: false, updatedBy: "v3.12.0-reset", updatedAt: Date.now() };
+        const resetPayload = { enabled: false, updatedBy: "v3.13.0-reset", updatedAt: Date.now() };
         state.db.ref("global/maintenance").set(resetPayload).catch(() => {});
         state.db.ref("rooms/__site_global__/maintenance").set(resetPayload).catch(() => {});
         return;
@@ -1865,8 +1889,11 @@
   }
 
   function broadcastEvent(payload) {
+    state.outboundSeq += 1;
     const packet = {
       ...payload,
+      seq: state.outboundSeq,
+      duration: payload.duration || (state.embedSyncState && state.embedSyncState.duration) || undefined,
       sender: state.user.uid,
       senderName: state.user.name,
       clientId: state.clientId,
@@ -2156,7 +2183,7 @@
     setTimeout(() => { if (pill.parentNode) pill.remove(); }, (durationSec + 1) * 1000);
   }
 
-  // ---------- Fullscreen Mode (iOS / iPad / Android / Desktop) ----------
+  // ---------- Fullscreen Mode (iOS / iPad / Android / Desktop — Unified HUD Parity) ----------
   function setPlayerFullscreen(enable) {
     const stage = $("playerStage");
     const exitBtn = $("exitFullscreenBtn");
@@ -2164,6 +2191,7 @@
     if (!stage) return;
 
     state.isFullscreen = !!enable;
+    const isAndroid = isAndroidDevice();
 
     if (state.isFullscreen) {
       stage.classList.add("is-fullscreen");
@@ -2174,10 +2202,14 @@
       if (fsBtn) fsBtn.innerHTML = `${ICONS.exitFullscreen}<span class="btn-label">Exit</span>`;
 
       try {
-        if (stage.requestFullscreen && !document.fullscreenElement) {
-          stage.requestFullscreen().catch(() => {});
-        } else if (stage.webkitRequestFullscreen && !document.webkitFullscreenElement) {
-          stage.webkitRequestFullscreen();
+        // On Android, use Cinema Viewport Fullscreen + landscape lock without native OS surface takeover
+        // so Exit, Mic, Type & Chat ON/OFF HUD overlays are never hidden behind the video decoder!
+        if (!isAndroid) {
+          if (stage.requestFullscreen && !document.fullscreenElement) {
+            stage.requestFullscreen().catch(() => {});
+          } else if (stage.webkitRequestFullscreen && !document.webkitFullscreenElement) {
+            stage.webkitRequestFullscreen();
+          }
         }
         if (screen.orientation && screen.orientation.lock) {
           screen.orientation.lock("landscape").catch(() => {});
@@ -2216,10 +2248,17 @@
     return match ? match[1] : null;
   }
 
-  function parseGoogleDriveEmbed(url) {
+  function parseGoogleDriveEmbed(url, startSeconds = 0, autoplay = false) {
     const clean = (url || "").trim();
     const m = clean.match(/\/d\/([a-zA-Z0-9_-]+)/) || clean.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-    return m ? `https://drive.google.com/file/d/${m[1]}/preview` : clean;
+    const sec = Math.max(0, Math.floor(Number(startSeconds) || 0));
+    if (m) {
+      const qp = [];
+      if (sec > 0) qp.push(`t=${sec}`);
+      if (autoplay) qp.push("autoplay=1");
+      return `https://drive.google.com/file/d/${m[1]}/preview` + (qp.length ? `?${qp.join("&")}` : "");
+    }
+    return clean;
   }
 
   function parseTeraboxEmbed(url) {
@@ -2240,19 +2279,77 @@
     if (/(?:terabox\.com|1024terabox\.com|teraboxapp\.com|freeterabox\.com|momerybox\.com|nephobox\.com)/i.test(val)) return "terabox";
     if (/(?:jiohotstar\.com|hotstar\.com)/i.test(val)) return "jiohotstar";
     if (/mxplayer\.in/i.test(val)) return "mxplayer";
+    if (/netmirror\.(?:movie|ltd|app|cc|tv|me)/i.test(val)) return "netmirror";
     return fallbackSource;
+  }
+
+  function updateClearInputBtnUI() {
+    const inp = $("mediaUrlInput");
+    const clr = $("clearMediaInputBtn");
+    if (inp && clr) {
+      clr.classList.toggle("hidden", !inp.value.trim());
+    }
+  }
+
+  function openNetMirrorPortal(targetUrl) {
+    const panel = $("netmirrorPanel");
+    const frame = $("netmirrorBrowserFrame");
+    const sel = $("netmirrorMirrorSelect");
+    const openLink = $("nmOpenTabLink");
+    if (!panel) return;
+    panel.classList.remove("hidden");
+    const chosenUrl = targetUrl || (sel && sel.value) || "https://netmirror.movie/";
+    if (openLink) openLink.href = chosenUrl;
+    if (frame && (frame.src === "about:blank" || targetUrl)) {
+      frame.src = chosenUrl;
+    }
   }
 
   function activateSourceTabUI(source) {
     if (!source) return;
+    const prevSource = state.activeSource;
+    const inp = $("mediaUrlInput");
+
+    // Save previous tab's input text & restore the target tab's isolated input text (no cross-tab bleed!)
+    if (inp && prevSource && prevSource !== source) {
+      state.sourceInputDrafts[prevSource] = inp.value;
+      inp.value = state.sourceInputDrafts[source] || "";
+    }
+    updateClearInputBtnUI();
+
     state.activeSource = source;
     document.querySelectorAll(".source-tab").forEach((t) => {
       t.classList.toggle("active", t.dataset.source === source);
     });
     const isLocal = source === "local";
+    const isNetMirror = source === "netmirror";
     $("urlSourceControls")?.classList.toggle("hidden", isLocal);
     $("localSourceControls")?.classList.toggle("hidden", !isLocal);
     $("ytSearchBtn")?.classList.toggle("hidden", source !== "youtube");
+
+    if (source !== "youtube") {
+      hideYtSuggestions();
+      hideYtResults();
+    }
+
+    if (isNetMirror) {
+      openNetMirrorPortal();
+    } else {
+      $("netmirrorPanel")?.classList.add("hidden");
+    }
+
+    const placeholders = {
+      youtube: isRegisteredUser() ? "Search YouTube or paste video link..." : "Paste YouTube link (or Login with YouTube to search)...",
+      gdrive: "Paste Google Drive movie link (drive.google.com/file/d/...)",
+      terabox: "Paste Terabox share or stream URL...",
+      jiohotstar: "Paste JioHotstar watch URL...",
+      mxplayer: "Paste MX Player video or episode URL...",
+      netmirror: "Paste NetMirror movie/stream link (or browse inside NetMirror below)..."
+    };
+    if (!isLocal && inp) {
+      inp.placeholder = placeholders[source] || "Paste video URL...";
+    }
+
     updateTransportStateForSource();
   }
 
@@ -2320,19 +2417,30 @@
       let embedUrl = (media.url || "").trim().replace(/^http:\/\//i, "https://");
       let needsOttBanner = false;
 
+      const durSelVal = Number($("embedDurationSelect")?.value || 9000);
+      state.embedSyncState = {
+        playing: shouldPlay,
+        baseTime: startTime,
+        updatedAt: Date.now(),
+        duration: durSelVal > 0 ? durSelVal : 9000
+      };
+
       if (media.source === "gdrive") {
-        embedUrl = parseGoogleDriveEmbed(embedUrl);
+        embedUrl = parseGoogleDriveEmbed(embedUrl, startTime, shouldPlay);
       } else if (media.source === "terabox") {
         embedUrl = parseTeraboxEmbed(embedUrl);
         needsOttBanner = true;
       } else if (["jiohotstar", "mxplayer"].includes(media.source)) {
         needsOttBanner = true;
+      } else if (media.source === "netmirror") {
+        // Hide NetMirror browser tray once a movie starts playing in main theater stage
+        $("netmirrorPanel")?.classList.add("hidden");
       }
 
       if (extFrame) {
-        extFrame.setAttribute("allow", "autoplay; fullscreen; encrypted-media; picture-in-picture");
-        extFrame.setAttribute("allowfullscreen", "true");
-        extFrame.setAttribute("webkitallowfullscreen", "true");
+        extFrame.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
+        extFrame.removeAttribute("allowfullscreen");
+        extFrame.removeAttribute("webkitallowfullscreen");
         extFrame.setAttribute("scrolling", "no");
         extFrame.src = embedUrl;
       }
@@ -2484,6 +2592,7 @@
       if (document.hidden) return;
       tickCount += 1;
       if (document.body.classList.contains("android-lite") && tickCount % 2 === 1) return;
+      if (state.currentMedia) syncSeekSliderUI();
       if (!state.currentMedia || state.currentMedia.source !== "youtube") return;
       if (!state.ytPlayer || !state.ytReady || typeof state.ytPlayer.getCurrentTime !== "function") return;
       if (isSyncSuppressed()) {
@@ -2503,7 +2612,7 @@
         if (pState === YT.PlayerState.PLAYING) {
           const expected = state.lastYtPollTime + elapsed;
           const diff = Math.abs(curTime - expected);
-          if (diff > 1.8 && elapsed < 5) {
+          if (diff > 0.9 && elapsed < 5) {
             if (canControlPlayback()) {
               state.currentMedia.time = curTime;
               state.currentMedia.playing = true;
@@ -2537,7 +2646,7 @@
         state.lastYtPollTime = curTime;
         state.lastYtPollTs = now;
       } catch {}
-    }, 500);
+    }, 220);
   }
 
   window.onYouTubeIframeAPIReady = () => {
@@ -2567,13 +2676,50 @@
     if (state.currentMedia?.source === "local" || isDirectVideoUrl(state.currentMedia?.url)) {
       return $("localVideoPlayer")?.currentTime || 0;
     }
+    if (state.currentMedia && state.embedSyncState) {
+      const es = state.embedSyncState;
+      const elapsed = es.playing ? Math.max(0, (Date.now() - (es.updatedAt || Date.now())) / 1000) : 0;
+      return Math.min(es.duration || 9000, (es.baseTime || 0) + elapsed);
+    }
     return 0;
+  }
+
+  function getCurrentMediaDuration() {
+    if (state.currentMedia?.source === "youtube" && state.ytPlayer?.getDuration) {
+      try {
+        const d = state.ytPlayer.getDuration();
+        if (d && d > 0) return d;
+      } catch {}
+    }
+    if (state.currentMedia?.source === "local" || isDirectVideoUrl(state.currentMedia?.url)) {
+      const vd = $("localVideoPlayer")?.duration;
+      if (vd && Number.isFinite(vd) && vd > 0) return vd;
+    }
+    return (state.embedSyncState && state.embedSyncState.duration) || 9000;
+  }
+
+  function syncSeekSliderUI() {
+    const slider = $("cinemaSeekSlider");
+    const curLbl = $("seekCurrentTime");
+    const totLbl = $("seekTotalTime");
+    if (!slider) return;
+
+    const dur = Math.max(1, getCurrentMediaDuration());
+    const cur = Math.max(0, Math.min(dur, getCurrentPlaybackTime()));
+
+    if (curLbl && !state.isScrubbingSeek) curLbl.textContent = formatTime(cur);
+    if (totLbl) totLbl.textContent = formatTime(dur);
+
+    if (!state.isScrubbingSeek) {
+      const ratio = Math.round((cur / dur) * 1000);
+      slider.value = String(Math.max(0, Math.min(1000, ratio)));
+    }
   }
 
   function applyRemotePlayback(packet) {
     if (!packet) return;
 
-    const packetKey = `${packet.clientId || packet.sender}_${packet.action}_${packet.ts}`;
+    const packetKey = `${packet.clientId || packet.sender}_${packet.action}_${packet.seq || packet.ts}`;
     if (packetKey === state.lastAppliedPacketKey) return;
     state.lastAppliedPacketKey = packetKey;
 
@@ -2582,7 +2728,13 @@
     const latencySec = isPlayingState && packet.ts ? Math.max(0, (Date.now() - packet.ts) / 1000) : 0;
     const targetTime = rawTime + (latencySec < 3600 ? latencySec : 0);
 
-    suppressSyncFor(1400);
+    if (typeof packet.duration === "number" && packet.duration > 0 && state.embedSyncState) {
+      state.embedSyncState.duration = packet.duration;
+      const sel = $("embedDurationSelect");
+      if (sel) sel.value = String(packet.duration);
+    }
+
+    suppressSyncFor(900);
 
     const incomingMedia = packet.media;
     const mediaMismatch = incomingMedia && (
@@ -2640,6 +2792,7 @@
     } else if (packet.action === "reloadEmbed" && state.currentMedia) {
       loadMedia(state.currentMedia, false, false);
     }
+    syncSeekSliderUI();
   }
 
   function seekAndPlay(time, play, userInitiated = true, forceSeek = false) {
@@ -2652,7 +2805,7 @@
       if (state.ytPlayer && typeof state.ytPlayer.playVideo === "function") {
         if (typeof time === "number" && time >= 0) {
           const cur = getCurrentPlaybackTime();
-          if (forceSeek || Math.abs(cur - time) > 0.7) {
+          if (forceSeek || Math.abs(cur - time) > 0.3) {
             state.ytPlayer.seekTo(time, true);
           }
         }
@@ -2666,19 +2819,20 @@
                 if (!state.ytPlayer || typeof state.ytPlayer.getPlayerState !== "function") return;
                 const ps = state.ytPlayer.getPlayerState();
                 if (ps !== YT.PlayerState.PLAYING && ps !== YT.PlayerState.BUFFERING) {
-                  suppressSyncFor(1000);
+                  suppressSyncFor(800);
                   state.ytPlayer.mute();
                   state.ytPlayer.playVideo();
                   showToast("Synced! Tap video speaker if muted.");
                 }
               } catch {}
-            }, 650);
+            }, 450);
           }
         } else {
           state.ytPlayer.pauseVideo();
         }
         state.lastYtPollTime = typeof time === "number" ? time : getCurrentPlaybackTime();
         state.lastYtPollTs = Date.now();
+        syncSeekSliderUI();
         return true;
       }
       if (state.ytFallbackMode) {
@@ -2686,6 +2840,7 @@
           postYtFallbackCommand("seekTo", [time, true]);
         }
         postYtFallbackCommand(play ? "playVideo" : "pauseVideo");
+        syncSeekSliderUI();
         return true;
       }
       return false;
@@ -2694,13 +2849,13 @@
     if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
       const v = $("localVideoPlayer");
       if (!v) return false;
-      if (typeof time === "number" && time >= 0 && (forceSeek || Math.abs(v.currentTime - time) > 0.7)) {
+      if (typeof time === "number" && time >= 0 && (forceSeek || Math.abs(v.currentTime - time) > 0.3)) {
         v.currentTime = time;
       }
       if (play) {
         v.play().catch(() => {
           if (!userInitiated) {
-            suppressSyncFor(900);
+            suppressSyncFor(800);
             v.muted = true;
             v.play().then(() => {
               showToast("Synced! Tap speaker on video to unmute.");
@@ -2710,13 +2865,34 @@
       } else {
         v.pause();
       }
+      syncSeekSliderUI();
       return true;
     }
 
-    if (userInitiated) {
-      showToast("Tap directly inside the Drive/Embed video player to Play or Pause.");
+    // Google Drive, NetMirror, Terabox, JioHotstar, MX Player Embeds:
+    // Sync virtual playback clock + reload iframe at exact timestamp (?t=seconds) across ALL room devices!
+    const safeTime = Math.max(0, typeof time === "number" ? time : getCurrentPlaybackTime());
+    state.embedSyncState = {
+      playing: !!play,
+      baseTime: safeTime,
+      updatedAt: Date.now(),
+      duration: state.embedSyncState?.duration || 9000
+    };
+    state.currentMedia.time = safeTime;
+    state.currentMedia.playing = !!play;
+
+    const extFrame = $("externalIframe");
+    if (extFrame) {
+      let nextUrl = (state.currentMedia.url || "").trim().replace(/^http:\/\//i, "https://");
+      if (state.currentMedia.source === "gdrive") {
+        nextUrl = parseGoogleDriveEmbed(nextUrl, safeTime, !!play);
+      } else if (state.currentMedia.source === "terabox") {
+        nextUrl = parseTeraboxEmbed(nextUrl);
+      }
+      extFrame.src = nextUrl;
     }
-    return false;
+    syncSeekSliderUI();
+    return true;
   }
 
   function playNextFromQueue() {
@@ -3876,6 +4052,7 @@
     state.roomDeletedPendingRefresh = false;
     state.roomCode = clean;
     state.roomDbKey = computeRoomDbKey(clean);
+    getRoomCryptoKey(clean).catch(() => {});
     state.isRoomCreator = !!opts.asCreator;
     state.roomJoinedViaLink = !opts.asCreator;
     rememberUsedRoomId(clean);
@@ -4018,30 +4195,142 @@
       showToast("Shareable room link copied!");
     };
 
-    // Source Tabs
+    // Source Tabs (Isolated per-tab input drafts + NetMirror portal support)
     document.querySelectorAll(".source-tab").forEach((tab) => {
       tab.onclick = () => {
-        document.querySelectorAll(".source-tab").forEach((t) => t.classList.remove("active"));
-        tab.classList.add("active");
-        state.activeSource = tab.dataset.source;
-        const isLocal = state.activeSource === "local";
-        $("urlSourceControls").classList.toggle("hidden", isLocal);
-        $("localSourceControls").classList.toggle("hidden", !isLocal);
-        $("ytSearchBtn").classList.toggle("hidden", state.activeSource !== "youtube");
-        hideYtSuggestions();
-        hideYtResults();
-        updateTransportStateForSource();
-
-        const placeholders = {
-          youtube: isRegisteredUser() ? "Search YouTube or paste video link..." : "Paste YouTube link (or Login with YouTube to search)...",
-          gdrive: "Paste Google Drive share link (drive.google.com/file/d/...)",
-          terabox: "Paste Terabox share or stream URL...",
-          jiohotstar: "Paste JioHotstar watch URL...",
-          mxplayer: "Paste MX Player video or episode URL..."
-        };
-        if (!isLocal) $("mediaUrlInput").placeholder = placeholders[state.activeSource] || "Paste video URL...";
+        activateSourceTabUI(tab.dataset.source);
       };
     });
+
+    if ($("clearMediaInputBtn")) $("clearMediaInputBtn").onclick = () => {
+      const inp = $("mediaUrlInput");
+      if (inp) {
+        inp.value = "";
+        state.sourceInputDrafts[state.activeSource] = "";
+        updateClearInputBtnUI();
+        hideYtSuggestions();
+        inp.focus();
+      }
+    };
+
+    // NetMirror Portal Controls
+    if ($("netmirrorMirrorSelect")) $("netmirrorMirrorSelect").onchange = (e) => {
+      const url = e.target.value;
+      openNetMirrorPortal(url);
+      showToast("Switched NetMirror domain");
+    };
+
+    if ($("nmHomeBtn")) $("nmHomeBtn").onclick = () => {
+      const base = $("netmirrorMirrorSelect")?.value || "https://netmirror.movie/";
+      openNetMirrorPortal(base);
+    };
+
+    if ($("nmLoginBtn")) $("nmLoginBtn").onclick = () => {
+      const base = ($("netmirrorMirrorSelect")?.value || "https://netmirror.movie/").replace(/\/$/, "");
+      // Open NetMirror login inside panel AND offer popup if browser blocks third-party cookies in iframe
+      openNetMirrorPortal(base + "/login");
+      showToast("🔐 Sign in inside NetMirror above (or tap Open Full Tab if cookies are blocked)");
+    };
+
+    if ($("nmReloadBtn")) $("nmReloadBtn").onclick = () => {
+      const frame = $("netmirrorBrowserFrame");
+      const base = $("netmirrorMirrorSelect")?.value || "https://netmirror.movie/";
+      if (frame) {
+        const cur = frame.src && frame.src !== "about:blank" ? frame.src : base;
+        frame.src = "about:blank";
+        setTimeout(() => { frame.src = cur; }, 80);
+      }
+    };
+
+    if ($("nmExpandBtn")) $("nmExpandBtn").onclick = () => {
+      const wrap = $("netmirrorFrameWrap");
+      const btn = $("nmExpandBtn");
+      if (!wrap) return;
+      const expanded = wrap.classList.toggle("is-expanded");
+      if (btn) btn.textContent = expanded ? "⇕ Compact" : "⇕ Expand";
+    };
+
+    // Working Cinema SeekBar Slider + -10s / +10s Step Controls (Reflects across ALL devices!)
+    const commitSeekToSeconds = (targetSec) => {
+      if (!canControlPlayback()) return;
+      if (!state.currentMedia) {
+        showToast("Load a video first to seek.");
+        return;
+      }
+      const dur = Math.max(1, getCurrentMediaDuration());
+      const clamped = Math.max(0, Math.min(dur, targetSec));
+      let isPlayingNow = true;
+      if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
+        try { isPlayingNow = state.ytPlayer.getPlayerState() !== YT.PlayerState.PAUSED; } catch {}
+      } else if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
+        const lv = $("localVideoPlayer");
+        isPlayingNow = lv ? !lv.paused : true;
+      } else if (state.embedSyncState) {
+        isPlayingNow = true;
+      }
+
+      suppressSyncFor(1000);
+      seekAndPlay(clamped, isPlayingNow, true, true);
+      broadcastEvent({
+        type: "playback",
+        action: "seek",
+        media: sanitizeMediaForSync(state.currentMedia),
+        time: clamped,
+        playing: isPlayingNow,
+        duration: dur
+      });
+      syncSeekSliderUI();
+    };
+
+    const seekSlider = $("cinemaSeekSlider");
+    if (seekSlider) {
+      seekSlider.addEventListener("input", () => {
+        state.isScrubbingSeek = true;
+        const dur = Math.max(1, getCurrentMediaDuration());
+        const previewSec = (Number(seekSlider.value || 0) / 1000) * dur;
+        if ($("seekCurrentTime")) $("seekCurrentTime").textContent = formatTime(previewSec);
+      });
+
+      const finishScrub = () => {
+        if (!state.isScrubbingSeek) return;
+        state.isScrubbingSeek = false;
+        const dur = Math.max(1, getCurrentMediaDuration());
+        const targetSec = (Number(seekSlider.value || 0) / 1000) * dur;
+        commitSeekToSeconds(targetSec);
+      };
+
+      seekSlider.addEventListener("change", finishScrub);
+      seekSlider.addEventListener("pointerup", finishScrub);
+      seekSlider.addEventListener("touchend", finishScrub);
+    }
+
+    if ($("seekBack10Btn")) $("seekBack10Btn").onclick = () => {
+      const cur = getCurrentPlaybackTime();
+      commitSeekToSeconds(Math.max(0, cur - 10));
+    };
+
+    if ($("seekFwd10Btn")) $("seekFwd10Btn").onclick = () => {
+      const cur = getCurrentPlaybackTime();
+      commitSeekToSeconds(cur + 10);
+    };
+
+    if ($("embedDurationSelect")) $("embedDurationSelect").onchange = (e) => {
+      const newDur = Number(e.target.value || 9000);
+      if (state.embedSyncState) {
+        state.embedSyncState.duration = newDur;
+      }
+      syncSeekSliderUI();
+      if (state.currentMedia) {
+        broadcastEvent({
+          type: "playback",
+          action: "seek",
+          media: sanitizeMediaForSync(state.currentMedia),
+          time: getCurrentPlaybackTime(),
+          playing: !!(state.embedSyncState && state.embedSyncState.playing),
+          duration: newDur
+        });
+      }
+    };
 
     // Load Media & Queue (with automatic URL platform detection)
     if ($("loadMediaBtn")) $("loadMediaBtn").onclick = () => {
@@ -4087,6 +4376,8 @@
     if ($("mediaUrlInput")) $("mediaUrlInput").addEventListener("input", (e) => {
       clearTimeout(ytSuggestTimer);
       const val = e.target.value;
+      state.sourceInputDrafts[state.activeSource] = val;
+      updateClearInputBtnUI();
       ytSuggestTimer = setTimeout(() => fetchYouTubeSuggestions(val), 220);
     });
 
@@ -4325,9 +4616,19 @@
       const isDirect = isDirectVideoUrl(state.currentMedia.url);
       const isEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source) && !isDirect;
       if (isEmbed) {
-        broadcastEvent({ type: "playback", action: "reloadEmbed", media: sanitizeMediaForSync(state.currentMedia) });
-        loadMedia(state.currentMedia, false, false);
-        showToast("Reloaded & synced Drive/Embed video for all viewers");
+        const curT = getCurrentPlaybackTime();
+        const isPlay = !!(state.embedSyncState && state.embedSyncState.playing);
+        suppressSyncFor(900);
+        seekAndPlay(curT, isPlay, true, true);
+        broadcastEvent({
+          type: "playback",
+          action: isPlay ? "play" : "pause",
+          media: sanitizeMediaForSync(state.currentMedia),
+          time: curT,
+          playing: isPlay,
+          duration: getCurrentMediaDuration()
+        });
+        showToast(`Synced Drive/Embed viewers to ${formatTime(curT)}`);
         return;
       }
       const t = getCurrentPlaybackTime();
@@ -4774,17 +5075,18 @@
       }
       const clockEl = $("roomClockDisplay");
       if (clockEl) {
-        const isDirect = state.currentMedia && isDirectVideoUrl(state.currentMedia.url);
-        const isEmbed = state.currentMedia && ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source) && !isDirect;
-        const nextClock = isEmbed ? "DRIVE" : formatTime(getCurrentPlaybackTime());
+        const nextClock = formatTime(getCurrentPlaybackTime());
         if (nextClock !== state.lastClockText) {
           state.lastClockText = nextClock;
           clockEl.textContent = nextClock;
         }
       }
+      if (state.currentMedia) {
+        syncSeekSliderUI();
+      }
       state.sessionSeconds += 1;
-      // Periodic 10s playback sync heartbeat (keeps late joiners & buffering devices locked)
-      if (state.sessionSeconds % 10 === 0 && state.currentMedia && !isSyncSuppressed()) {
+      // Periodic 4s playback sync heartbeat (keeps all devices tightly aligned with minimal drift)
+      if (state.sessionSeconds % 4 === 0 && state.currentMedia && !isSyncSuppressed()) {
         if (!state.hostLocked || state.user.isBoss) {
           let isPlayingNow = false;
           if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {

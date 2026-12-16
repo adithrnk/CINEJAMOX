@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.12.0" />
+  <link rel="stylesheet" href="styles.css?v=3.13.0" />
 </head>
 <body data-theme="netflix-red">
   <!-- Cinematic Splash Screen -->
@@ -147,6 +147,7 @@
             <button class="source-tab" data-source="terabox">Terabox</button>
             <button class="source-tab" data-source="jiohotstar">JioHotstar</button>
             <button class="source-tab" data-source="mxplayer">MX Player</button>
+            <button class="source-tab" data-source="netmirror">NetMirror</button>
           </div>
           <div class="source-tools">
             <button id="ytAccountBtn" class="btn btn-ghost btn-xs" title="Connect YouTube / Google Account">YT Account</button>
@@ -159,6 +160,7 @@
           <div id="urlSourceControls" class="input-row">
             <div class="search-input-wrap">
               <input type="text" id="mediaUrlInput" placeholder="Search YouTube or paste URL / Google Drive link..." autocomplete="off" />
+              <button type="button" id="clearMediaInputBtn" class="input-clear-btn hidden" title="Clear input" aria-label="Clear input">✕</button>
               <!-- Live YouTube Search Suggestions Dropdown -->
               <div id="ytSuggestions" class="yt-suggestions hidden" role="listbox"></div>
             </div>
@@ -182,6 +184,37 @@
             <button type="button" id="closeYtResultsBtn" class="btn btn-ghost btn-xs">✕ Close</button>
           </div>
           <div id="ytSearchResults" class="yt-results hidden"></div>
+
+          <!-- Interactive NetMirror In-Panel Browser & Sync Launcher -->
+          <div id="netmirrorPanel" class="netmirror-panel hidden">
+            <div class="netmirror-toolbar">
+              <div class="netmirror-brand-group">
+                <span class="source-badge">NETMIRROR</span>
+                <select id="netmirrorMirrorSelect" class="select-input netmirror-select" title="Select NetMirror Domain">
+                  <option value="https://netmirror.movie/" selected>netmirror.movie (Official Active)</option>
+                  <option value="https://netmirror.ltd/">netmirror.ltd (Alt Mirror)</option>
+                </select>
+              </div>
+              <div class="netmirror-actions">
+                <button type="button" id="nmHomeBtn" class="btn btn-ghost btn-xs" title="NetMirror Home">🏠 Home</button>
+                <button type="button" id="nmLoginBtn" class="btn btn-primary btn-xs" title="Sign in to NetMirror">🔐 Login</button>
+                <button type="button" id="nmReloadBtn" class="btn btn-ghost btn-xs" title="Reload NetMirror">↻ Reload</button>
+                <button type="button" id="nmExpandBtn" class="btn btn-ghost btn-xs" title="Expand / Compact Panel">⇕ Expand</button>
+              </div>
+            </div>
+            <div class="netmirror-frame-wrap" id="netmirrorFrameWrap">
+              <iframe
+                id="netmirrorBrowserFrame"
+                src="about:blank"
+                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                referrerpolicy="no-referrer"
+              ></iframe>
+            </div>
+            <div class="netmirror-footer-bar">
+              <span class="muted-text">Browse &amp; click any movie above, or paste a NetMirror movie/stream link in the bar above and tap <strong>▶ Load</strong> to sync with your room!</span>
+              <a id="nmOpenTabLink" href="https://netmirror.movie/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs">Open Full Tab ↗</a>
+            </div>
+          </div>
         </div>
 
         <!-- Now Playing Status Strip (Placed cleanly ABOVE the video frame so nothing overlaps the video) -->
@@ -202,7 +235,7 @@
           </div>
 
           <div id="iframePlayerWrap" class="player-frame hidden">
-            <iframe id="externalIframe" allowfullscreen webkitallowfullscreen mozallowfullscreen allow="autoplay; encrypted-media; picture-in-picture; fullscreen"></iframe>
+            <iframe id="externalIframe" allow="autoplay; encrypted-media; picture-in-picture"></iframe>
             <div id="ottFallbackBanner" class="ott-banner hidden">
               <p id="ottBannerMsg">Some OTT platforms block in-page embedding due to DRM. Launch synced companion tab if video doesn't appear.</p>
               <a id="ottExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open Companion Tab ↗</a>
@@ -220,6 +253,24 @@
               <button class="btn btn-primary btn-sm" id="quickDemoYtBtn">▶ Play Sample Trailer</button>
             </div>
           </div>
+        </div>
+
+        <!-- Working Cinema SeekBar Slider (Works Without Fullscreen Across YouTube, Google Drive, Local & NetMirror) -->
+        <div id="cinemaSeekDock" class="cinema-seek-dock">
+          <button type="button" id="seekBack10Btn" class="btn btn-ghost btn-xs seek-step-btn" title="Backward 10s">-10s</button>
+          <span id="seekCurrentTime" class="seek-time-label">00:00</span>
+          <div class="seek-range-wrap">
+            <input type="range" id="cinemaSeekSlider" class="cinema-seek-slider" min="0" max="1000" value="0" step="1" aria-label="Video Seek Slider" />
+          </div>
+          <span id="seekTotalTime" class="seek-time-label">00:00</span>
+          <button type="button" id="seekFwd10Btn" class="btn btn-ghost btn-xs seek-step-btn" title="Forward 10s">+10s</button>
+          <select id="embedDurationSelect" class="select-input embed-duration-select hidden" title="Movie Length for Drive/Embed Slider">
+            <option value="3600">1h 00m</option>
+            <option value="5400">1h 30m</option>
+            <option value="7200">2h 00m</option>
+            <option value="9000" selected>2h 30m</option>
+            <option value="10800">3h 00m</option>
+          </select>
         </div>
 
         <!-- Master Sync Transport Bar (Upcoming Queue integrated cleanly inside bar) -->
@@ -633,7 +684,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span class="count-badge">v3.12</span>
+            <span class="count-badge">v3.13</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -659,7 +710,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
-  <script src="config.js?v=3.12.0" defer></script>
-  <script src="app.js?v=3.12.0" defer></script>
+  <script src="config.js?v=3.13.0" defer></script>
+  <script src="app.js?v=3.13.0" defer></script>
 </body>
 </html>

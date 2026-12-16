@@ -3294,3 +3294,253 @@ body.android-lite .chat-messages {
     font-size: 0.66rem;
   }
 }
+
+
+/* =========================================================
+   v3.13 WORKING CINEMA SEEKBAR SLIDER, NETMIRROR PORTAL,
+   PER-TAB INPUT CLEAR & ANDROID FULLSCREEN HUD PARITY
+   ========================================================= */
+
+/* Clear button inside search/URL input */
+.search-input-wrap input {
+  padding-right: 34px;
+}
+
+.input-clear-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 4;
+}
+
+.input-clear-btn:hover {
+  background: var(--accent);
+}
+
+/* Working Cinema SeekBar Slider Dock */
+.cinema-seek-dock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  background: rgba(15, 15, 22, 0.94);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.seek-step-btn {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.seek-time-label {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #e5e7eb;
+  min-width: 44px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.seek-range-wrap {
+  flex: 1;
+  min-width: 80px;
+  display: flex;
+  align-items: center;
+}
+
+.cinema-seek-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  outline: none;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+}
+
+.cinema-seek-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 10px var(--accent-glow);
+  cursor: pointer;
+}
+
+.cinema-seek-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 10px var(--accent-glow);
+  cursor: pointer;
+}
+
+.embed-duration-select {
+  width: auto !important;
+  height: 26px;
+  padding: 0 6px !important;
+  font-size: 0.7rem !important;
+  border-radius: 7px !important;
+  flex-shrink: 0;
+}
+
+/* Interactive NetMirror In-Panel Portal */
+.netmirror-panel {
+  margin-top: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: #0a0a0f;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.netmirror-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(22, 22, 32, 0.96);
+  border-bottom: 1px solid var(--border);
+}
+
+.netmirror-brand-group,
+.netmirror-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.netmirror-select {
+  width: auto !important;
+  height: 28px;
+  padding: 0 8px !important;
+  font-size: 0.74rem !important;
+}
+
+.netmirror-frame-wrap {
+  position: relative;
+  width: 100%;
+  height: 400px;
+  background: #000;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  transition: height 0.25s ease;
+}
+
+.netmirror-frame-wrap.is-expanded {
+  height: 68vh;
+}
+
+.netmirror-frame-wrap iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.netmirror-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  background: rgba(16, 16, 23, 0.96);
+  border-top: 1px solid var(--border);
+}
+
+/* Android & Cross-Device Fullscreen Top-Layer Parity */
+.player-stage.is-fullscreen,
+.player-stage:fullscreen,
+.player-stage:-webkit-full-screen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  padding-top: 0 !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  z-index: 2147483600 !important;
+  background: #000 !important;
+}
+
+.player-stage.is-fullscreen .player-frame {
+  z-index: 1;
+}
+
+.exit-fullscreen-btn {
+  z-index: 2147483646 !important;
+  transform: translateZ(0);
+}
+
+.fs-chat-overlay {
+  z-index: 2147483644 !important;
+  transform: translateZ(0);
+}
+
+.fs-controls-cluster {
+  z-index: 2147483646 !important;
+  transform: translateZ(0);
+}
+
+.fs-chat-input-bar {
+  z-index: 2147483647 !important;
+  transform: translateX(-50%) translateZ(0);
+}
+
+body.android-lite .exit-fullscreen-btn,
+body.android-lite .fs-ctrl-pill,
+body.android-lite .fs-chat-input-bar,
+body.android-lite .fs-chat-slide-item {
+  background: rgba(12, 12, 18, 0.92) !important;
+}
+
+@media (max-width: 720px) {
+  .cinema-seek-dock {
+    padding: 6px 8px;
+    gap: 5px;
+  }
+  .seek-time-label {
+    min-width: 38px;
+    font-size: 0.67rem;
+  }
+  .seek-step-btn {
+    padding: 0 6px;
+    font-size: 0.66rem;
+  }
+  .netmirror-frame-wrap {
+    height: 320px;
+  }
+}

@@ -1,20 +1,25 @@
 /**
- * CINEJAMOX Configuration File
+ * CINEJAMOX Configuration File (v4.1.0 Pro)
  * -----------------------------------------------------------
- * 1. Works immediately out-of-the-box in Local/Demo Sync mode
- *    (multi-tab BroadcastChannel + localStorage) for testing.
- * 2. Paste your Firebase & Google Cloud Console credentials
- *    below to enable real multi-device sync, Google Sign-In,
- *    WebRTC voice signaling, and cloud admin insights.
+ * Update `releaseUpdate` whenever you push a new build to GitHub.
+ * JAMOX AI will automatically notify all visitors in the Updates Bell
+ * and trigger browser notifications if allowed!
  */
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "3.23.0",
+  version: "4.1.0",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
-  // Owner / Admin emails that automatically receive the Crown + BOSS badge and Admin Panel
+  // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
+  releaseUpdate: {
+    version: "4.1.0",
+    title: "CINEJAMOX v4.1 Pro Update Live",
+    highlights: "Instant zero-delay Play/Pause sync, Low-Network & Data-Saver Engine, 10 Liquid Gradients, 8 Pro Background Motions, permanent custom profile photos, golden SVG BOSS Crown, and Browser Notifications."
+  },
+
+  // Owner / Admin emails that automatically receive the SVG Crown + BOSS badge and Admin Panel
   bossEmails: [
     "adithrnk@gmail.com"
   ],
@@ -32,10 +37,10 @@ window.CINEJAMOX_CONFIG = {
     measurementId: "G-JB2GE031G6"
   },
 
-  // Google Cloud Console OAuth / API Keys (Optional enhancements)
+  // Google Cloud Console OAuth / API Keys
   googleConsole: {
-    youtubeDataApiKey: "AIzaSyDS_Hb225LD7LdUDtZ82vbrV7iMyTKBa68", // Enables live YouTube search results inside the room
-    geminiApiKey: "AIzaSyDoER_XSOD0MhtM1oKAzTjl80JwrzDGfvs"       // Enables live Gemini responses in the built-in AI Chatbot
+    youtubeDataApiKey: "AIzaSyDS_Hb225LD7LdUDtZ82vbrV7iMyTKBa68",
+    geminiApiKey: "AIzaSyDoER_XSOD0MhtM1oKAzTjl80JwrzDGfvs"
   },
 
   // WebRTC ICE Servers for multi-device voice chat

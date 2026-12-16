@@ -1,7 +1,7 @@
 {
   "name": "CINEJAMOX \u2014 Watch Party",
   "short_name": "CINEJAMOX",
-  "description": "Netflix-inspired private watch party platform with synchronized playback, voice chat, episode playlists, and AI assistant.",
+  "description": "Private watch party platform with ultra-low-latency synchronized playback, WebRTC voice chat, liquid gradient themes, and JAMOX AI.",
   "start_url": "./index.html",
   "display": "standalone",
   "orientation": "any",

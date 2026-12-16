@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.23.0";
+  const APP_BUILD_VERSION = "4.1.0";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -289,12 +289,14 @@
     settings: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
     santaHead: `<svg class="festive-svg santa-svg" viewBox="0 0 36 36" aria-hidden="true"><path d="M7 15 C8 7, 22 4, 29 11 L26 16 L7 16 Z" fill="#e50914"/><circle cx="30" cy="11.5" r="2.6" fill="#ffffff"/><rect x="6" y="14" width="22" height="4" rx="2" fill="#ffffff"/><circle cx="17" cy="21" r="7.5" fill="#ffd7ba"/><path d="M9.5 22 C10 29, 24 29, 24.5 22 C22 24, 19 23.5, 17 24.5 C15 23.5, 12 24, 9.5 22 Z" fill="#ffffff"/><circle cx="14.5" cy="19.5" r="1" fill="#1f2937"/><circle cx="19.5" cy="19.5" r="1" fill="#1f2937"/><circle cx="17" cy="21.5" r="1.3" fill="#f87171"/></svg>`,
     xmasTree: `<svg class="festive-svg tree-svg" viewBox="0 0 36 36" aria-hidden="true"><polygon points="18,3 20,8 25,8 21,11 22.5,16 18,13 13.5,16 15,11 11,8 16,8" fill="#fbbf24"/><polygon points="18,9 9,20 27,20" fill="#16a34a"/><polygon points="18,15 7,27 29,27" fill="#15803d"/><rect x="15.5" y="27" width="5" height="5" rx="1" fill="#92400e"/><circle cx="15" cy="18" r="1.2" fill="#ef4444"/><circle cx="21" cy="22" r="1.2" fill="#fbbf24"/><circle cx="13" cy="24" r="1.2" fill="#38bdf8"/></svg>`,
+    bossCrown: `<svg class="boss-crown-svg" viewBox="0 0 32 22" aria-hidden="true"><defs><linearGradient id="cjxGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><path d="M3 18L1 6l7.5 5L16 2l7.5 9L31 6l-2 12H3z" fill="url(#cjxGoldGrad)" stroke="#fef9c3" stroke-width="1.1" stroke-linejoin="round"/><rect x="3" y="18" width="26" height="3" rx="1.5" fill="#fbbf24"/></svg>`,
     santaCap: `<svg class="santa-cap-svg" viewBox="0 0 32 24" aria-hidden="true"><path d="M4 17 C6 6, 20 2, 28 9 L24 16 L4 18 Z" fill="#e50914"/><circle cx="28.5" cy="9.5" r="2.7" fill="#ffffff"/><rect x="3" y="15.5" width="22" height="4.2" rx="2.1" fill="#ffffff"/></svg>`
   };
 
   // ---------- Application State ----------
   const state = {
     clientId: CLIENT_ID,
+    serverTimeOffset: 0,
     roomCode: "",
     roomDbKey: "",
     roomJoinedViaLink: false,
@@ -310,8 +312,7 @@
       local: "",
       terabox: "",
       jiohotstar: "",
-      mxplayer: "",
-      netmirror: ""
+      mxplayer: ""
     },
     tabMediaStates: {
       youtube: null,
@@ -319,8 +320,7 @@
       local: null,
       terabox: null,
       jiohotstar: null,
-      mxplayer: null,
-      netmirror: null
+      mxplayer: null
     },
     tabQueues: {
       youtube: [],
@@ -328,8 +328,7 @@
       local: [],
       terabox: [],
       jiohotstar: [],
-      mxplayer: [],
-      netmirror: []
+      mxplayer: []
     },
     hlsInstance: null,
     embedSyncState: {
@@ -434,6 +433,31 @@
 
   function saveLS(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
+  }
+
+
+  function getCustomAvatarStorageKey(email, uid) {
+    const id = (email && email.includes("@") && email !== "guest@local") ? email.toLowerCase().trim() : (uid || "guest");
+    return "cjx_perm_avatar_" + id.replace(/[^a-z0-9@._-]/gi, "_");
+  }
+
+  function loadPermanentAvatar(email, uid) {
+    try {
+      const byKey = localStorage.getItem(getCustomAvatarStorageKey(email, uid));
+      if (byKey) return byKey;
+    } catch {}
+    return "";
+  }
+
+  function savePermanentAvatar(email, uid, avatarData) {
+    if (!avatarData || avatarData === "assets/icon.svg") return;
+    try {
+      localStorage.setItem(getCustomAvatarStorageKey(email, uid), avatarData);
+    } catch {}
+    if (state.firebaseActive && state.db && email && email.includes("@")) {
+      const safeKey = email.toLowerCase().trim().replace(/[.#$\[\]\/]/g, "_");
+      state.db.ref(`global/userProfiles/${safeKey}/customAvatar`).set(avatarData).catch(() => {});
+    }
   }
 
   function isBossEmail(email) {
@@ -578,7 +602,10 @@
 
   function renderAvatarHtml(avatarUrl, isBoss, sizeClass = "avatar-sm", extraClass = "") {
     const safeSrc = escapeHtml(avatarUrl || "assets/icon.svg");
-    const showCap = !isBoss && isChristmasSeasonActive();
+    if (isBoss) {
+      return `<span class="avatar-cap-wrap ${sizeClass}-wrap ${extraClass}"><img src="${safeSrc}" alt="" class="${sizeClass}" />${ICONS.bossCrown}</span>`;
+    }
+    const showCap = isChristmasSeasonActive();
     if (!showCap) {
       return `<img src="${safeSrc}" alt="" class="${sizeClass} ${extraClass}" />`;
     }
@@ -620,6 +647,10 @@
       };
       reader.readAsDataURL(file);
     });
+  }
+
+  function serverNow() {
+    return Date.now() + (state.serverTimeOffset || 0);
   }
 
   function isSyncSuppressed() {
@@ -719,7 +750,7 @@
     const hasMediaInTab = !!(state.currentMedia && state.currentMedia.source === src);
     const isDirect = hasMediaInTab && state.currentMedia.url && isDirectVideoUrl(state.currentMedia.url);
     const isGdrive = src === "gdrive" && hasMediaInTab && !isDirect;
-    const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer", "netmirror"].includes(src) && hasMediaInTab && !isDirect;
+    const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(src) && hasMediaInTab && !isDirect;
     const stage = $("playerStage");
     const transportBar = document.querySelector(".transport-bar");
     const playBtn = $("syncPlayBtn");
@@ -1075,7 +1106,24 @@
               state.user.uid = fbUser.uid;
               state.user.name = fbUser.displayName || state.user.name;
               state.user.email = fbUser.email || "";
-              if (fbUser.photoURL) state.user.avatar = fbUser.photoURL;
+              const savedCustom = loadPermanentAvatar(fbUser.email, fbUser.uid);
+              if (savedCustom) {
+                state.user.avatar = savedCustom;
+              } else if (fbUser.photoURL && (!state.user.avatar || state.user.avatar === "assets/icon.svg")) {
+                state.user.avatar = fbUser.photoURL;
+              }
+              if (state.firebaseActive && state.db && fbUser.email) {
+                const safeEmailKey = fbUser.email.toLowerCase().trim().replace(/[.#$\[\]\/]/g, "_");
+                state.db.ref(`global/userProfiles/${safeEmailKey}/customAvatar`).once("value").then((snap) => {
+                  const cloudAvatar = snap.val();
+                  if (cloudAvatar) {
+                    state.user.avatar = cloudAvatar;
+                    savePermanentAvatar(fbUser.email, fbUser.uid, cloudAvatar);
+                    persistUserProfile();
+                    syncPresenceToRoom();
+                  }
+                }).catch(() => {});
+              }
               state.user.isBoss = isBossEmail(state.user.email);
               persistUserProfile();
               syncPresenceToRoom();
@@ -1087,6 +1135,9 @@
           try {
             state.db = firebase.database();
             state.firebaseActive = true;
+            state.db.ref(".info/serverTimeOffset").on("value", (snap) => {
+              state.serverTimeOffset = Number(snap.val() || 0);
+            });
             bindFirebaseRoomListeners();
             bindGlobalAdminListeners();
             syncGlobalAccountStatus();
@@ -1370,19 +1421,18 @@
     if (!state.firebaseActive || !state.db || state.globalListenersBound) return;
     state.globalListenersBound = true;
 
-    const MAINT_RESET_EPOCH = 1797425861558;
     const handleMaintSnap = (snap) => {
       const m = snap.val();
       if (!m) return;
-      if (m.enabled && (!m.updatedAt || Number(m.updatedAt) < MAINT_RESET_EPOCH)) {
-        state.maintenanceMode = false;
-        applyMaintenanceOverlay();
-        const resetPayload = { enabled: false, updatedBy: "v3.21.0-reset", updatedAt: Date.now() };
-        state.db.ref("global/maintenance").set(resetPayload).catch(() => {});
-        state.db.ref("rooms/__site_global__/maintenance").set(resetPayload).catch(() => {});
-        return;
-      }
+      const prevMaint = state.maintenanceMode;
       state.maintenanceMode = !!(m && m.enabled);
+      try { localStorage.setItem("cjx_maint_cache", state.maintenanceMode ? "1" : "0"); } catch {}
+      if (prevMaint !== state.maintenanceMode) {
+        sendBrowserNotification(
+          state.maintenanceMode ? "CINEJAMOX Maintenance Started" : "CINEJAMOX is Back Live!",
+          state.maintenanceMode ? "The site is currently under maintenance. We will notify you when it is back." : "Maintenance is complete. You can resume watching now!"
+        );
+      }
       applyMaintenanceOverlay();
       const sw = $("adminMaintenanceToggle");
       if (sw) {
@@ -1425,6 +1475,7 @@
 
       if (hasNew) {
         renderNotifications();
+      checkAutoReleaseBroadcast();
       }
     };
 
@@ -1472,11 +1523,14 @@
 
     const isBossAccount = !!(state.user && (state.user.isBoss || isBossEmail(state.user.email)));
 
+    try { localStorage.setItem("cjx_maint_cache", state.maintenanceMode ? "1" : "0"); } catch {}
     if (state.maintenanceMode) {
       if (isBossAccount) {
+        document.documentElement.classList.remove("maint-boot-lock");
         overlay.classList.add("hidden");
         bossBanner.classList.remove("hidden");
       } else {
+        document.documentElement.classList.add("maint-boot-lock");
         overlay.classList.remove("hidden");
         bossBanner.classList.add("hidden");
         // Exit fullscreen & pause active media for non-boss viewers
@@ -1487,6 +1541,7 @@
         try { $("localVideoPlayer")?.pause(); } catch {}
       }
     } else {
+      document.documentElement.classList.remove("maint-boot-lock");
       overlay.classList.add("hidden");
       bossBanner.classList.add("hidden");
     }
@@ -1938,7 +1993,7 @@
       sender: state.user.uid,
       senderName: state.user.name,
       clientId: state.clientId,
-      ts: Date.now()
+      ts: serverNow()
     };
 
     if (payload.type === "playback" && !packet.media && state.currentMedia) {
@@ -2215,7 +2270,7 @@
 
     pill.innerHTML = `
       ${renderAvatarHtml(msg.avatar, !!msg.isBoss, "fs-chat-avatar")}
-      <span class="fs-chat-name">${escapeHtml(msg.name || "Guest")}${msg.isBoss ? " 👑" : ""}:</span>
+      <span class="fs-chat-name">${escapeHtml(msg.name || "Guest")}${msg.isBoss ? ` <span class="boss-pill">BOSS</span>` : ""}:</span>
       <span class="fs-chat-text">${escapeHtml(msg.text || "")}</span>
     `;
 
@@ -2320,7 +2375,6 @@
     if (/(?:terabox\.com|1024terabox\.com|teraboxapp\.com|freeterabox\.com|momerybox\.com|nephobox\.com)/i.test(val)) return "terabox";
     if (/(?:jiohotstar\.com|hotstar\.com)/i.test(val)) return "jiohotstar";
     if (/mxplayer\.in/i.test(val)) return "mxplayer";
-    if (/(?:netmirror\.[a-z0-9.-]+|net20\.cc|netfree2?\.cc)/i.test(val)) return "netmirror";
     return fallbackSource;
   }
 
@@ -2382,8 +2436,7 @@
       local: { badge: "LOCAL (3GB)", desc: "Choose an MP4/WebM file (up to 3 GB) above to watch in sync.", showDemo: false },
       terabox: { badge: "TERABOX", desc: "Paste a Terabox video link above and tap Load.", showDemo: false },
       jiohotstar: { badge: "JIOHOTSTAR", desc: "Paste a JioHotstar watch URL above and tap Load.", showDemo: false },
-      mxplayer: { badge: "MX PLAYER", desc: "Paste an MX Player video URL above and tap Load.", showDemo: false },
-      netmirror: { badge: "NETMIRROR", desc: "Paste a NetMirror video or movie link above and tap Load.", showDemo: false }
+      mxplayer: { badge: "MX PLAYER", desc: "Paste an MX Player video URL above and tap Load.", showDemo: false }
     };
     const info = labels[source] || { badge: source.toUpperCase(), desc: "Select or load a video to start watching.", showDemo: false };
 
@@ -2457,8 +2510,7 @@
       gdrive: "Paste Google Drive movie link (drive.google.com/file/d/...)",
       terabox: "Paste Terabox share or stream URL...",
       jiohotstar: "Paste JioHotstar watch URL...",
-      mxplayer: "Paste MX Player video or episode URL...",
-      netmirror: "Paste Link (NetMirror movie or .m3u8/.mp4 URL)..."
+      mxplayer: "Paste MX Player video or episode URL..."
     };
     if (!isLocal && inp) {
       inp.placeholder = placeholders[source] || "Paste link...";
@@ -2542,7 +2594,7 @@
             localVid.muted = false;
             localVid.play().catch(() => {
               // Mobile/Safari autoplay fallback: start muted so video never stalls
-              suppressSyncFor(900);
+              suppressSyncFor(280);
               localVid.muted = true;
               localVid.play().then(() => {
                 showToast("Playing! Tap speaker icon on video for sound.");
@@ -2593,14 +2645,14 @@
       } else if (media.source === "terabox") {
         embedUrl = parseTeraboxEmbed(embedUrl);
         needsOttBanner = true;
-      } else if (["jiohotstar", "mxplayer", "netmirror"].includes(media.source)) {
+      } else if (["jiohotstar", "mxplayer"].includes(media.source)) {
         needsOttBanner = true;
       }
 
       if (extFrame) {
         extFrame.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
         extFrame.setAttribute("referrerpolicy", "no-referrer");
-        extFrame.setAttribute("scrolling", media.source === "netmirror" ? "yes" : "no");
+        extFrame.setAttribute("scrolling", "no");
         extFrame.src = embedUrl;
       }
 
@@ -2723,7 +2775,7 @@
 
     if (st === YT.PlayerState.PLAYING) {
       if (!canControlPlayback()) {
-        suppressSyncFor(900);
+        suppressSyncFor(280);
         try { state.ytPlayer.pauseVideo(); } catch {}
         return;
       }
@@ -2891,8 +2943,15 @@
 
     const isPlayingState = packet.action === "play" || (packet.action === "seek" && packet.playing === true) || (packet.action === "load" && packet.playing === true);
     const rawTime = typeof packet.time === "number" ? packet.time : 0;
-    const latencySec = isPlayingState && packet.ts ? Math.max(0, (Date.now() - packet.ts) / 1000) : 0;
+    const latencySec = isPlayingState && packet.ts ? Math.max(0, (serverNow() - packet.ts) / 1000) : 0;
     const targetTime = rawTime + (latencySec < 3600 ? latencySec : 0);
+
+    // Zero-stutter heartbeat guard: if this is a periodic heartbeat and we're already within 0.40s, skip seek!
+    if (packet.isHeartbeat && state.currentMedia && !packet.mediaChanged) {
+      const localCur = getCurrentPlaybackTime();
+      const drift = Math.abs(localCur - targetTime);
+      if (drift < 0.35) return;
+    }
 
     if (typeof packet.duration === "number" && packet.duration > 0 && state.embedSyncState) {
       state.embedSyncState.duration = packet.duration;
@@ -2900,7 +2959,7 @@
       if (sel) sel.value = String(packet.duration);
     }
 
-    suppressSyncFor(900);
+    suppressSyncFor(280);
 
     const incomingMedia = packet.media;
     const mediaMismatch = incomingMedia && (
@@ -3015,8 +3074,15 @@
     if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
       const v = $("localVideoPlayer");
       if (!v) return false;
-      if (typeof time === "number" && time >= 0 && (forceSeek || Math.abs(v.currentTime - time) > 0.3)) {
-        v.currentTime = time;
+      if (typeof time === "number" && time >= 0) {
+        const diff = time - (v.currentTime || 0);
+        if (forceSeek || Math.abs(diff) > 0.85) {
+          v.playbackRate = 1.0;
+          v.currentTime = time;
+        } else if (play && Math.abs(diff) > 0.22) {
+          v.playbackRate = diff > 0 ? 1.08 : 0.92;
+          setTimeout(() => { try { v.playbackRate = 1.0; } catch {} }, 1400);
+        }
       }
       if (play) {
         v.play().catch(() => {
@@ -3488,7 +3554,7 @@
           <div style="min-width:0">
             <div class="participant-name">
               ${escapeHtml(p.name)}
-              ${p.isBoss ? `<span class="boss-pill">👑 BOSS</span>` : ""}
+              ${p.isBoss ? `<span class="boss-pill">BOSS</span>` : ""}
             </div>
             <div class="participant-bio">${escapeHtml(p.bio || "")}</div>
           </div>
@@ -3538,7 +3604,7 @@
         <div class="chat-bubble">
           <div class="chat-meta">
             <strong>${escapeHtml(m.name)}</strong>
-            ${m.isBoss ? `<span class="boss-pill">👑 BOSS</span>` : ""}
+            ${m.isBoss ? `<span class="boss-pill">BOSS</span>` : ""}
             <span class="chat-time">${escapeHtml(m.time || "")}</span>
           </div>
           <div class="chat-text">${escapeHtml(m.text)}</div>
@@ -3715,10 +3781,17 @@
     if ($("profileBioInput")) $("profileBioInput").value = state.user.bio || "";
 
     const showUserCap = !state.user.isBoss && isChristmasSeasonActive();
+    const showBossCrown = !!state.user.isBoss;
     const navWrap = $("navAvatarCapWrap");
-    if (navWrap) navWrap.classList.toggle("cap-hidden", !showUserCap);
+    if (navWrap) {
+      navWrap.classList.toggle("cap-hidden", !showUserCap);
+      navWrap.classList.toggle("crown-hidden", !showBossCrown);
+    }
     const prevWrap = $("profilePreviewCapWrap");
-    if (prevWrap) prevWrap.classList.toggle("cap-hidden", !showUserCap);
+    if (prevWrap) {
+      prevWrap.classList.toggle("cap-hidden", !showUserCap);
+      prevWrap.classList.toggle("crown-hidden", !showBossCrown);
+    }
 
     if (state.user.isBoss) {
       $("navBossTag")?.classList.remove("hidden");
@@ -3977,7 +4050,7 @@
             <div class="account-row">
               <div>
                 <span class="status-dot ${u.online ? "is-online" : "is-offline"}"></span>
-                <strong>${escapeHtml(u.name)}</strong> ${u.isBoss ? `<span class="boss-pill">👑 BOSS</span>` : ""}
+                <strong>${escapeHtml(u.name)}</strong> ${u.isBoss ? `<span class="boss-pill">BOSS</span>` : ""}
                 <div class="muted-text">${escapeHtml(u.email)} • ${formatWatchTimeDetailed(u.watchSeconds)} watched • Room ${escapeHtml(u.roomCode || "-")}</div>
               </div>
               <span class="status-pill ${u.online ? "online" : "offline"}">${u.online ? "Online" : "Offline"}</span>
@@ -4077,6 +4150,28 @@
           <span class="nebula-orb o1"></span>
           <span class="nebula-orb o2"></span>
           <span class="nebula-orb o3"></span>
+        </div>
+        <div class="liquid-flow-stage">
+          <span class="liquid-blob b1"></span>
+          <span class="liquid-blob b2"></span>
+          <span class="liquid-blob b3"></span>
+        </div>
+        <div class="floating-bokeh-stage">
+          <span class="bokeh-orb k1"></span>
+          <span class="bokeh-orb k2"></span>
+          <span class="bokeh-orb k3"></span>
+          <span class="bokeh-orb k4"></span>
+        </div>
+        <div class="cyber-mesh-stage">
+          <div class="cyber-grid-plane"></div>
+        </div>
+        <div class="prism-sweep-stage">
+          <span class="prism-beam p1"></span>
+          <span class="prism-beam p2"></span>
+        </div>
+        <div class="starlight-drift-stage">
+          <div class="starlight-layer s1"></div>
+          <div class="starlight-layer s2"></div>
         </div>
       `;
       document.body.insertBefore(layer, document.body.firstChild);
@@ -4721,7 +4816,7 @@
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to play.");
       const t = getCurrentPlaybackTime();
-      suppressSyncFor(900);
+      suppressSyncFor(280);
       const handled = seekAndPlay(t, true, true, false);
       if (handled) {
         broadcastEvent({
@@ -4739,7 +4834,7 @@
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to pause.");
       const t = getCurrentPlaybackTime();
-      suppressSyncFor(900);
+      suppressSyncFor(280);
       const handled = seekAndPlay(t, false, true, false);
       if (handled) {
         broadcastEvent({
@@ -4757,11 +4852,11 @@
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("No active video to sync.");
       const isDirect = isDirectVideoUrl(state.currentMedia.url);
-      const isEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer", "netmirror"].includes(state.currentMedia.source) && !isDirect;
+      const isEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source) && !isDirect;
       if (isEmbed) {
         const curT = getCurrentPlaybackTime();
         const isPlay = !!(state.embedSyncState && state.embedSyncState.playing);
-        suppressSyncFor(900);
+        suppressSyncFor(280);
         seekAndPlay(curT, isPlay, true, true);
         broadcastEvent({
           type: "playback",
@@ -4781,7 +4876,7 @@
       } else if ($("localVideoPlayer")) {
         isPlayingNow = !$("localVideoPlayer").paused;
       }
-      suppressSyncFor(900);
+      suppressSyncFor(280);
       seekAndPlay(t, isPlayingNow, false, true);
       broadcastEvent({
         type: "playback",
@@ -4894,6 +4989,7 @@
       state.user.bio = $("profileBioInput").value.trim();
       const pastedUrl = $("profilePhotoUrl").value.trim();
       state.user.avatar = pastedUrl || $("profilePreviewImg").src;
+      savePermanentAvatar(state.user.email, state.user.uid, state.user.avatar);
       persistUserProfile();
       syncPresenceToRoom();
       $("profileModal").classList.add("hidden");
@@ -4963,7 +5059,17 @@
       "midnight-cyan": "#06b6d4",
       "royal-gold": "#f59e0b",
       "violet-pulse": "#a855f7",
-      "emerald-neon": "#10b981"
+      "emerald-neon": "#10b981",
+      "liquid-crimson": "#e50914",
+      "liquid-ocean": "#06b6d4",
+      "liquid-amethyst": "#a855f7",
+      "liquid-emerald": "#10b981",
+      "liquid-sunset": "#f59e0b",
+      "liquid-noir": "#6366f1",
+      "liquid-solar": "#f97316",
+      "liquid-arctic": "#38bdf8",
+      "liquid-rose": "#f43f5e",
+      "liquid-jade": "#059669"
     };
     let pendingPreset = document.body.getAttribute("data-theme") || "netflix-red";
     let pendingCustomAccent = loadLS("cjx_theme", {}).accent || "";
@@ -5112,8 +5218,12 @@
     };
 
     // Notifications Modal
+    if ($("allowBrowserNotifBtn")) $("allowBrowserNotifBtn").onclick = () => requestBrowserNotificationPermission();
+
     if ($("notifBtn")) $("notifBtn").onclick = () => {
+      updateBrowserNotifPromptUI();
       renderNotifications();
+      checkAutoReleaseBroadcast();
       $("notifModal").classList.remove("hidden");
     };
 
@@ -5121,6 +5231,7 @@
       state.notifications.forEach((n) => (n.read = true));
       saveLS("cjx_notifs", state.notifications);
       renderNotifications();
+      checkAutoReleaseBroadcast();
     };
 
     // BOSS Admin Console
@@ -5176,6 +5287,7 @@
       state.notifications.unshift({ id: notifId, text: fullText, time: timeStr, read: false });
       saveLS("cjx_notifs", state.notifications);
       renderNotifications();
+      checkAutoReleaseBroadcast();
 
       if (state.firebaseActive && state.db) {
         const notifData = {
@@ -5229,7 +5341,7 @@
       }
       state.sessionSeconds += 1;
       // Periodic 4s playback sync heartbeat (keeps all devices tightly aligned with minimal drift)
-      if (state.sessionSeconds % 4 === 0 && state.currentMedia && !isSyncSuppressed()) {
+      if (state.sessionSeconds % 3 === 0 && state.currentMedia && !isSyncSuppressed()) {
         if (!state.hostLocked || state.user.isBoss) {
           let isPlayingNow = false;
           if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
@@ -5244,7 +5356,8 @@
               action: "play",
               media: sanitizeMediaForSync(state.currentMedia),
               time: getCurrentPlaybackTime(),
-              playing: true
+              playing: true,
+              isHeartbeat: true
             });
           }
         }
@@ -5359,7 +5472,7 @@
       wrap.className = "avatar-cap-wrap avatar-sm-wrap";
       navAvatar.parentNode.insertBefore(wrap, navAvatar);
       wrap.appendChild(navAvatar);
-      wrap.insertAdjacentHTML("beforeend", ICONS.santaCap);
+      wrap.insertAdjacentHTML("beforeend", ICONS.santaCap + ICONS.bossCrown);
     }
 
     const prevImg = $("profilePreviewImg");
@@ -5369,7 +5482,7 @@
       wrap.className = "avatar-cap-wrap avatar-lg-wrap";
       prevImg.parentNode.insertBefore(wrap, prevImg);
       wrap.appendChild(prevImg);
-      wrap.insertAdjacentHTML("beforeend", ICONS.santaCap);
+      wrap.insertAdjacentHTML("beforeend", ICONS.santaCap + ICONS.bossCrown);
     }
 
     // 2. Enhance Profile Modal Photo Picker with clear "Choose from Gallery" button
@@ -5608,6 +5721,107 @@
     modal.classList.remove("hidden");
   }
 
+
+
+  // ---------- Browser Notification Engine (Chrome / Safari / Edge) ----------
+  function updateBrowserNotifPromptUI() {
+    const bar = $("browserNotifPromptBar");
+    if (!bar) return;
+    if (!("Notification" in window) || Notification.permission === "granted" || Notification.permission === "denied") {
+      bar.classList.add("hidden");
+    } else {
+      bar.classList.remove("hidden");
+    }
+  }
+
+  async function requestBrowserNotificationPermission() {
+    if (!("Notification" in window)) {
+      showToast("Browser notifications are not supported on this device.");
+      return;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      updateBrowserNotifPromptUI();
+      if (perm === "granted") {
+        showToast("Browser notifications enabled!");
+        sendBrowserNotification("CINEJAMOX Alerts Enabled", "You will now receive update and maintenance notifications automatically.");
+      }
+    } catch {}
+  }
+
+  function sendBrowserNotification(title, body) {
+    try {
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.ready.then((reg) => {
+          if (reg && typeof reg.showNotification === "function") {
+            reg.showNotification(title, { body, icon: "assets/icon.svg", badge: "assets/icon.svg", tag: "cjx-alert" });
+          } else {
+            new Notification(title, { body, icon: "assets/icon.svg" });
+          }
+        }).catch(() => {
+          try { new Notification(title, { body, icon: "assets/icon.svg" }); } catch {}
+        });
+      } else {
+        new Notification(title, { body, icon: "assets/icon.svg" });
+      }
+    } catch {}
+  }
+
+  // ---------- Adaptive Low-Network & Data-Saver Engine ----------
+  function evaluateNetworkConditions() {
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    const isSlow = !!(conn && (conn.saveData || ["slow-2g", "2g", "3g"].includes(conn.effectiveType)));
+    document.body.classList.toggle("low-network-mode", isSlow);
+    if (isSlow && state.ytPlayer && typeof state.ytPlayer.setPlaybackQuality === "function") {
+      try { state.ytPlayer.setPlaybackQuality("small"); } catch {}
+    }
+  }
+
+  function initAdaptiveNetworkEngine() {
+    evaluateNetworkConditions();
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn && typeof conn.addEventListener === "function") {
+      conn.addEventListener("change", evaluateNetworkConditions);
+    }
+    window.addEventListener("online", () => {
+      evaluateNetworkConditions();
+      showToast("Connection restored — Syncing room...");
+      if (state.currentMedia && state.currentMedia.source === "youtube" && state.ytPlayer?.playVideo) {
+        try {
+          if (state.currentMedia.playing) state.ytPlayer.playVideo();
+        } catch {}
+      }
+    });
+  }
+
+  // ---------- JAMOX AI Auto-Broadcast on GitHub Deploy ----------
+  function checkAutoReleaseBroadcast() {
+    try {
+      const rel = CFG.releaseUpdate;
+      if (!rel || !rel.version) return;
+      const lastVer = localStorage.getItem("cjx_last_announced_ver");
+      if (lastVer === rel.version) return;
+      localStorage.setItem("cjx_last_announced_ver", rel.version);
+
+      const notifId = "auto_rel_" + rel.version;
+      const msgText = `JAMOX AI • v${rel.version}: ${rel.title} — ${rel.highlights}`;
+      if (!state.notifications.some((n) => n.id === notifId)) {
+        state.notifications.unshift({
+          id: notifId,
+          text: msgText,
+          time: "New Update",
+          read: false
+        });
+        if (state.notifications.length > 35) state.notifications.length = 35;
+        saveLS("cjx_notifs", state.notifications);
+        renderNotifications();
+        showToast(`New Update v${rel.version} Live — Check Updates Bell`);
+        sendBrowserNotification(`CINEJAMOX v${rel.version} Update`, `${rel.title} — ${rel.highlights}`);
+      }
+    } catch {}
+  }
+
   // ---------- Bootstrap (Fault-Isolated & ReadyState-Safe) ----------
   let appInitialized = false;
   function init() {
@@ -5629,6 +5843,7 @@
     try { bindEvents(); } catch (e) { console.error("bindEvents error:", e); }
     try { injectDynamicAppUpgrades(); } catch (e) { console.error("injectDynamicAppUpgrades error:", e); }
     try { initLitePerformanceMode(); } catch (e) { console.error("initLitePerformanceMode error:", e); }
+    try { initAdaptiveNetworkEngine(); } catch (e) { console.error("initAdaptiveNetworkEngine error:", e); }
     try { loadSavedTheme(); } catch (e) { console.error("loadSavedTheme error:", e); }
     try { upgradeControlButtonsUI(); } catch (e) { console.error("upgradeControlButtonsUI error:", e); }
     try {
@@ -5637,6 +5852,7 @@
       refreshUserUI();
       renderQueue();
       renderNotifications();
+      checkAutoReleaseBroadcast();
     } catch (e) { console.error("UI init error:", e); }
     try { initSyncBackend(); } catch (e) { console.error("initSyncBackend error:", e); }
     try { startTimers(); } catch (e) { console.error("startTimers error:", e); }

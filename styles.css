@@ -3475,13 +3475,361 @@ body.android-lite .fs-chat-slide-item {
 
 
 /* =========================================================
-   v3.22 MINIMAL NETMIRROR PASTE-LINK MODE (Matches MX Player)
-   Hides any legacy NetMirror panels, modals, or extra buttons
+   v4.0 PRO: INSTANT MAINTENANCE BOOT LOCK, LIQUID GRADIENTS,
+   6 BACKGROUND MOTIONS & PRO SVG POLISH
    ========================================================= */
-#netmirrorPanel,
-#reopenNetMirrorBtn,
-#nmNextEpisodeBtn,
-#netmirrorLoginModal,
-#nmBackendModal {
+
+/* Instant Pre-Paint Maintenance Lock (Zero App/Splash Flash on Refresh) */
+html.maint-boot-lock #appShell,
+html.maint-boot-lock #splashScreen {
   display: none !important;
+}
+
+html.maint-boot-lock #maintenanceOverlay {
+  display: flex !important;
+}
+
+.maintenance-icon-svg {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  background: rgba(229, 9, 20, 0.14);
+  border: 1px solid rgba(229, 9, 20, 0.38);
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 28px var(--accent-glow);
+}
+
+.e2ee-lock-svg {
+  color: #34d399;
+  flex-shrink: 0;
+}
+
+/* Pro SVG Tool Buttons Alignment */
+.nav-tool-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+}
+
+.nav-tool-icon svg {
+  display: block;
+}
+
+/* 6 Animated Liquid Gradient Theme Presets */
+body[data-theme="liquid-crimson"]  { --accent: #e50914; --accent-hover: #ff2a36; --accent-glow: rgba(229,9,20,0.42); --grad-1: #e50914; --grad-2: #7c3aed; --grad-3: #1e1b4b; }
+body[data-theme="liquid-ocean"]    { --accent: #06b6d4; --accent-hover: #22d3ee; --accent-glow: rgba(6,182,212,0.42); --grad-1: #06b6d4; --grad-2: #2563eb; --grad-3: #0f172a; }
+body[data-theme="liquid-amethyst"] { --accent: #a855f7; --accent-hover: #c084fc; --accent-glow: rgba(168,85,247,0.42); --grad-1: #a855f7; --grad-2: #ec4899; --grad-3: #1e1033; }
+body[data-theme="liquid-emerald"]  { --accent: #10b981; --accent-hover: #34d399; --accent-glow: rgba(16,185,129,0.42); --grad-1: #10b981; --grad-2: #0ea5e9; --grad-3: #062822; }
+body[data-theme="liquid-sunset"]   { --accent: #f59e0b; --accent-hover: #fbbf24; --accent-glow: rgba(245,158,11,0.42); --grad-1: #f59e0b; --grad-2: #e11d48; --grad-3: #2a0a14; }
+body[data-theme="liquid-noir"]     { --accent: #6366f1; --accent-hover: #818cf8; --accent-glow: rgba(99,102,241,0.42); --grad-1: #6366f1; --grad-2: #14b8a6; --grad-3: #0b1024; }
+
+body[data-theme^="liquid-"] {
+  background-image:
+    radial-gradient(ellipse 80% 60% at 15% 15%, var(--grad-1), transparent 55%),
+    radial-gradient(ellipse 75% 55% at 85% 85%, var(--grad-2), transparent 55%),
+    linear-gradient(135deg, #06060a 0%, var(--grad-3) 50%, #06060a 100%),
+    var(--custom-bg);
+  background-size: 200% 200%;
+  animation: cjxLiquidBackdropShift 18s ease-in-out infinite alternate;
+}
+
+@keyframes cjxLiquidBackdropShift {
+  0%   { background-position: 0% 20%; }
+  50%  { background-position: 100% 80%; }
+  100% { background-position: 20% 0%; }
+}
+
+.swatch-grad::before {
+  background: var(--swatch);
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.2);
+}
+
+/* Motion Mode 4: Liquid Flow (Morphing Watery Gradient Blobs) */
+.liquid-flow-stage,
+.floating-bokeh-stage {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+  overflow: hidden;
+}
+
+body[data-motion="liquid-flow"] .liquid-flow-stage {
+  opacity: 1;
+}
+
+.liquid-blob {
+  position: absolute;
+  border-radius: 42% 58% 64% 36% / 48% 40% 60% 52%;
+  filter: blur(64px);
+  opacity: 0.34;
+  will-change: transform, border-radius;
+}
+
+.liquid-blob.b1 {
+  width: 55vmax;
+  height: 55vmax;
+  top: -15vmax;
+  left: -10vmax;
+  background: radial-gradient(circle, var(--grad-1, var(--accent)) 0%, transparent 72%);
+  animation: cjxLiquidMorph 14s ease-in-out infinite alternate;
+}
+
+.liquid-blob.b2 {
+  width: 52vmax;
+  height: 52vmax;
+  bottom: -18vmax;
+  right: -12vmax;
+  background: radial-gradient(circle, var(--grad-2, var(--accent)) 0%, transparent 72%);
+  animation: cjxLiquidMorphRev 17s ease-in-out infinite alternate;
+}
+
+.liquid-blob.b3 {
+  width: 38vmax;
+  height: 38vmax;
+  top: 30%;
+  left: 35%;
+  background: radial-gradient(circle, var(--accent) 0%, transparent 70%);
+  opacity: 0.22;
+  animation: cjxLiquidMorph 12s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes cjxLiquidMorph {
+  0%   { transform: translate(0, 0) rotate(0deg) scale(1); border-radius: 42% 58% 64% 36% / 48% 40% 60% 52%; }
+  50%  { transform: translate(6%, 8%) rotate(90deg) scale(1.12); border-radius: 62% 38% 46% 54% / 36% 62% 38% 64%; }
+  100% { transform: translate(-5%, -6%) rotate(180deg) scale(0.96); border-radius: 48% 52% 58% 42% / 55% 45% 55% 45%; }
+}
+
+@keyframes cjxLiquidMorphRev {
+  0%   { transform: translate(0, 0) rotate(0deg) scale(1.06); border-radius: 56% 44% 38% 62% / 60% 38% 62% 40%; }
+  50%  { transform: translate(-7%, -6%) rotate(-90deg) scale(0.94); border-radius: 38% 62% 54% 46% / 44% 56% 44% 56%; }
+  100% { transform: translate(6%, 5%) rotate(-180deg) scale(1.1); border-radius: 52% 48% 60% 40% / 50% 50% 50% 50%; }
+}
+
+/* Motion Mode 5: Floating Bokeh (Soft Cinema Light Orbs) */
+body[data-motion="floating-bokeh"] .floating-bokeh-stage {
+  opacity: 1;
+}
+
+.bokeh-orb {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--accent) 0%, transparent 70%);
+  filter: blur(18px);
+  opacity: 0.24;
+  will-change: transform;
+}
+
+.bokeh-orb.k1 { width: 220px; height: 220px; top: 12%; left: 14%; animation: cjxBokehFloat 11s ease-in-out infinite alternate; }
+.bokeh-orb.k2 { width: 160px; height: 160px; top: 62%; left: 22%; animation: cjxBokehFloat 14s ease-in-out infinite alternate-reverse; }
+.bokeh-orb.k3 { width: 260px; height: 260px; top: 24%; right: 12%; animation: cjxBokehFloat 13s ease-in-out infinite alternate; }
+.bokeh-orb.k4 { width: 180px; height: 180px; bottom: 10%; right: 26%; animation: cjxBokehFloat 10s ease-in-out infinite alternate-reverse; }
+
+@keyframes cjxBokehFloat {
+  0%   { transform: translate3d(0, 0, 0) scale(0.92); opacity: 0.18; }
+  100% { transform: translate3d(28px, -34px, 0) scale(1.16); opacity: 0.34; }
+}
+
+.motion-icon-svg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--accent);
+  margin-bottom: 3px;
+}
+
+.motion-option-btn.active .motion-icon-svg {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+
+/* =========================================================
+   v4.1 PRO: 4 NEW LIQUID GRADIENTS, 3 NEW MOTIONS (8 TOTAL),
+   GOLDEN SVG BOSS CROWN ON AVATAR & BROWSER NOTIF BAR
+   ========================================================= */
+
+/* 4 Additional Animated Liquid Gradients */
+body[data-theme="liquid-solar"]  { --accent: #f97316; --accent-hover: #fb923c; --accent-glow: rgba(249,115,22,0.44); --grad-1: #f97316; --grad-2: #eab308; --grad-3: #2a1205; }
+body[data-theme="liquid-arctic"] { --accent: #38bdf8; --accent-hover: #7dd3fc; --accent-glow: rgba(56,189,248,0.44); --grad-1: #38bdf8; --grad-2: #818cf8; --grad-3: #0b162c; }
+body[data-theme="liquid-rose"]   { --accent: #f43f5e; --accent-hover: #fb7185; --accent-glow: rgba(244,63,94,0.44);  --grad-1: #f43f5e; --grad-2: #c026d3; --grad-3: #240818; }
+body[data-theme="liquid-jade"]   { --accent: #059669; --accent-hover: #34d399; --accent-glow: rgba(5,150,105,0.44);  --grad-1: #059669; --grad-2: #14b8a6; --grad-3: #041f1a; }
+
+/* Motion 6: Cyber Mesh (Noticeable Moving Neon Perspective Grid) */
+.cyber-mesh-stage,
+.prism-sweep-stage,
+.starlight-drift-stage {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+  overflow: hidden;
+}
+
+body[data-motion="cyber-mesh"] .cyber-mesh-stage {
+  opacity: 1;
+}
+
+.cyber-grid-plane {
+  position: absolute;
+  inset: -40% -20%;
+  background-image:
+    linear-gradient(to right, var(--accent-glow) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--accent-glow) 1px, transparent 1px);
+  background-size: 56px 56px;
+  transform: perspective(520px) rotateX(58deg);
+  transform-origin: center 65%;
+  opacity: 0.42;
+  animation: cjxCyberGridMove 6s linear infinite;
+}
+
+@keyframes cjxCyberGridMove {
+  0%   { background-position: 0 0; }
+  100% { background-position: 0 56px; }
+}
+
+/* Motion 7: Prism Sweep (Rotating Diagonal Cinema Light Beams) */
+body[data-motion="prism-sweep"] .prism-sweep-stage {
+  opacity: 1;
+}
+
+.prism-beam {
+  position: absolute;
+  top: -30%;
+  width: 34vw;
+  height: 160%;
+  background: linear-gradient(90deg, transparent 0%, var(--accent-glow) 50%, transparent 100%);
+  filter: blur(36px);
+  opacity: 0.48;
+  will-change: transform;
+}
+
+.prism-beam.p1 {
+  left: -10%;
+  transform: rotate(22deg);
+  animation: cjxPrismSweep 9s ease-in-out infinite alternate;
+}
+
+.prism-beam.p2 {
+  right: -10%;
+  transform: rotate(-24deg);
+  opacity: 0.36;
+  animation: cjxPrismSweepRev 12s ease-in-out infinite alternate;
+}
+
+@keyframes cjxPrismSweep {
+  0%   { transform: translateX(-18vw) rotate(18deg); }
+  100% { transform: translateX(48vw) rotate(28deg); }
+}
+
+@keyframes cjxPrismSweepRev {
+  0%   { transform: translateX(18vw) rotate(-20deg); }
+  100% { transform: translateX(-46vw) rotate(-30deg); }
+}
+
+/* Motion 8: Starlight Drift (Multi-depth Glowing Particles) */
+body[data-motion="starlight-drift"] .starlight-drift-stage {
+  opacity: 1;
+}
+
+.starlight-layer {
+  position: absolute;
+  inset: -200px 0 0 0;
+  background-repeat: repeat;
+  will-change: transform;
+}
+
+.starlight-layer.s1 {
+  background-image:
+    radial-gradient(3px 3px at 40px 60px, var(--accent) 50%, transparent 100%),
+    radial-gradient(2.5px 2.5px at 140px 150px, #ffffff 50%, transparent 100%),
+    radial-gradient(3.5px 3.5px at 220px 80px, var(--accent) 50%, transparent 100%);
+  background-size: 260px 260px;
+  opacity: 0.65;
+  animation: cjxStarDriftUp 16s linear infinite;
+}
+
+.starlight-layer.s2 {
+  background-image:
+    radial-gradient(4px 4px at 90px 110px, var(--grad-2, var(--accent)) 50%, transparent 100%),
+    radial-gradient(2px 2px at 210px 210px, rgba(255,255,255,0.85) 50%, transparent 100%);
+  background-size: 320px 320px;
+  opacity: 0.5;
+  animation: cjxStarDriftUp 24s linear infinite;
+}
+
+@keyframes cjxStarDriftUp {
+  0%   { transform: translate3d(0, 200px, 0); }
+  100% { transform: translate3d(20px, -60px, 0); }
+}
+
+/* Golden SVG BOSS Crown Fitted Directly On Top of BOSS Avatar */
+.boss-crown-svg {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 15px;
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 2px 4px rgba(245, 158, 11, 0.65));
+}
+
+.avatar-lg-wrap .boss-crown-svg {
+  top: -18px;
+  width: 34px;
+  height: 24px;
+}
+
+.fs-chat-avatar-wrap .boss-crown-svg {
+  top: -9px;
+  width: 17px;
+  height: 12px;
+}
+
+.avatar-cap-wrap.crown-hidden .boss-crown-svg {
+  display: none;
+}
+
+/* Browser Notification Permission Bar inside Updates Modal */
+.browser-notif-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(229, 9, 20, 0.12);
+  border: 1px solid rgba(229, 9, 20, 0.35);
+}
+
+.browser-notif-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+}
+
+/* Low-Network Adaptive Mode (Runs cleanly even on 2G/3G or Data Saver) */
+body.low-network-mode .bg-motion-layer {
+  display: none !important;
+}
+
+body.low-network-mode .topbar,
+body.low-network-mode .source-input-panel,
+body.low-network-mode .chat-box,
+body.low-network-mode .modal-overlay {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }

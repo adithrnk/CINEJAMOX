@@ -15,16 +15,64 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.21.0" />
+  <link rel="stylesheet" href="styles.css?v=4.1.0" />
+
+  <!-- Instant Pre-Paint Maintenance Gate (Prevents App/Splash Flash on Refresh) -->
+  <script>
+    (function () {
+      try {
+        var bossEmail = "adithrnk@gmail.com";
+        var uRaw = localStorage.getItem("cjx_user");
+        var isBoss = false;
+        if (uRaw) {
+          var u = JSON.parse(uRaw);
+          if (u && u.email && u.email.toLowerCase().trim() === bossEmail) isBoss = true;
+        }
+        if (!isBoss && localStorage.getItem("cjx_maint_cache") === "1") {
+          document.documentElement.classList.add("maint-boot-lock");
+        }
+        if (!isBoss) {
+          fetch("https://jamoxcine-default-rtdb.firebaseio.com/global/maintenance.json?t=" + Date.now(), { cache: "no-store" })
+            .then(function (r) { return r.json(); })
+            .then(function (m) {
+              var on = !!(m && m.enabled === true);
+              localStorage.setItem("cjx_maint_cache", on ? "1" : "0");
+              if (on) {
+                document.documentElement.classList.add("maint-boot-lock");
+              } else {
+                document.documentElement.classList.remove("maint-boot-lock");
+              }
+            })
+            .catch(function () {});
+        }
+      } catch (e) {}
+    })();
+  </script>
 </head>
-<body data-theme="netflix-red">
+<body data-theme="netflix-red" data-motion="liquid-wave">
+  <!-- Instant Maintenance Overlay (Shown immediately on refresh when Maintenance is ON) -->
+  <div id="maintenanceOverlay" class="maintenance-overlay hidden" role="alertdialog" aria-modal="true" aria-label="Website Under Maintenance">
+    <div class="maintenance-card">
+      <div class="maintenance-icon-svg" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+        </svg>
+      </div>
+      <div class="maintenance-brand">CINEJAMOX</div>
+      <h2>Website Under Maintenance</h2>
+      <p>We are currently upgrading our servers for a faster, smoother experience. We will be back online shortly.</p>
+      <p class="maintenance-sub">സൈറ്റ് ഇപ്പോൾ മെയിന്റനൻസിലാണ്. ഉടൻ തന്നെ ശരിയാകുന്നതായിരിക്കും.</p>
+    </div>
+  </div>
+
   <!-- Cinematic Splash Screen -->
   <div id="splashScreen" class="splash-screen">
     <div class="splash-content">
       <div class="splash-logo">CINEJAMOX</div>
       <p class="splash-tagline">PRIVATE CINEMA • SYNCED EVERYWHERE</p>
       <button id="enterAppBtn" class="btn btn-primary btn-glow">
-        <span class="play-triangle">▶</span> Tap to Enter with Sound
+        <svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
+        <span>Tap to Enter with Sound</span>
       </button>
       <span class="splash-note">Audio unlock enabled for iPhone, iPad, Android, Mac &amp; Windows</span>
     </div>
@@ -38,7 +86,9 @@
           <span class="brand-mini">CINEJAMOX</span>
           <h2>Sign In to Your Cinema</h2>
         </div>
-        <button class="icon-btn close-modal" data-close="authModal" aria-label="Close">✕</button>
+        <button class="icon-btn close-modal" data-close="authModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div id="authLoggedInView" class="auth-body hidden">
         <div class="logged-in-summary">
@@ -46,7 +96,7 @@
           <div id="authSignedName" class="logged-in-name">Signed In</div>
           <div id="authSignedEmail" class="muted-text"></div>
         </div>
-        <button type="button" id="authModalLogoutBtn" class="btn btn-logout full-width" style="margin-top:14px;">🚪 Log Out</button>
+        <button type="button" id="authModalLogoutBtn" class="btn btn-logout full-width" style="margin-top:14px;">Log Out</button>
       </div>
       <div id="authSignedOutView" class="auth-body">
         <button id="googleSignInBtn" class="btn btn-google full-width">
@@ -75,7 +125,6 @@
             <button type="submit" class="btn btn-primary full-width">Sign In / Create Account</button>
           </div>
         </form>
-        
       </div>
     </div>
   </div>
@@ -88,57 +137,70 @@
         <div class="brand-logo" id="brandHomeBtn" title="CINEJAMOX Home">CINEJAMOX</div>
         <div class="room-pill" id="roomPill" title="Click to copy Encrypted Room ID">
           <span class="live-dot"></span>
-          <span class="e2ee-lock-mini" title="End-to-End Encrypted Room">🔒</span>
+          <svg class="e2ee-lock-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           <strong id="roomCodeText">CJX-XXXX-XXXX-XXXX</strong>
           <span class="copy-tag">COPY</span>
         </div>
-        <button id="exitRoomTopBtn" type="button" class="btn btn-exit-room btn-sm hidden" title="Exit & Permanently Disband Room (Creator Only)">🚪 Exit Room</button>
+        <button id="exitRoomTopBtn" type="button" class="btn btn-exit-room btn-sm hidden" title="Exit & Permanently Disband Room (Creator Only)">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Exit Room</span>
+        </button>
         <button id="joinRoomOpenBtn" class="btn btn-ghost btn-sm">Switch / Join Room</button>
       </div>
 
       <div class="topbar-right">
         <button id="installPwaBtn" class="btn btn-ghost btn-sm hidden" title="Install App">
-          ⬇ Install App
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Install</span>
         </button>
 
-        <button id="themeModalBtn" class="nav-tool-btn" title="Theme & Background Customization" aria-label="Customize Theme">
-          <span class="nav-tool-icon">🎨</span>
+        <button id="themeModalBtn" class="nav-tool-btn" title="Theme & Background Studio" aria-label="Customize Theme">
+          <span class="nav-tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+          </span>
           <span class="nav-tool-label">Customize</span>
         </button>
 
         <button id="aiBotBtn" class="nav-tool-btn" title="JAMOX AI Assistant" aria-label="AI Assistant">
-          <span class="nav-tool-icon">✨</span>
+          <span class="nav-tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
+          </span>
           <span class="nav-tool-label">AI Bot</span>
         </button>
 
         <button id="notifBtn" class="nav-tool-btn notif-btn" title="Updates & Notifications" aria-label="Notifications">
-          <span class="nav-tool-icon">🔔</span>
+          <span class="nav-tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          </span>
           <span class="nav-tool-label">Updates</span>
-          <span id="notifBadge" class="notif-badge">3</span>
+          <span id="notifBadge" class="notif-badge">1</span>
         </button>
 
-        <button id="settingsModalBtn" class="nav-tool-btn" title="Settings, Contact BOSS, App Info & Logout" aria-label="Settings">
-          <span class="nav-tool-icon">⚙️</span>
+        <button id="settingsModalBtn" class="nav-tool-btn" title="Settings, Contact BOSS & Logout" aria-label="Settings">
+          <span class="nav-tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </span>
           <span class="nav-tool-label">Settings</span>
         </button>
 
         <button id="adminPanelBtn" class="btn btn-boss btn-sm hidden" title="BOSS Admin Console">
-          👑 BOSS
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>
+          <span>BOSS</span>
         </button>
 
         <button id="profileTriggerBtn" class="user-chip" title="Edit Profile / Sign In">
           <img id="navUserAvatar" src="assets/icon.svg" alt="Avatar" class="avatar-sm" />
           <span id="navUserName">Guest</span>
-          <span id="navBossTag" class="boss-pill hidden">👑 BOSS</span>
+          <span id="navBossTag" class="boss-pill hidden">BOSS</span>
         </button>
       </div>
     </header>
 
     <!-- Main Content Workspace -->
     <main class="workspace">
-      <!-- Left: Player + Controls + Source Switcher + Queue -->
+      <!-- Left: Player + Controls + Source Switcher -->
       <section class="theater-column">
-        <!-- Source Selector Bar -->
+        <!-- Source Selector Bar (NetMirror Completely Removed) -->
         <div class="source-bar">
           <div class="source-tabs" role="tablist">
             <button class="source-tab active" data-source="youtube">YouTube</button>
@@ -147,7 +209,6 @@
             <button class="source-tab" data-source="terabox">Terabox</button>
             <button class="source-tab" data-source="jiohotstar">JioHotstar</button>
             <button class="source-tab" data-source="mxplayer">MX Player</button>
-            <button class="source-tab" data-source="netmirror">NetMirror</button>
           </div>
           <div class="source-tools">
             <button id="ytAccountBtn" class="btn btn-ghost btn-xs" title="Connect YouTube / Google Account">YT Account</button>
@@ -156,97 +217,44 @@
 
         <!-- Source Input Bar -->
         <div class="source-input-panel" id="sourceInputPanel">
-          <!-- Standard URL / YouTube Search Row -->
           <div id="urlSourceControls" class="input-row">
             <div class="search-input-wrap">
               <input type="text" id="mediaUrlInput" placeholder="Search YouTube or paste URL / Google Drive link..." autocomplete="off" />
               <button type="button" id="clearMediaInputBtn" class="input-clear-btn hidden" title="Clear input" aria-label="Clear input">✕</button>
-              <!-- Live YouTube Search Suggestions Dropdown -->
               <div id="ytSuggestions" class="yt-suggestions hidden" role="listbox"></div>
             </div>
-            <button id="ytSearchBtn" class="btn btn-ghost">🔍 Search YT</button>
-            <button id="loadMediaBtn" class="btn btn-primary">▶ Load</button>
-            <button id="addQueueBtn" class="btn btn-ghost">+ Queue</button>
+            <button id="ytSearchBtn" class="btn btn-ghost">Search</button>
+            <button id="loadMediaBtn" class="btn btn-primary">Load</button>
+            <button id="addQueueBtn" class="btn btn-ghost">Queue</button>
           </div>
 
-          <!-- Local 3GB File Upload Row -->
           <div id="localSourceControls" class="input-row hidden">
             <label class="file-upload-label">
               <input type="file" id="localFileInput" accept="video/*,.mp4,.webm,.mov,.mkv" hidden />
-              <span class="btn btn-primary">📁 Choose Video File (Max 3 GB)</span>
+              <span class="btn btn-primary">Choose Video File (Max 3 GB)</span>
             </label>
             <span id="localFileMeta" class="file-meta">No file selected • Best with MP4/WebM for instant playback</span>
           </div>
 
-          <!-- In-Room YouTube Search Results Tray -->
           <div id="ytResultsHeader" class="yt-results-header hidden">
             <span id="ytResultsLabel">YouTube Results</span>
-            <button type="button" id="closeYtResultsBtn" class="btn btn-ghost btn-xs">✕ Close</button>
+            <button type="button" id="closeYtResultsBtn" class="btn btn-ghost btn-xs">Close</button>
           </div>
           <div id="ytSearchResults" class="yt-results hidden"></div>
-
-          <!-- Native NetMirror Movie & Web Series Selection Panel (Plays Directly in Main Video Stage) -->
-          <div id="netmirrorPanel" class="netmirror-panel hidden">
-            <div class="netmirror-toolbar">
-              <div class="netmirror-brand-group">
-                <span class="source-badge nm-badge">NETMIRROR</span>
-                <span class="nm-subtitle">Select any Movie or Web Series to play in Theater</span>
-              </div>
-              <div class="netmirror-actions">
-                <button type="button" id="nmRefreshCatalogBtn" class="btn btn-ghost btn-xs" title="Refresh live NetMirror catalog">🔄 Refresh</button>
-                <button type="button" id="nmBackendBtn" class="btn btn-ghost btn-xs" title="Backend Worker Server Status (One-Time Owner Setup)">⚡ Server</button>
-                <button type="button" id="nmLoginBtn" class="btn btn-ghost btn-xs" title="Optional NetMirror Account Sign-In">🔐 Login</button>
-                <button type="button" id="nmClosePanelBtn" class="btn btn-ghost btn-xs" title="Close selection panel">✕</button>
-              </div>
-            </div>
-
-            <!-- NetMirror In-Panel Search Bar -->
-            <div class="nm-search-row">
-              <div class="search-input-wrap">
-                <input type="text" id="nmSearchInput" placeholder="Search NetMirror movies, web series, Malayalam, Tamil, Hindi, Anime..." autocomplete="off" />
-                <button type="button" id="nmClearSearchBtn" class="input-clear-btn hidden" title="Clear search">✕</button>
-              </div>
-              <button type="button" id="nmSearchBtn" class="btn btn-primary btn-sm">🔍 Search</button>
-            </div>
-
-            <!-- NetMirror Category & Platform Filter Pills -->
-            <div class="nm-category-tabs" id="nmCategoryTabs" role="tablist">
-              <button type="button" class="nm-cat-btn active" data-nm-cat="all">🏠 Home</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="movies">🎞️ Movies</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="series">📺 Web Series</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="docs">🎥 Documentaries</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="netflix">🔴 Netflix</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="prime">🔵 Prime Video</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="hotstar">✨ Hotstar</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="top10">🔥 Top 10</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="malayalam">🌴 Malayalam</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="tamil">🎬 Tamil</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="hindi">🇮🇳 Hindi</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="hollywood">🌎 Hollywood</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="kdrama">🇰🇷 K-Drama</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="anime">⚡ Anime</button>
-            </div>
-
-            <!-- NetMirror Selectable Cards Grid (Tapping any card plays in #playerStage, NOT inside this panel) -->
-            <div id="nmCatalogGrid" class="yt-results nm-catalog-grid"></div>
-          </div>
         </div>
 
-        <!-- Now Playing Status Strip (Placed cleanly ABOVE the video frame so nothing overlaps the video) -->
+        <!-- Now Playing Status Strip -->
         <div id="nowPlayingOverlay" class="now-playing-bar">
           <span id="nowPlayingSource" class="source-badge">YOUTUBE</span>
           <span id="nowPlayingTitle" class="now-playing-title">No video playing</span>
-          <button type="button" id="reopenNetMirrorBtn" class="btn btn-ghost btn-xs hidden" title="Browse NetMirror Movies &amp; Web Series">🎬 NetMirror List</button>
-          <button type="button" id="clearTabStageBtn" class="btn btn-ghost btn-xs hidden" title="Clear this tab back to a fresh blank screen">🧹 Clear</button>
-          <span id="syncStatusPill" class="sync-pill">● Synced</span>
+          <button type="button" id="clearTabStageBtn" class="btn btn-ghost btn-xs hidden" title="Clear this tab">Clear</button>
+          <span id="syncStatusPill" class="sync-pill">Synced</span>
         </div>
 
         <!-- Video Stage -->
         <div class="player-stage" id="playerStage">
-          <!-- Exit Fullscreen Floating Button (Visible only in Fullscreen mode) -->
-          <button id="exitFullscreenBtn" class="exit-fullscreen-btn hidden" title="Exit Fullscreen" aria-label="Exit Fullscreen">✕ Exit</button>
+          <button id="exitFullscreenBtn" class="exit-fullscreen-btn hidden" title="Exit Fullscreen" aria-label="Exit Fullscreen">Exit</button>
 
-          <!-- Dynamic Player Containers -->
           <div id="youtubePlayerWrap" class="player-frame">
             <div id="youtubePlayer"></div>
           </div>
@@ -255,7 +263,7 @@
             <iframe id="externalIframe" allow="autoplay; encrypted-media; picture-in-picture"></iframe>
             <div id="ottFallbackBanner" class="ott-banner hidden">
               <p id="ottBannerMsg">Some OTT platforms block in-page embedding due to DRM. Launch synced companion tab if video doesn't appear.</p>
-              <a id="ottExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open Companion Tab ↗</a>
+              <a id="ottExternalLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Open Companion Tab</a>
             </div>
           </div>
 
@@ -267,12 +275,12 @@
             <div class="empty-glow">CINEJAMOX</div>
             <p>Load from YouTube, Google Drive, Terabox, JioHotstar, MX Player, or a Local 3GB File to watch together in sync.</p>
             <div class="quick-demo-btns">
-              <button class="btn btn-primary btn-sm" id="quickDemoYtBtn">▶ Play Sample Trailer</button>
+              <button class="btn btn-primary btn-sm" id="quickDemoYtBtn">Play Sample Trailer</button>
             </div>
           </div>
         </div>
 
-        <!-- Working Cinema SeekBar Slider (Works Without Fullscreen Across YouTube, Google Drive, Local & NetMirror) -->
+        <!-- Cinema SeekBar Slider -->
         <div id="cinemaSeekDock" class="cinema-seek-dock">
           <button type="button" id="seekBack10Btn" class="btn btn-ghost btn-xs seek-step-btn" title="Backward 10s">-10s</button>
           <span id="seekCurrentTime" class="seek-time-label">00:00</span>
@@ -290,33 +298,28 @@
           </select>
         </div>
 
-        <!-- Master Sync Transport Bar (Upcoming Queue integrated cleanly inside bar) -->
+        <!-- Master Sync Transport Bar -->
         <div class="transport-bar">
           <div class="transport-left">
-            <button id="syncPlayBtn" class="btn btn-primary btn-sm">▶ Play Sync</button>
-            <button id="syncPauseBtn" class="btn btn-ghost btn-sm">⏸ Pause</button>
-            <button id="prevEpBtn" class="btn btn-ghost btn-sm" title="Play Previous Video">⏮ Prev</button>
-            <button id="nextEpBtn" class="btn btn-ghost btn-sm" title="Play Next Queued Video">⏭ Next</button>
-            <button id="forceSyncBtn" class="btn btn-ghost btn-sm" title="Re-sync all viewers to current timestamp">⟳ Sync All</button>
-            <button id="fullscreenBtn" class="btn btn-ghost btn-sm" title="Toggle Fullscreen Video">⛶ Fullscreen</button>
+            <button id="syncPlayBtn" class="btn btn-primary btn-sm">Play</button>
+            <button id="syncPauseBtn" class="btn btn-ghost btn-sm">Pause</button>
+            <button id="prevEpBtn" class="btn btn-ghost btn-sm" title="Play Previous Video">Prev</button>
+            <button id="nextEpBtn" class="btn btn-ghost btn-sm" title="Play Next Queued Video">Next</button>
+            <button id="forceSyncBtn" class="btn btn-ghost btn-sm" title="Re-sync all viewers to current timestamp">Sync</button>
+            <button id="fullscreenBtn" class="btn btn-ghost btn-sm" title="Toggle Fullscreen Video">Fullscreen</button>
           </div>
           <div class="transport-right">
             <div id="ytOnlySkipGroup" class="yt-skip-group">
-              <button id="ytSkipBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-skip-btn" title="Skip Forward 10s (YouTube)">
-                Skip +10s
-              </button>
-              <button id="ytSkipAdBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-skip-ad-btn" title="Refresh Player to Bypass Ad Slot (YouTube)">
-                Skip Ad
-              </button>
+              <button id="ytSkipBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-skip-btn" title="Skip Forward 10s (YouTube)">Skip +10s</button>
+              <button id="ytSkipAdBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-skip-ad-btn" title="Refresh Player to Bypass Ad Slot (YouTube)">Skip Ad</button>
             </div>
-            <button id="nmNextEpisodeBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn nm-next-ep-btn is-series-locked hidden" disabled title="Works only when a NetMirror Web Series is playing">
-              ⏭ Next Episode
-            </button>
             <button id="queueDrawerBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-queue-btn" title="Open Upcoming Queue">
-              📋 <span>Queue</span> (<span id="queueCount">0</span>)
+              <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+              <span>Queue</span> (<span id="queueCount">0</span>)
             </button>
             <button id="quickChatBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-chat-jump-btn" title="Jump to Live Chat">
-              💬 <span>Chat</span>
+              <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span>Chat</span>
             </button>
             <label class="toggle-inline" title="Auto-play next queued video">
               <input type="checkbox" id="autoPlayNextToggle" checked />
@@ -327,34 +330,33 @@
         </div>
       </section>
 
-      <!-- Right Sidebar / Mobile Dock: Unified Fixed-Height Live Chat + Integrated Room Viewers -->
+      <!-- Right Sidebar: Unified Fixed-Height Live Chat + Room Viewers -->
       <aside class="social-sidebar">
         <div class="chat-box" id="liveChatBox">
           <div class="social-panel-tabs">
             <div class="social-tab-group" role="tablist">
               <button type="button" id="socialTabChatBtn" class="social-tab-btn active" data-social-tab="chat" role="tab" aria-selected="true">
-                💬 Live Chat
+                <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span>Live Chat</span>
               </button>
               <button type="button" id="socialTabViewersBtn" class="social-tab-btn" data-social-tab="viewers" role="tab" aria-selected="false">
-                👥 Viewers <span id="participantCountBadge" class="count-badge">1 / 4</span>
+                <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <span>Viewers</span> <span id="participantCountBadge" class="count-badge">1 / 4</span>
               </button>
             </div>
             <div class="social-status-cluster">
-              <span id="e2eeChatBadge" class="e2ee-pill" title="Chats &amp; playback are End-to-End Encrypted (AES-256-GCM)">🔒 E2EE</span>
+              <span id="e2eeChatBadge" class="e2ee-pill" title="Chats &amp; playback are End-to-End Encrypted (AES-256-GCM)">E2EE</span>
               <span id="voiceStatusText" class="voice-status">Mic Muted</span>
             </div>
           </div>
 
-          <!-- Integrated Room Viewers Section (Inside Chat Panel — Saves Vertical Space) -->
           <div id="socialViewersPane" class="social-pane hidden">
             <div id="participantsList" class="participants-list"></div>
           </div>
 
-          <!-- Fixed-Height Live Chat Feed (Scrolls Upward Internally, Never Expands Box) -->
           <div id="socialChatPane" class="social-pane social-chat-pane">
             <div id="chatMessages" class="chat-messages"></div>
 
-            <!-- Quick Reactions -->
             <div class="reaction-strip">
               <button type="button" class="react-btn" data-react="🔥">🔥</button>
               <button type="button" class="react-btn" data-react="😂">😂</button>
@@ -364,10 +366,8 @@
               <button type="button" class="react-btn" data-react="👏">👏</button>
             </div>
 
-            <!-- Chat Input + Single Mute/Unmute Mic Button -->
             <form id="chatForm" class="chat-input-bar">
               <button type="button" id="micToggleBtn" class="mic-btn muted" title="Unmute Microphone" aria-label="Toggle Microphone">
-                <!-- Muted (White Crossed Icon) -->
                 <svg id="micMutedIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="1" y1="1" x2="23" y2="23"></line>
                   <path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path>
@@ -375,7 +375,6 @@
                   <line x1="12" y1="19" x2="12" y2="23"></line>
                   <line x1="8" y1="23" x2="16" y2="23"></line>
                 </svg>
-                <!-- Live / Unmuted (Green Mic Icon) -->
                 <svg id="micLiveIcon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
                   <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
@@ -385,7 +384,9 @@
               </button>
 
               <input type="text" id="chatInput" placeholder="Message room..." autocomplete="off" />
-              <button type="submit" class="btn btn-primary btn-send" aria-label="Send">➤</button>
+              <button type="submit" class="btn btn-primary btn-send" aria-label="Send">
+                <svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+              </button>
             </form>
           </div>
         </div>
@@ -393,28 +394,30 @@
     </main>
   </div>
 
-  <!-- Switch / Create Room Modal (E2EE Privacy Controls) -->
+  <!-- Switch / Create Room Modal -->
   <div id="roomModal" class="modal-overlay hidden">
     <div class="modal-card room-privacy-card">
       <div class="modal-header">
         <div>
-          <span class="e2ee-pill">🔒 AES-256 END-TO-END ENCRYPTED</span>
+          <span class="e2ee-pill">AES-256 END-TO-END ENCRYPTED</span>
           <h2>Private Room Controls (2–4 Viewers)</h2>
         </div>
-        <button class="icon-btn close-modal" data-close="roomModal">✕</button>
+        <button class="icon-btn close-modal" data-close="roomModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div class="stack-form">
         <div class="current-room-id-box">
           <div class="current-room-top">
             <span class="muted-text">Current Encrypted Room ID</span>
-            <span id="roomRoleBadge" class="room-role-badge">🔒 Private Host</span>
+            <span id="roomRoleBadge" class="room-role-badge">Private Host</span>
           </div>
           <div class="current-room-code-display" id="modalCurrentRoomCode">CJX-XXXX-XXXX-XXXX</div>
           <div class="row-gap" style="margin-top:8px;">
-            <button type="button" id="deleteRoomIdBtn" class="btn btn-exit-room btn-sm full-width" title="Delete current Room ID &amp; clear session">🗑️ Delete Room ID</button>
-            <button type="button" id="refreshRoomIdBtn" class="btn btn-primary btn-sm full-width" title="Generate a brand-new unique encrypted Room ID">🔄 Refresh ID</button>
+            <button type="button" id="deleteRoomIdBtn" class="btn btn-exit-room btn-sm full-width">Delete Room ID</button>
+            <button type="button" id="refreshRoomIdBtn" class="btn btn-primary btn-sm full-width">Refresh ID</button>
           </div>
-          <p id="roomCreatorOnlyHint" class="muted-text" style="margin-top:6px;">All users can delete their current Room ID and tap <strong>Refresh ID</strong> to generate a brand-new encrypted Room ID for inviting a new friend.</p>
+          <p id="roomCreatorOnlyHint" class="muted-text" style="margin-top:6px;">Delete your current Room ID anytime, then tap <strong>Refresh ID</strong> to generate a brand-new encrypted Room ID.</p>
         </div>
 
         <label>
@@ -423,7 +426,7 @@
         </label>
         <div class="row-gap">
           <button type="button" id="joinRoomConfirmBtn" class="btn btn-primary full-width">Join Room</button>
-          <button type="button" id="createNewRoomBtn" class="btn btn-ghost full-width">+ New Private Room</button>
+          <button type="button" id="createNewRoomBtn" class="btn btn-ghost full-width">New Private Room</button>
         </div>
 
         <div class="share-link-box">
@@ -435,76 +438,9 @@
         </div>
 
         <div class="privacy-notice-box">
-          <strong>🛡️ Zero-Trace Privacy Protection:</strong> Every room uses a unique cryptographic ID and AES-256-GCM end-to-end encryption. When the creator exits—or if inactive/empty for <strong>10 minutes</strong>—the room auto-disbands and permanently deletes all chats &amp; playback data.
+          <strong>Zero-Trace Privacy Protection:</strong> Every room uses a unique cryptographic ID and AES-256-GCM end-to-end encryption. When the creator exits—or if inactive/empty for <strong>10 minutes</strong>—the room auto-disbands and permanently deletes all chats &amp; playback data.
         </div>
       </div>
-    </div>
-  </div>
-
-  <!-- NetMirror One-Time Backend Proxy Setup Modal (Owner Only — Viewers Never Paste Links) -->
-  <div id="nmBackendModal" class="modal-overlay hidden">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div>
-          <span class="source-badge">NETMIRROR LIVE SERVER</span>
-          <h2>One-Time Backend Proxy Setup</h2>
-        </div>
-        <button type="button" class="icon-btn close-modal" data-close="nmBackendModal">✕</button>
-      </div>
-      <div class="stack-form">
-        <div class="privacy-notice-box" id="nmBackendStatusBox">
-          <strong>⚡ GitHub Pages + Cloudflare Worker (Zero Link-Pasting):</strong><br/>
-          Viewers never paste movie links. To load live NetMirror movies, posters &amp; HLS streams directly in your HTML5 player on GitHub Pages without browser CORS blocks:<br/>
-          1) Paste <code>cloudflare-worker.js</code> into <strong>Cloudflare Workers</strong> (Free — 100k req/day) and Deploy.<br/>
-          2) Enter your Worker URL once below (or set <code>netmirror.proxyApiBase</code> in <code>config.js</code>).
-        </div>
-
-        <form id="nmProxyConfigForm" class="stack-form">
-          <label>
-            <span>Cloudflare Worker URL (Saved Once for One-Click Playback)</span>
-            <input type="url" id="nmProxyBaseInput" placeholder="https://cinejamox-proxy.yourname.workers.dev" autocomplete="off" />
-          </label>
-          <div class="row-gap">
-            <button type="submit" class="btn btn-primary full-width">🔌 Connect &amp; Sync Live Catalog</button>
-            <button type="button" id="nmClearProxyBtn" class="btn btn-ghost btn-sm">Reset</button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
-  <!-- Optional NetMirror Account Login Modal -->
-  <div id="netmirrorLoginModal" class="modal-overlay hidden">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div>
-          <span class="source-badge">NETMIRROR</span>
-          <h2>NetMirror Account (Optional)</h2>
-        </div>
-        <button type="button" class="icon-btn close-modal" data-close="netmirrorLoginModal">✕</button>
-      </div>
-      <div id="nmAccountConnectedView" class="stack-form hidden">
-        <div class="logged-in-summary">
-          <div class="logged-in-name" id="nmConnectedUserLabel">Connected to NetMirror</div>
-          <div class="muted-text">Your NetMirror watchlist &amp; preferences are linked on this device.</div>
-        </div>
-        <button type="button" id="nmSignOutBtn" class="btn btn-logout full-width">Sign Out of NetMirror</button>
-      </div>
-      <form id="nmLoginForm" class="stack-form">
-        <p class="muted-text">Login is optional—guests can browse and watch NetMirror titles right away. Sign in below to link your NetMirror profile or open the official NetMirror login page.</p>
-        <label>
-          <span>NetMirror Email or Username</span>
-          <input type="text" id="nmLoginUserInput" placeholder="you@example.com" required />
-        </label>
-        <label>
-          <span>Password</span>
-          <input type="password" id="nmLoginPassInput" placeholder="••••••••" required />
-        </label>
-        <div class="row-gap">
-          <button type="submit" class="btn btn-primary full-width">Sign In</button>
-          <a href="https://netmirror.movie/" target="_blank" rel="noopener noreferrer" class="btn btn-ghost full-width">Official Site Login ↗</a>
-        </div>
-      </form>
     </div>
   </div>
 
@@ -513,7 +449,9 @@
     <div class="modal-card">
       <div class="modal-header">
         <h2>Your Profile</h2>
-        <button class="icon-btn close-modal" data-close="profileModal">✕</button>
+        <button class="icon-btn close-modal" data-close="profileModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <form id="profileForm" class="stack-form">
         <div class="profile-avatar-editor">
@@ -542,22 +480,43 @@
     </div>
   </div>
 
-  <!-- Theme & Background Customization Modal -->
+  <!-- Theme & Background Customization Studio (Pro SVG Icons + Liquid Gradients + 6 Motions) -->
   <div id="themeModal" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <h2>Theme & Background Studio</h2>
-        <button class="icon-btn close-modal" data-close="themeModal">✕</button>
+        <div>
+          <span class="brand-mini">APPEARANCE</span>
+          <h2>Theme &amp; Motion Studio</h2>
+        </div>
+        <button class="icon-btn close-modal" data-close="themeModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div class="stack-form">
         <div>
-          <span class="label-title">Color Theme Presets</span>
+          <span class="label-title">Solid Accent Presets</span>
           <div class="theme-swatches">
-            <button class="swatch active" data-set-theme="netflix-red" style="--swatch:#e50914">Netflix Red</button>
-            <button class="swatch" data-set-theme="midnight-cyan" style="--swatch:#06b6d4">Midnight Cyan</button>
-            <button class="swatch" data-set-theme="royal-gold" style="--swatch:#f59e0b">Royal Gold</button>
-            <button class="swatch" data-set-theme="violet-pulse" style="--swatch:#a855f7">Violet Pulse</button>
-            <button class="swatch" data-set-theme="emerald-neon" style="--swatch:#10b981">Emerald Neon</button>
+            <button type="button" class="swatch active" data-set-theme="netflix-red" style="--swatch:#e50914">Crimson Red</button>
+            <button type="button" class="swatch" data-set-theme="midnight-cyan" style="--swatch:#06b6d4">Midnight Cyan</button>
+            <button type="button" class="swatch" data-set-theme="royal-gold" style="--swatch:#f59e0b">Royal Gold</button>
+            <button type="button" class="swatch" data-set-theme="violet-pulse" style="--swatch:#a855f7">Violet Pulse</button>
+            <button type="button" class="swatch" data-set-theme="emerald-neon" style="--swatch:#10b981">Emerald Neon</button>
+          </div>
+        </div>
+
+        <div>
+          <span class="label-title">Animated Liquid Gradients</span>
+          <div class="theme-swatches gradient-swatches">
+            <button type="button" class="swatch swatch-grad" data-set-theme="liquid-crimson" style="--swatch:linear-gradient(135deg,#e50914,#7c3aed)">Crimson Velvet</button>
+            <button type="button" class="swatch swatch-grad" data-set-theme="liquid-ocean" style="--swatch:linear-gradient(135deg,#06b6d4,#2563eb)">Oceanic Aurora</button>
+            <button type="button" class="swatch swatch-grad" data-set-theme="liquid-amethyst" style="--swatch:linear-gradient(135deg,#a855f7,#ec4899)">Royal Amethyst</button>
+            <button type="button" class="swatch swatch-grad" data-set-theme="liquid-emerald" style="--swatch:linear-gradient(135deg,#10b981,#0ea5e9)">Emerald Abyss</button>
+            <button type="button" class="swatch swatch-grad" data-set-theme="liquid-sunset" style="--swatch:linear-gradient(135deg,#f59e0b,#e11d48)">Sunset Gold</button>
+            <button type="button" class="swatch swatch-grad" data-set-theme="liquid-noir" style="--swatch:linear-gradient(135deg,#6366f1,#14b8a6)">Cyber Noir</button>
+            <button type="button" class="swatch swatch-grad" data-set-theme="liquid-solar" style="--swatch:linear-gradient(135deg,#f97316,#eab308)">Solar Flare</button>
+            <button type="button" class="swatch swatch-grad" data-set-theme="liquid-arctic" style="--swatch:linear-gradient(135deg,#38bdf8,#818cf8)">Arctic Mist</button>
+            <button type="button" class="swatch swatch-grad" data-set-theme="liquid-rose" style="--swatch:linear-gradient(135deg,#f43f5e,#fb7185)">Rose Quartz</button>
+            <button type="button" class="swatch swatch-grad" data-set-theme="liquid-jade" style="--swatch:linear-gradient(135deg,#059669,#34d399)">Midnight Jade</button>
           </div>
         </div>
 
@@ -568,29 +527,54 @@
 
         <div id="themeMotionStudio" class="theme-motion-studio">
           <div class="motion-studio-header">
-            <strong>🌊 Background Color Motions (4 Modes)</strong>
-            <span class="muted-text">Select a live animated motion effect for your selected theme color</span>
+            <strong>Background Motion Engine</strong>
+            <span class="muted-text">Choose a live fluid animation for your theater backdrop</span>
           </div>
           <div class="motion-options-grid">
             <button type="button" class="motion-option-btn active" data-motion="liquid-wave">
-              <span class="motion-icon">🌊</span>
+              <span class="motion-icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg></span>
               <span class="motion-name">Liquid Wave</span>
-              <small>Watery tide ripples</small>
+              <small>Fluid tide ripples</small>
+            </button>
+            <button type="button" class="motion-option-btn" data-motion="liquid-flow">
+              <span class="motion-icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg></span>
+              <span class="motion-name">Liquid Flow</span>
+              <small>Morphing water gradient</small>
             </button>
             <button type="button" class="motion-option-btn" data-motion="aurora-silk">
-              <span class="motion-icon">🫧</span>
+              <span class="motion-icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17c3-6 6-9 9-9s6 3 9 9"/><path d="M3 12c3-4 6-6 9-6s6 2 9 6"/></svg></span>
               <span class="motion-name">Aurora Silk</span>
-              <small>Flowing color waves</small>
+              <small>Luminous silk ribbons</small>
             </button>
             <button type="button" class="motion-option-btn" data-motion="cinema-nebula">
-              <span class="motion-icon">✨</span>
+              <span class="motion-icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg></span>
               <span class="motion-name">Cinema Nebula</span>
-              <small>Pulsing light rings</small>
+              <small>Pulsing radial rings</small>
+            </button>
+            <button type="button" class="motion-option-btn" data-motion="floating-bokeh">
+              <span class="motion-icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="8" r="3"/><circle cx="17" cy="15" r="4"/><circle cx="16" cy="6" r="2"/></svg></span>
+              <span class="motion-name">Floating Bokeh</span>
+              <small>Soft cinema light orbs</small>
+            </button>
+            <button type="button" class="motion-option-btn" data-motion="cyber-mesh">
+              <span class="motion-icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/><rect x="3" y="3" width="18" height="18" rx="2"/></svg></span>
+              <span class="motion-name">Cyber Mesh</span>
+              <small>Moving neon grid</small>
+            </button>
+            <button type="button" class="motion-option-btn" data-motion="prism-sweep">
+              <span class="motion-icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3l9 16H3L12 3z"/><path d="M12 9v4"/></svg></span>
+              <span class="motion-name">Prism Sweep</span>
+              <small>Cinema light beams</small>
+            </button>
+            <button type="button" class="motion-option-btn" data-motion="starlight-drift">
+              <span class="motion-icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8L12 2z"/></svg></span>
+              <span class="motion-name">Starlight Drift</span>
+              <small>Floating light dust</small>
             </button>
             <button type="button" class="motion-option-btn" data-motion="none">
-              <span class="motion-icon">⏹️</span>
+              <span class="motion-icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg></span>
               <span class="motion-name">Static (Off)</span>
-              <small>No background motion</small>
+              <small>Minimal dark backdrop</small>
             </button>
           </div>
         </div>
@@ -613,15 +597,19 @@
     <div class="modal-card ai-card">
       <div class="modal-header">
         <div>
-          <span class="brand-mini">CINEJAMOX AI</span>
+          <span class="brand-mini">JAMOX AI</span>
           <h2>Cinema Assistant</h2>
         </div>
-        <button class="icon-btn close-modal" data-close="aiModal">✕</button>
+        <button class="icon-btn close-modal" data-close="aiModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div id="aiChatHistory" class="ai-chat-history"></div>
       <form id="aiChatForm" class="chat-input-bar">
-        <input type="text" id="aiChatInput" placeholder="Ask about movies or room help..." autocomplete="off" />
-        <button type="submit" class="btn btn-primary btn-send">➤</button>
+        <input type="text" id="aiChatInput" placeholder="Ask JAMOX AI about features, sync, or help..." autocomplete="off" />
+        <button type="submit" class="btn btn-primary btn-send" aria-label="Send">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
       </form>
     </div>
   </div>
@@ -630,8 +618,17 @@
   <div id="notifModal" class="modal-overlay hidden">
     <div class="modal-card">
       <div class="modal-header">
-        <h2>Updates & Notifications</h2>
-        <button class="icon-btn close-modal" data-close="notifModal">✕</button>
+        <h2>Updates &amp; Notifications</h2>
+        <button class="icon-btn close-modal" data-close="notifModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="browserNotifPromptBar" class="browser-notif-bar hidden">
+        <div class="browser-notif-text">
+          <strong>Enable Browser Notifications</strong>
+          <span class="muted-text">Get instant alerts for new updates and Maintenance status.</span>
+        </div>
+        <button type="button" id="allowBrowserNotifBtn" class="btn btn-primary btn-xs">Allow</button>
       </div>
       <div id="notifList" class="notif-list"></div>
       <button id="markAllReadBtn" class="btn btn-ghost full-width">Mark All as Read</button>
@@ -643,31 +640,30 @@
     <div class="modal-card admin-card">
       <div class="modal-header">
         <div>
-          <span class="boss-pill">👑 BOSS ADMIN CONSOLE</span>
-          <h2>Platform Control & Insights</h2>
+          <span class="boss-pill">BOSS ADMIN CONSOLE</span>
+          <h2>Platform Control &amp; Insights</h2>
         </div>
-        <button class="icon-btn close-modal" data-close="adminModal">✕</button>
+        <button class="icon-btn close-modal" data-close="adminModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
       <div class="admin-tabs">
-        <button class="admin-tab active" data-admin-tab="insights">📊 Time Insights</button>
-        <button class="admin-tab" data-admin-tab="accounts">👥 Registered Accounts</button>
-        <button class="admin-tab" data-admin-tab="controls">🛡️ Room Controls</button>
+        <button class="admin-tab active" data-admin-tab="insights">Time Insights</button>
+        <button class="admin-tab" data-admin-tab="accounts">Accounts</button>
+        <button class="admin-tab" data-admin-tab="controls">Room Controls</button>
       </div>
 
-      <!-- Tab 1: Time Insights -->
       <div id="adminTabInsights" class="admin-panel">
         <div class="stats-grid" id="adminStatsGrid"></div>
         <h4>Watch Time Breakdown by User</h4>
         <div id="adminTimeBars" class="time-bars"></div>
       </div>
 
-      <!-- Tab 2: Registered Accounts -->
       <div id="adminTabAccounts" class="admin-panel hidden">
         <div id="adminAccountsList" class="accounts-list"></div>
       </div>
 
-      <!-- Tab 3: Room Controls & Announcements -->
       <div id="adminTabControls" class="admin-panel hidden">
         <div class="stack-form">
           <label class="toggle-row">
@@ -675,11 +671,11 @@
             <span>Lock playback controls to BOSS only</span>
           </label>
           <div class="row-gap">
-            <button id="adminMuteAllBtn" class="btn btn-ghost full-width">🔇 Mute All Viewers</button>
-            <button id="adminClearChatBtn" class="btn btn-ghost full-width">🧹 Clear Room Chat</button>
+            <button id="adminMuteAllBtn" class="btn btn-ghost full-width">Mute All Viewers</button>
+            <button id="adminClearChatBtn" class="btn btn-ghost full-width">Clear Room Chat</button>
           </div>
           <div class="input-row">
-            <input type="text" id="adminBroadcastInput" placeholder="Send announcement to Bell Notifications..." />
+            <input type="text" id="adminBroadcastInput" placeholder="Send announcement to Updates Bell..." />
             <button id="adminBroadcastBtn" class="btn btn-primary">Broadcast</button>
           </div>
         </div>
@@ -687,32 +683,36 @@
     </div>
   </div>
 
-  <!-- Upcoming Queue Modal (Opened from Transport Bar Queue Button) -->
+  <!-- Upcoming Queue Modal -->
   <div id="queueModal" class="modal-overlay hidden">
     <div class="modal-card queue-modal-card">
       <div class="modal-header">
-        <h2>📋 Upcoming Queue (<span id="queueModalCount">0</span>)</h2>
-        <button type="button" class="icon-btn close-modal" data-close="queueModal" aria-label="Close">✕</button>
+        <h2>Upcoming Queue (<span id="queueModalCount">0</span>)</h2>
+        <button type="button" class="icon-btn close-modal" data-close="queueModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
       <div id="queueList" class="queue-list"></div>
     </div>
   </div>
 
-  <!-- Settings Modal (Contact BOSS, App Info & Log Out) -->
+  <!-- Settings Modal -->
   <div id="settingsModal" class="modal-overlay hidden">
     <div class="modal-card settings-card">
       <div class="modal-header">
-        <h2>⚙️ Settings</h2>
-        <button type="button" class="icon-btn close-modal" data-close="settingsModal" aria-label="Close">✕</button>
+        <h2>Settings</h2>
+        <button type="button" class="icon-btn close-modal" data-close="settingsModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
       </div>
 
       <div class="settings-section">
-        <div class="settings-section-title">👑 Contact BOSS — Report Issue / Feedback</div>
+        <div class="settings-section-title">Contact BOSS — Report Issue / Feedback</div>
         <p class="muted-text" style="margin-bottom:10px;">Send a message or bug report with a screenshot directly to BOSS.</p>
         <form id="contactBossForm" class="stack-form">
           <label>
             <span>To</span>
-            <input type="text" value="👑 BOSS" readonly class="readonly-boss-field" />
+            <input type="text" value="BOSS" readonly class="readonly-boss-field" />
           </label>
           <div class="row-gap">
             <label style="flex:1;">
@@ -741,19 +741,19 @@
           </label>
           <div class="report-attach-row">
             <input type="file" id="reportScreenshotInput" accept="image/*" class="hidden" />
-            <button type="button" id="reportAttachBtn" class="btn btn-ghost btn-sm">📎 Attach Screenshot</button>
+            <button type="button" id="reportAttachBtn" class="btn btn-ghost btn-sm">Attach Screenshot</button>
             <span id="reportAttachMeta" class="muted-text">No screenshot attached</span>
           </div>
           <div id="reportPreviewWrap" class="report-preview-wrap hidden">
             <img id="reportScreenshotPreview" alt="Screenshot preview" />
             <button type="button" id="reportRemoveShotBtn" class="btn btn-xs btn-ghost">Remove</button>
           </div>
-          <button type="submit" class="btn btn-primary full-width">📨 Send Message to BOSS</button>
+          <button type="submit" class="btn btn-primary full-width">Send Message to BOSS</button>
         </form>
       </div>
 
       <div class="settings-section">
-        <div class="settings-section-title">⚡ Performance &amp; Anti-Lag Mode (Android)</div>
+        <div class="settings-section-title">Performance &amp; Anti-Lag Mode (Android)</div>
         <div class="lite-mode-row">
           <div>
             <strong>Lite Mode (Auto-ON for Older Android Only)</strong>
@@ -767,24 +767,23 @@
       </div>
 
       <div class="settings-section">
-        <div class="settings-section-title">ℹ️ App Info &amp; Rules</div>
+        <div class="settings-section-title">App Info &amp; Rules</div>
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span class="count-badge">v3.21</span>
+            <span class="count-badge">v4.1 Pro</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
-            <li><strong>YouTube Search Rule:</strong> Sign in with Google / YouTube to unlock direct in-room search &amp; live suggestions; guests can paste direct video links.</li>
-            <li><strong>End-to-End Encrypted Rooms:</strong> Cryptographic API-key Room IDs with AES-256-GCM chat/media encryption, creator-only Exit/Delete Room, and automatic 10-minute wipe when empty or creator leaves.</li>
-            <li><strong>Room Sync &amp; Voice:</strong> Real-time Play, Pause &amp; Seek sync for 2–4 viewers with WebRTC voice chat &amp; fullscreen floating ticker.</li>
+            <li><strong>Ultra-Low-Latency Sync:</strong> Server-clock compensated Play, Pause &amp; Seek across all devices.</li>
+            <li><strong>End-to-End Encrypted Rooms:</strong> Cryptographic Room IDs with AES-256-GCM encryption and 10-minute auto-wipe.</li>
             <li><strong>Multi-Source Support:</strong> YouTube, Google Drive, Local files (up to 3 GB), Terabox, JioHotstar &amp; MX Player.</li>
           </ul>
         </div>
       </div>
 
       <div class="settings-section" style="border-bottom:0; padding-bottom:0;">
-        <button type="button" id="settingsLogoutBtn" class="btn btn-logout full-width">🚪 Log Out</button>
+        <button type="button" id="settingsLogoutBtn" class="btn btn-logout full-width">Log Out</button>
       </div>
     </div>
   </div>
@@ -792,14 +791,13 @@
   <!-- Toast Container -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <!-- Optional Firebase SDKs (Loaded safely only if online) -->
+  <!-- Firebase & Media SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
-  <script src="config.js?v=3.21.0" defer></script>
-  <script src="netmirror-engine.js?v=3.21.0" defer></script>
-  <script src="app.js?v=3.21.0" defer></script>
+  <script src="config.js?v=4.1.0" defer></script>
+  <script src="app.js?v=4.1.0" defer></script>
 </body>
 </html>

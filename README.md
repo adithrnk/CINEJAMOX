@@ -1,65 +1,21 @@
-# CINEJAMOX (v3.22) — Synchronized Private Watch Party Platform
+# CINEJAMOX (v4.1.0 Pro) — Synchronized Private Watch Party Platform
 
-**CINEJAMOX** is a modern, lightweight, single-page watch party web application designed for synchronized multi-device cinema across **iPhone, iPad, Android, Mac, and Windows**. Built for direct hosting on **GitHub Pages** with **Firebase Realtime Database**, **Firebase Authentication**, and **Google Cloud APIs**.
-
----
-
-## Key Features
-
-- **Zero-Trace Privacy & AES-256-GCM End-to-End Encryption (v3.22):** Cryptographic API-key-style Room IDs (`CJX-XXXX-XXXX-XXXX`, 60-bit entropy, zero collisions), SHA-256 hashed Firebase buckets, AES-256-GCM encrypted chats/playback/queue, creator-only Exit & Delete Room ID, one-tap Refresh ID, and automatic 10-minute room auto-disband & permanent data deletion.
-- **Smart Old-Android Anti-Lag Engine & Full Visuals on Modern Android (v3.22):** Modern/latest Android phones keep 100% full animations, background motions, and glass effects; Lite Mode activates automatically only on legacy/low-spec Android hardware (Android ≤10, ≤2 GB RAM, ≤4 CPU cores, or sustained <22 FPS lag), with manual toggle in Settings.
-- **Android Simultaneous Video + Fixed-Height Chat:** Sticky video frame with compact integrated Queue button and Room Viewers tab inside the fixed-height Live Chat box.
-- **Real-Time Multi-Device Synchronization:** Instant Play, Pause, Seek (Forward/Backward), Queue, and Auto-Next playback alignment across room viewers (2–4 viewers per private room).
-- **Multi-Source Media Support:**
-  - **YouTube:** In-room search with live autocomplete suggestions, direct video URLs, and queue controls (`Load`, `Play Next`, `Add to Queue`).
-  - **Google Drive:** Automatic `/preview` embed formatting for shared Drive movie links.
-  - **Local Video Files (Up to 3 GB):** Direct browser playback with synchronized timestamps across devices holding the same local file.
-  - **Terabox, JioHotstar, MX Player & NetMirror:** Simple direct Paste Link support with automatic platform detection and companion launcher fallback.
-- **Live WebRTC Mesh Voice Chat:** Peer-to-peer room audio with echo/noise cancellation and a synced Mute/Unmute button in both the chat sidebar and fullscreen mode.
-- **Fullscreen Cinema Overlay:** Non-blocking top sliding chat ticker with user avatars, floating keyboard input bar (`Type`), `Chat: ON/OFF` toggle, and quick mic control.
-- **Theme & Background Motion Studio:** Five color presets plus custom accent picker and four background motion modes (**Liquid Wave**, **Aurora Silk**, **Cinema Nebula**, and **Static**), paired with automatic seasonal holiday banners.
-- **BOSS Admin Console & User Reporting:**
-  - **Site Maintenance Mode:** Dual-synced maintenance screen for non-admin visitors while updates are deployed.
-  - **Global Broadcasts:** Push instant update announcements directly to every user's notification bell.
-  - **Reports / Complaints Inbox:** Users can submit bug reports or feedback with attached screenshots via **Settings (`⚙️`) → Contact BOSS**.
-  - **Time Insights & Viewer Monitor:** Live online/offline status, watch-time analytics, and room controls.
-- **JAMOX AI Assistant:** Built-in watch-party helper for playback, voice chat, and troubleshooting guidance.
+**CINEJAMOX** is a modern, lightweight, single-page watch party web application designed for instant, zero-delay synchronized multi-device cinema across **iPhone, iPad, Android, Mac, and Windows**.
 
 ---
 
-## Project Structure
+## What's New in v4.1.0 Pro
 
-```text
-CINEJAMOX/
-├── index.html       # Single-page application layout and modals
-├── styles.css       # Responsive cinema UI, fullscreen overlays, and background motion animations
-├── netmirror-engine.js # Dedicated NetMirror direct cinema stream & series engine
-├── app.js           # Core sync engine, WebRTC voice mesh, media parsers, and BOSS admin logic
-├── config.js        # Firebase, Google Cloud API keys, BOSS admin emails, and copyright owner config
-├── sw.js            # Network-first Progressive Web App (PWA) Service Worker
-├── manifest.json    # PWA Home-Screen install manifest
-└── README.md        # Documentation and deployment guide
-```
-
----
-
-## GitHub Pages Deployment Guide
-
-1. **Upload Files to GitHub:**
-   - Replace `index.html`, `styles.css`, `app.js`, `sw.js`, `config.js`, `manifest.json`, and `README.md` in your GitHub repository (keep your `assets/` folder intact).
-   - Commit the changes to your `main` branch.
-2. **Enable GitHub Pages:**
-   - Go to **Repository Settings → Pages**.
-   - Under **Build and deployment**, select **Deploy from a branch**, choose `main` and `/ (root)`, and click **Save**.
-3. **Authorize Domain in Firebase Console:**
-   - Open [Firebase Console](https://console.firebase.google.com/) → **Authentication → Settings → Authorized domains**.
-   - Add your GitHub Pages domain (e.g., `your-username.github.io`).
-4. **Configure `config.js`:**
-   - Verify your `bossEmails`, `firebase` credentials, and `googleConsole` API keys (`youtubeDataApiKey` and `geminiApiKey`) are set in `config.js`.
+- **Instant Zero-Delay Play/Pause/Seek Sync:** Tightened sync suppression (`280ms`), Firebase server-clock offset compensation, and smooth micro-drift correction so Pause and Play reflect instantaneously across all devices.
+- **Adaptive Low-Network & Data-Saver Engine:** Automatically detects slow networks (`2G`/`3G`/Data-Saver) to pause heavy GPU effects, throttle background sync writes, lower YouTube buffer pressure, and recover smoothly from stalls—while running at full power on high-speed networks.
+- **10 Animated Liquid Gradients & 8 Live Background Motions:** Added 4 new liquid gradients (*Solar Flare*, *Arctic Mist*, *Rose Quartz*, *Midnight Jade*) and 3 new noticeable motions (*Cyber Mesh*, *Prism Sweep*, *Starlight Drift*) alongside *Liquid Wave*, *Liquid Flow*, *Aurora Silk*, *Cinema Nebula*, and *Floating Bokeh*.
+- **Golden SVG BOSS Crown & Shimmering Badge:** Custom vector crown fitted directly on top of the BOSS profile avatar, with the animated shimmering gold `BOSS` pill beside BOSS's name in both Live Chat and Fullscreen Chat (zero emojis).
+- **Permanent Custom Profile Photos:** Gallery-uploaded profile images are saved persistently per account (local + Firebase) and never reset on refresh or re-login.
+- **Browser Notification Alerts:** Clicking the Updates Bell prompts to allow browser notifications for automatic JAMOX AI release updates, Maintenance ON/OFF alerts, and BOSS announcements.
+- **Scheduled Festive Banner (SVG):** Displays *Happy Christmas* (with custom SVG Santa) through Dec 25, automatically switching at midnight on Dec 26 to *New Year is Coming Soon 2027* (with custom SVG Santa & Christmas Tree).
 
 ---
 
 ## Copyright
 
 © 2026 **CINEJAMOX** • Adith R Narayanan. All Rights Reserved under the Indian Copyright Act.
-

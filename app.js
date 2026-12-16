@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "3.14.0";
+  const APP_BUILD_VERSION = "3.15.0";
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -313,6 +313,25 @@
       mxplayer: "",
       netmirror: ""
     },
+    tabMediaStates: {
+      youtube: null,
+      gdrive: null,
+      local: null,
+      terabox: null,
+      jiohotstar: null,
+      mxplayer: null,
+      netmirror: null
+    },
+    tabQueues: {
+      youtube: [],
+      gdrive: [],
+      local: [],
+      terabox: [],
+      jiohotstar: [],
+      mxplayer: [],
+      netmirror: []
+    },
+    hlsInstance: null,
     embedSyncState: {
       playing: false,
       baseTime: 0,
@@ -612,16 +631,29 @@
   }
 
   function isDirectVideoUrl(url) {
-    return /\.(mp4|webm|ogg|m4v)(\?.*)?$/i.test((url || "").trim());
+    return /\.(mp4|webm|ogg|m4v|m3u8)(\?.*)?$/i.test((url || "").trim());
+  }
+
+  function isHlsStreamUrl(url) {
+    return /\.m3u8(\?.*)?$/i.test((url || "").trim());
   }
 
   function sanitizeMediaForSync(media) {
     if (!media) return null;
-    return {
+    const clean = {
       source: media.source,
       url: media.url || "",
       title: media.title || "Untitled Video"
     };
+    if (media.isSeries) {
+      clean.isSeries = true;
+      clean.seriesTitle = media.seriesTitle || media.title || "";
+      clean.season = Number(media.season || 1);
+      clean.episode = Number(media.episode || 1);
+      clean.totalEpisodes = Number(media.totalEpisodes || 10);
+      clean.slug = media.slug || "";
+    }
+    return clean;
   }
 
   // ---------- Upgrade Controls to Sleek Professional SVG UI ----------
@@ -681,11 +713,11 @@
   }
 
   function updateTransportStateForSource() {
-    const src = state.currentMedia?.source || state.activeSource;
-    const isDirect = state.currentMedia?.url && isDirectVideoUrl(state.currentMedia.url);
-    const isGdrive = src === "gdrive" && !isDirect;
-    const isNmYt = src === "netmirror" && state.currentMedia?.url && !!extractYouTubeId(state.currentMedia.url);
-    const isExternalEmbed = (["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(src) || (src === "netmirror" && !isNmYt)) && !isDirect;
+    const src = state.activeSource;
+    const hasMediaInTab = !!(state.currentMedia && state.currentMedia.source === src);
+    const isDirect = hasMediaInTab && state.currentMedia.url && isDirectVideoUrl(state.currentMedia.url);
+    const isGdrive = src === "gdrive" && hasMediaInTab && !isDirect;
+    const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer", "netmirror"].includes(src) && hasMediaInTab && !isDirect;
     const stage = $("playerStage");
     const transportBar = document.querySelector(".transport-bar");
     const playBtn = $("syncPlayBtn");
@@ -694,7 +726,13 @@
     const durSel = $("embedDurationSelect");
 
     const isYouTube = src === "youtube";
+    const isNetMirror = src === "netmirror";
+    const isNmSeriesPlaying = isNetMirror && hasMediaInTab && state.currentMedia.isSeries === true;
+
     const ytSkipGroup = $("ytOnlySkipGroup");
+    const nmNextEpBtn = $("nmNextEpisodeBtn");
+    const reopenNm = $("reopenNetMirrorBtn");
+    const clearStageBtn = $("clearTabStageBtn");
 
     if (stage) stage.classList.toggle("is-gdrive-mode", isGdrive);
     if (transportBar) transportBar.classList.remove("embed-controls-mode");
@@ -703,8 +741,23 @@
     if (fsBtn) fsBtn.classList.toggle("is-highlighted-fs", isExternalEmbed);
     if (ytSkipGroup) ytSkipGroup.classList.toggle("hidden", !isYouTube);
     if (durSel) durSel.classList.toggle("hidden", !isExternalEmbed);
-    const reopenNm = $("reopenNetMirrorBtn");
-    if (reopenNm) reopenNm.classList.toggle("hidden", src !== "netmirror");
+    if (reopenNm) reopenNm.classList.toggle("hidden", !isNetMirror);
+    if (clearStageBtn) clearStageBtn.classList.toggle("hidden", !hasMediaInTab);
+
+    // NetMirror-Only Next Episode Button: darkened & locked unless a NetMirror Web Series is playing!
+    if (nmNextEpBtn) {
+      nmNextEpBtn.classList.toggle("hidden", !isNetMirror);
+      nmNextEpBtn.disabled = !isNmSeriesPlaying;
+      nmNextEpBtn.classList.toggle("is-series-locked", !isNmSeriesPlaying);
+      nmNextEpBtn.classList.toggle("is-series-active", isNmSeriesPlaying);
+      if (isNmSeriesPlaying) {
+        const s = state.currentMedia.season || 1;
+        const e = state.currentMedia.episode || 1;
+        nmNextEpBtn.title = `Play Next Episode (Current: S${String(s).padStart(2, "0")} E${String(e).padStart(2, "0")})`;
+      } else {
+        nmNextEpBtn.title = "Darkened — Active only when a NetMirror Web Series is playing";
+      }
+    }
   }
 
   // ---------- Synthesized Cinematic Splash Sound ----------
@@ -1339,7 +1392,7 @@
       if (m.enabled && (!m.updatedAt || Number(m.updatedAt) < MAINT_RESET_EPOCH)) {
         state.maintenanceMode = false;
         applyMaintenanceOverlay();
-        const resetPayload = { enabled: false, updatedBy: "v3.14.0-reset", updatedAt: Date.now() };
+        const resetPayload = { enabled: false, updatedBy: "v3.15.0-reset", updatedAt: Date.now() };
         state.db.ref("global/maintenance").set(resetPayload).catch(() => {});
         state.db.ref("rooms/__site_global__/maintenance").set(resetPayload).catch(() => {});
         return;
@@ -2296,41 +2349,50 @@
 
   // =========================================================
   // NATIVE NETMIRROR MOVIE & WEB SERIES SELECTION ENGINE
-  // (Zero iframe server errors — tapping any card plays directly in #playerStage)
+  // (100% NetMirror — ZERO YouTube trailers, plays directly in #playerStage)
   // =========================================================
   const NETMIRROR_CATALOG = [
-    { id: "nm_panchayat", title: "Panchayat", year: "2020–2026", rating: "8.9", cats: ["all", "top10", "hindi", "series"], tag: "Hindi Web Series", ytId: "mojZJ7oeD_g", c1: "#b91c1c", c2: "#1e1b4b" },
-    { id: "nm_marco", title: "Marco", year: "2024", rating: "8.1", cats: ["all", "top10", "malayalam"], tag: "Malayalam Action", ytId: "AdwGOloQcAs", c1: "#991b1b", c2: "#09090b" },
-    { id: "nm_aavesham", title: "Aavesham", year: "2024", rating: "8.4", cats: ["all", "top10", "malayalam"], tag: "Malayalam Action Comedy", ytId: "L0yEMl8PXnw", c1: "#dc2626", c2: "#172554" },
-    { id: "nm_manjummel", title: "Manjummel Boys", year: "2024", rating: "8.6", cats: ["all", "top10", "malayalam"], tag: "Malayalam Survival Thriller", ytId: "id848Ww1YLo", c1: "#0f766e", c2: "#0f172a" },
-    { id: "nm_premalu", title: "Premalu", year: "2024", rating: "8.2", cats: ["all", "malayalam"], tag: "Malayalam Rom-Com", ytId: "rR_2ti4l3nM", c1: "#db2777", c2: "#1e1b4b" },
-    { id: "nm_bramayugam", title: "Bramayugam", year: "2024", rating: "8.3", cats: ["all", "malayalam"], tag: "Malayalam Folk Horror", ytId: "55pzldrBRJM", c1: "#3f3f46", c2: "#09090b" },
-    { id: "nm_goatlife", title: "Aadujeevitham (The Goat Life)", year: "2024", rating: "8.5", cats: ["all", "malayalam"], tag: "Malayalam Survival Drama", ytId: "qvsiJKdDxPs", c1: "#b45309", c2: "#1c1917" },
-    { id: "nm_empuraan", title: "L2: Empuraan", year: "2025", rating: "8.2", cats: ["all", "top10", "malayalam"], tag: "Malayalam Action Thriller", ytId: "PGqltBCo6cU", c1: "#991b1b", c2: "#111827" },
-    { id: "nm_loki", title: "Loki", year: "2021–2023", rating: "8.4", cats: ["all", "top10", "hollywood", "series"], tag: "Sci-Fi Fantasy Series", ytId: "nW948Va-l10", c1: "#15803d", c2: "#052e16" },
-    { id: "nm_got", title: "Game of Thrones", year: "2011–2019", rating: "9.2", cats: ["all", "top10", "hollywood", "series"], tag: "Epic Fantasy Series", ytId: "KPLWWIOCOOQ", c1: "#1d4ed8", c2: "#09090b" },
-    { id: "nm_from", title: "FROM", year: "2022–2026", rating: "8.3", cats: ["all", "hollywood", "series"], tag: "Mystery Horror Series", ytId: "pDHqAj4eJcM", c1: "#7f1d1d", c2: "#0c0a09" },
-    { id: "nm_maharaja", title: "Maharaja", year: "2024", rating: "8.6", cats: ["all", "top10", "tamil"], tag: "Tamil Mystery Thriller", ytId: "UsW95hX8GTQ", c1: "#b91c1c", c2: "#18181b" },
-    { id: "nm_leo", title: "Leo", year: "2023", rating: "7.8", cats: ["all", "tamil"], tag: "Tamil Action Thriller", ytId: "Po3jStA673E", c1: "#9a3412", c2: "#09090b" },
-    { id: "nm_vikram", title: "Vikram", year: "2022", rating: "8.4", cats: ["all", "tamil"], tag: "Tamil Action", ytId: "OKBMCL-frPU", c1: "#b91c1c", c2: "#111827" },
-    { id: "nm_jailer", title: "Jailer", year: "2023", rating: "7.7", cats: ["all", "tamil"], tag: "Tamil Action Drama", ytId: "xenOE1Tma0A", c1: "#a16207", c2: "#09090b" },
-    { id: "nm_rrr", title: "RRR", year: "2022", rating: "8.0", cats: ["all", "tamil", "hindi"], tag: "Indian Epic Action", ytId: "f_vbAtFSEc0", c1: "#c2410c", c2: "#1e1b4b" },
-    { id: "nm_kalki", title: "Kalki 2898-AD", year: "2024", rating: "7.6", cats: ["all", "hindi", "tamil"], tag: "Sci-Fi Mythological Action", ytId: "kQDd1AhGIHk", c1: "#b45309", c2: "#0f172a" },
-    { id: "nm_12thfail", title: "12th Fail", year: "2023", rating: "8.9", cats: ["all", "top10", "hindi"], tag: "Hindi Biographical Drama", ytId: "WeMJo701mvQ", c1: "#0369a1", c2: "#0f172a" },
-    { id: "nm_3idiots", title: "3 Idiots", year: "2009", rating: "8.5", cats: ["all", "hindi"], tag: "Hindi Comedy Drama", ytId: "K0eDlFX9GMc", c1: "#047857", c2: "#111827" },
-    { id: "nm_drishyam2", title: "Drishyam 2", year: "2022", rating: "8.3", cats: ["all", "hindi"], tag: "Hindi Crime Thriller", ytId: "cxA2y9Tgl7o", c1: "#991b1b", c2: "#09090b" },
-    { id: "nm_mirzapur", title: "Mirzapur", year: "2018–2026", rating: "8.5", cats: ["all", "hindi", "series"], tag: "Hindi Crime Series", ytId: "ZNeGF-PvRHY", c1: "#991b1b", c2: "#1c1917" },
-    { id: "nm_familyman", title: "The Family Man", year: "2019–2025", rating: "8.7", cats: ["all", "hindi", "series"], tag: "Hindi Spy Thriller Series", ytId: "XatRGut65VI", c1: "#1d4ed8", c2: "#09090b" },
-    { id: "nm_farzi", title: "Farzi", year: "2023", rating: "8.4", cats: ["all", "hindi", "series"], tag: "Hindi Crime Thriller Series", ytId: "rcQ_wyPqt2Y", c1: "#b45309", c2: "#09090b" },
-    { id: "nm_oppenheimer", title: "Oppenheimer", year: "2023", rating: "8.4", cats: ["all", "hollywood"], tag: "Hollywood Biography Drama", ytId: "uYPbbksJxIg", c1: "#c2410c", c2: "#09090b" },
-    { id: "nm_inception", title: "Inception", year: "2010", rating: "8.8", cats: ["all", "hollywood"], tag: "Hollywood Sci-Fi Thriller", ytId: "YoHD9XEInc0", c1: "#0369a1", c2: "#09090b" },
-    { id: "nm_endgame", title: "Avengers: Endgame", year: "2019", rating: "8.4", cats: ["all", "hollywood"], tag: "Hollywood Superhero", ytId: "TcMBFSGVi1c", c1: "#6d28d9", c2: "#09090b" },
-    { id: "nm_spiderverse", title: "Spider-Man: Across the Spider-Verse", year: "2023", rating: "8.6", cats: ["all", "hollywood", "anime"], tag: "Animated Multiverse", ytId: "cqGjhVJWtEg", c1: "#be123c", c2: "#1e1b4b" },
-    { id: "nm_squidgame", title: "Squid Game", year: "2021–2025", rating: "8.1", cats: ["all", "top10", "kdrama", "series"], tag: "Korean Survival Thriller", ytId: "oqxAJKy0ii4", c1: "#be185d", c2: "#09090b" },
-    { id: "nm_weakhero", title: "Weak Hero Class", year: "2022–2025", rating: "8.6", cats: ["all", "kdrama", "series"], tag: "Korean Action Drama", ytId: "2n8S6J_hL1E", c1: "#1d4ed8", c2: "#09090b" },
-    { id: "nm_jjk", title: "JUJUTSU KAISEN", year: "2020–2026", rating: "8.7", cats: ["all", "anime", "series"], tag: "Dark Fantasy Anime", ytId: "pkKu9hLT-t8", c1: "#4338ca", c2: "#09090b" },
-    { id: "nm_frieren", title: "Frieren: Beyond Journey's End", year: "2023–2026", rating: "9.0", cats: ["all", "anime", "series"], tag: "Adventure Fantasy Anime", ytId: "Iwr1aLEDpe4", c1: "#0f766e", c2: "#0f172a" },
-    { id: "nm_naruto", title: "Naruto Shippūden", year: "2007–2017", rating: "8.7", cats: ["all", "anime", "series"], tag: "Shonen Action Anime", ytId: "1dy2zPPrKD0", c1: "#c2410c", c2: "#111827" }
+    // Web Series (isSeries: true -> activates Next Episode button in transport bar!)
+    { id: "nm_panchayat", title: "Panchayat", slug: "panchayat", year: "2020–2026", rating: "8.9", isSeries: true, totalSeasons: 4, totalEpisodes: 8, cats: ["all", "series", "top10", "hindi"], tag: "Web Series • 4 Seasons", c1: "#b91c1c", c2: "#1e1b4b" },
+    { id: "nm_mirzapur", title: "Mirzapur", slug: "mirzapur", year: "2018–2026", rating: "8.5", isSeries: true, totalSeasons: 3, totalEpisodes: 10, cats: ["all", "series", "top10", "hindi"], tag: "Web Series • 3 Seasons", c1: "#991b1b", c2: "#1c1917" },
+    { id: "nm_familyman", title: "The Family Man", slug: "the-family-man", year: "2019–2025", rating: "8.7", isSeries: true, totalSeasons: 3, totalEpisodes: 9, cats: ["all", "series", "hindi"], tag: "Web Series • 3 Seasons", c1: "#1d4ed8", c2: "#09090b" },
+    { id: "nm_farzi", title: "Farzi", slug: "farzi", year: "2023", rating: "8.4", isSeries: true, totalSeasons: 1, totalEpisodes: 8, cats: ["all", "series", "hindi"], tag: "Web Series • 8 Episodes", c1: "#b45309", c2: "#09090b" },
+    { id: "nm_delhicrime", title: "Delhi Crime", slug: "delhi-crime", year: "2019–2025", rating: "8.5", isSeries: true, totalSeasons: 3, totalEpisodes: 7, cats: ["all", "series", "hindi"], tag: "Web Series • 3 Seasons", c1: "#374151", c2: "#09090b" },
+    { id: "nm_kotafactory", title: "Kota Factory", slug: "kota-factory", year: "2019–2024", rating: "9.0", isSeries: true, totalSeasons: 3, totalEpisodes: 5, cats: ["all", "series", "hindi"], tag: "Web Series • 3 Seasons", c1: "#0f766e", c2: "#09090b" },
+    { id: "nm_loki", title: "Loki", slug: "loki", year: "2021–2023", rating: "8.4", isSeries: true, totalSeasons: 2, totalEpisodes: 6, cats: ["all", "series", "top10", "hollywood"], tag: "Web Series • 2 Seasons", c1: "#15803d", c2: "#052e16" },
+    { id: "nm_got", title: "Game of Thrones", slug: "game-of-thrones", year: "2011–2019", rating: "9.2", isSeries: true, totalSeasons: 8, totalEpisodes: 10, cats: ["all", "series", "top10", "hollywood"], tag: "Web Series • 8 Seasons", c1: "#1d4ed8", c2: "#09090b" },
+    { id: "nm_from", title: "FROM", slug: "from", year: "2022–2026", rating: "8.3", isSeries: true, totalSeasons: 3, totalEpisodes: 10, cats: ["all", "series", "hollywood"], tag: "Web Series • 3 Seasons", c1: "#7f1d1d", c2: "#0c0a09" },
+    { id: "nm_squidgame", title: "Squid Game", slug: "squid-game", year: "2021–2025", rating: "8.1", isSeries: true, totalSeasons: 3, totalEpisodes: 9, cats: ["all", "series", "top10", "kdrama"], tag: "K-Drama Series • 3 Seasons", c1: "#be185d", c2: "#09090b" },
+    { id: "nm_weakhero", title: "Weak Hero Class", slug: "weak-hero-class", year: "2022–2025", rating: "8.6", isSeries: true, totalSeasons: 2, totalEpisodes: 8, cats: ["all", "series", "kdrama"], tag: "K-Drama Series • 2 Seasons", c1: "#1d4ed8", c2: "#09090b" },
+    { id: "nm_jjk", title: "JUJUTSU KAISEN", slug: "jujutsu-kaisen", year: "2020–2026", rating: "8.7", isSeries: true, totalSeasons: 2, totalEpisodes: 24, cats: ["all", "series", "anime"], tag: "Anime Series • 2 Seasons", c1: "#4338ca", c2: "#09090b" },
+    { id: "nm_frieren", title: "Frieren: Beyond Journey's End", slug: "frieren-beyond-journeys-end", year: "2023–2026", rating: "9.0", isSeries: true, totalSeasons: 1, totalEpisodes: 28, cats: ["all", "series", "anime"], tag: "Anime Series • 28 Episodes", c1: "#0f766e", c2: "#0f172a" },
+    { id: "nm_naruto", title: "Naruto Shippūden", slug: "naruto-shippuden", year: "2007–2017", rating: "8.7", isSeries: true, totalSeasons: 20, totalEpisodes: 24, cats: ["all", "series", "anime"], tag: "Anime Series • 500 Episodes", c1: "#c2410c", c2: "#111827" },
+
+    // Movies (isSeries: false -> Next Episode button stays darkened/disabled)
+    { id: "nm_marco", title: "Marco", slug: "marco", year: "2024", rating: "8.1", isSeries: false, cats: ["all", "movies", "top10", "malayalam"], tag: "Malayalam Movie • HD", c1: "#991b1b", c2: "#09090b" },
+    { id: "nm_premalu", title: "Premalu", slug: "premalu", year: "2024", rating: "8.2", isSeries: false, cats: ["all", "movies", "top10", "malayalam"], tag: "Malayalam Movie • HD", c1: "#db2777", c2: "#1e1b4b" },
+    { id: "nm_aavesham", title: "Aavesham", slug: "aavesham", year: "2024", rating: "8.4", isSeries: false, cats: ["all", "movies", "top10", "malayalam"], tag: "Malayalam Movie • HD", c1: "#dc2626", c2: "#172554" },
+    { id: "nm_manjummel", title: "Manjummel Boys", slug: "manjummel-boys", year: "2024", rating: "8.6", isSeries: false, cats: ["all", "movies", "top10", "malayalam"], tag: "Malayalam Movie • HD", c1: "#0f766e", c2: "#0f172a" },
+    { id: "nm_bramayugam", title: "Bramayugam", slug: "bramayugam", year: "2024", rating: "8.3", isSeries: false, cats: ["all", "movies", "malayalam"], tag: "Malayalam Movie • HD", c1: "#3f3f46", c2: "#09090b" },
+    { id: "nm_goatlife", title: "Aadujeevitham (The Goat Life)", slug: "the-goat-life", year: "2024", rating: "8.5", isSeries: false, cats: ["all", "movies", "malayalam"], tag: "Malayalam Movie • HD", c1: "#b45309", c2: "#1c1917" },
+    { id: "nm_empuraan", title: "L2: Empuraan", slug: "l2-empuraan", year: "2025", rating: "8.2", isSeries: false, cats: ["all", "movies", "top10", "malayalam"], tag: "Malayalam Movie • HD", c1: "#991b1b", c2: "#111827" },
+    { id: "nm_lokah", title: "Lokah Chapter 1: Chandra", slug: "lokah-chapter-1-chandra", year: "2025", rating: "7.8", isSeries: false, cats: ["all", "movies", "malayalam"], tag: "Malayalam Movie • HD", c1: "#4c1d95", c2: "#09090b" },
+    { id: "nm_drishyam3", title: "Drishyam 3", slug: "drishyam-3", year: "2026", rating: "8.0", isSeries: false, cats: ["all", "movies", "malayalam"], tag: "Malayalam Movie • HD", c1: "#7f1d1d", c2: "#09090b" },
+    { id: "nm_bethlehem", title: "Bethlehem Kudumba Unit", slug: "bethlehem-kudumba-unit", year: "2026", rating: "8.3", isSeries: false, cats: ["all", "movies", "malayalam"], tag: "Malayalam Movie • HD", c1: "#047857", c2: "#09090b" },
+    { id: "nm_maharaja", title: "Maharaja", slug: "maharaja", year: "2024", rating: "8.6", isSeries: false, cats: ["all", "movies", "top10", "tamil"], tag: "Tamil Movie • HD", c1: "#b91c1c", c2: "#18181b" },
+    { id: "nm_leo", title: "Leo", slug: "leo", year: "2023", rating: "7.8", isSeries: false, cats: ["all", "movies", "tamil"], tag: "Tamil Movie • HD", c1: "#9a3412", c2: "#09090b" },
+    { id: "nm_vikram", title: "Vikram", slug: "vikram", year: "2022", rating: "8.4", isSeries: false, cats: ["all", "movies", "tamil"], tag: "Tamil Movie • HD", c1: "#b91c1c", c2: "#111827" },
+    { id: "nm_jailer", title: "Jailer", slug: "jailer", year: "2023", rating: "7.7", isSeries: false, cats: ["all", "movies", "tamil"], tag: "Tamil Movie • HD", c1: "#a16207", c2: "#09090b" },
+    { id: "nm_coolie", title: "Coolie", slug: "coolie", year: "2025", rating: "7.5", isSeries: false, cats: ["all", "movies", "tamil"], tag: "Tamil Movie • HD", c1: "#b45309", c2: "#09090b" },
+    { id: "nm_dhurandhar", title: "Dhurandhar", slug: "dhurandhar", year: "2025", rating: "7.9", isSeries: false, cats: ["all", "movies", "top10", "hindi"], tag: "Hindi Movie • HD", c1: "#b91c1c", c2: "#09090b" },
+    { id: "nm_12thfail", title: "12th Fail", slug: "12th-fail", year: "2023", rating: "8.9", isSeries: false, cats: ["all", "movies", "top10", "hindi"], tag: "Hindi Movie • HD", c1: "#0369a1", c2: "#0f172a" },
+    { id: "nm_3idiots", title: "3 Idiots", slug: "3-idiots", year: "2009", rating: "8.5", isSeries: false, cats: ["all", "movies", "hindi"], tag: "Hindi Movie • HD", c1: "#047857", c2: "#111827" },
+    { id: "nm_kalki", title: "Kalki 2898-AD", slug: "kalki-2898-ad", year: "2024", rating: "7.6", isSeries: false, cats: ["all", "movies", "hindi", "tamil"], tag: "Indian Sci-Fi Movie • HD", c1: "#b45309", c2: "#0f172a" },
+    { id: "nm_rrr", title: "RRR", slug: "rrr", year: "2022", rating: "8.0", isSeries: false, cats: ["all", "movies", "hindi", "tamil"], tag: "Indian Action Movie • HD", c1: "#c2410c", c2: "#1e1b4b" },
+    { id: "nm_oppenheimer", title: "Oppenheimer", slug: "oppenheimer", year: "2023", rating: "8.4", isSeries: false, cats: ["all", "movies", "hollywood"], tag: "Hollywood Movie • HD", c1: "#c2410c", c2: "#09090b" },
+    { id: "nm_inception", title: "Inception", slug: "inception", year: "2010", rating: "8.8", isSeries: false, cats: ["all", "movies", "hollywood"], tag: "Hollywood Movie • HD", c1: "#0369a1", c2: "#09090b" },
+    { id: "nm_endgame", title: "Avengers: Endgame", slug: "avengers-endgame", year: "2019", rating: "8.4", isSeries: false, cats: ["all", "movies", "hollywood"], tag: "Hollywood Movie • HD", c1: "#6d28d9", c2: "#09090b" },
+    { id: "nm_spiderverse", title: "Spider-Man: Across the Spider-Verse", slug: "spider-man-across-the-spider-verse", year: "2023", rating: "8.6", isSeries: false, cats: ["all", "movies", "hollywood", "anime"], tag: "Hollywood Movie • HD", c1: "#be123c", c2: "#1e1b4b" }
   ];
 
   let activeNetMirrorCategory = "all";
@@ -2365,6 +2427,7 @@
   }
 
   function buildNetMirrorPosterSvg(item) {
+    const badgeText = item.isSeries ? "SERIES" : "MOVIE";
     const initials = (item.title || "NM")
       .split(/\s+/)
       .slice(0, 2)
@@ -2380,44 +2443,43 @@
       </defs>
       <rect width="480" height="270" fill="url(#g)"/>
       <circle cx="410" cy="48" r="95" fill="rgba(255,255,255,0.06)"/>
-      <text x="24" y="38" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="14" font-weight="800" letter-spacing="2" opacity="0.88">NETMIRROR • ${item.year}</text>
+      <text x="24" y="38" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="800" letter-spacing="1.8" opacity="0.9">NETMIRROR ${badgeText} • ${item.year}</text>
       <rect x="394" y="20" width="62" height="24" rx="12" fill="rgba(0,0,0,0.55)"/>
       <text x="425" y="36" text-anchor="middle" fill="#fde047" font-family="Inter,Arial,sans-serif" font-size="13" font-weight="800">★ ${item.rating}</text>
       <text x="24" y="168" fill="#ffffff" font-family="Inter,Arial,sans-serif" font-size="34" font-weight="800">${initials}</text>
-      <text x="24" y="238" fill="rgba(255,255,255,0.82)" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="600">${item.tag}</text>
+      <text x="24" y="238" fill="rgba(255,255,255,0.85)" font-family="Inter,Arial,sans-serif" font-size="15" font-weight="600">${item.tag}</text>
     </svg>`;
     return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
   }
 
-  async function resolveAndPlayNetMirrorItem(item, queueMode = "play") {
+  function buildNetMirrorWatchUrl(item, season = 1, episode = 1) {
+    if (item.directUrl) return item.directUrl;
+    const slug = item.slug || String(item.title || "movie").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (item.isSeries) {
+      return `https://netmirror.movie/watch/${encodeURIComponent(slug)}?season=${season}&episode=${episode}`;
+    }
+    return `https://netmirror.movie/watch/${encodeURIComponent(slug)}`;
+  }
+
+  function playNetMirrorItem(item, queueMode = "play", season = 1, episode = 1) {
     if (!item) return;
     if (queueMode === "play" && !canControlPlayback()) return;
 
-    const cleanTitle = `${item.title} (${item.year})`;
-    let resolvedYtId = item.ytId || "";
-
-    // If YouTube Data API key is configured, resolve the top embeddable HD stream for this title
-    const apiKey = getYouTubeApiKey();
-    if (apiKey && (!resolvedYtId || item.dynamicSearch)) {
-      try {
-        const q = `${item.title} ${item.year || ""} official movie trailer full HD`;
-        const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=1&q=${encodeURIComponent(q)}&key=${encodeURIComponent(apiKey)}`;
-        const res = await fetch(url);
-        const data = await res.json();
-        const foundId = data?.items?.[0]?.id?.videoId;
-        if (foundId) resolvedYtId = foundId;
-      } catch {}
-    }
-
-    if (!resolvedYtId) {
-      showToast("No stream ID found for this title.");
-      return;
-    }
+    const isSeries = item.isSeries === true;
+    const epTag = isSeries ? ` — S${String(season).padStart(2, "0")} E${String(episode).padStart(2, "0")}` : "";
+    const displayTitle = `${item.title} (${item.year || "2026"})${epTag}`;
+    const watchUrl = buildNetMirrorWatchUrl(item, season, episode);
 
     const mediaObj = {
       source: "netmirror",
-      url: `https://www.youtube.com/watch?v=${resolvedYtId}`,
-      title: `${cleanTitle} — ${item.tag || "NetMirror"}`,
+      url: watchUrl,
+      title: displayTitle,
+      isSeries,
+      seriesTitle: item.title,
+      season,
+      episode,
+      totalEpisodes: item.totalEpisodes || 10,
+      slug: item.slug || "",
       playing: true
     };
 
@@ -2430,19 +2492,43 @@
       return;
     }
 
-    // Close NetMirror selection panel and play directly in the main #playerStage video player!
+    // Close the NetMirror selection grid and load directly into #playerStage (NEVER YouTube!)
     hideNetMirrorPanel();
     loadMedia(mediaObj, true);
     $("playerStage")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    showToast(`🎬 Playing "${item.title}" in Theater`);
+    showToast(`🎬 Loaded "${displayTitle}" from NetMirror`);
   }
 
-  async function renderNetMirrorCatalog() {
+  function playNextNetMirrorEpisode() {
+    if (!canControlPlayback()) return;
+    const cur = state.currentMedia;
+    if (!cur || cur.source !== "netmirror" || cur.isSeries !== true) {
+      showToast("Next Episode works only when a NetMirror Web Series is playing.");
+      return;
+    }
+    let nextSeason = Number(cur.season || 1);
+    let nextEpisode = Number(cur.episode || 1) + 1;
+    const maxEp = Number(cur.totalEpisodes || 10);
+    if (nextEpisode > maxEp) {
+      nextSeason += 1;
+      nextEpisode = 1;
+    }
+    const baseTitle = cur.seriesTitle || cur.title.split(" (")[0];
+    playNetMirrorItem({
+      title: baseTitle,
+      slug: cur.slug || baseTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      year: "Series",
+      isSeries: true,
+      totalEpisodes: maxEp
+    }, "play", nextSeason, nextEpisode);
+  }
+
+  function renderNetMirrorCatalog() {
     const grid = $("nmCatalogGrid");
     if (!grid) return;
 
     const q = (netMirrorSearchQuery || "").trim().toLowerCase();
-    let matches = NETMIRROR_CATALOG.filter((item) => {
+    const matches = NETMIRROR_CATALOG.filter((item) => {
       const catOk = activeNetMirrorCategory === "all" || item.cats.includes(activeNetMirrorCategory);
       if (!catOk) return false;
       if (!q) return true;
@@ -2455,41 +2541,62 @@
 
     grid.innerHTML = "";
 
-    // If user typed a custom movie name not in the built-in catalog, query YouTube Data API v3 live!
-    if (q && matches.length < 4) {
-      const apiKey = getYouTubeApiKey();
-      if (apiKey) {
-        try {
-          const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=12&q=${encodeURIComponent(netMirrorSearchQuery + " movie series")}&key=${encodeURIComponent(apiKey)}`);
-          const data = await res.json();
-          if (data?.items?.length) {
-            const extraItems = data.items.map((it) => ({
-              id: "nm_live_" + it.id.videoId,
-              title: decodeHtmlEntities(it.snippet.title),
-              year: (it.snippet.publishedAt || "2026").slice(0, 4),
-              rating: "HD",
-              cats: ["all"],
-              tag: decodeHtmlEntities(it.snippet.channelTitle),
-              ytId: it.id.videoId,
-              thumbUrl: it.snippet.thumbnails?.medium?.url || ""
-            }));
-            matches = [...matches, ...extraItems];
-          }
-        } catch {}
-      }
-    }
-
-    if (!matches.length) {
-      grid.innerHTML = `<div class="muted-text" style="grid-column:1/-1; padding:12px;">No matching NetMirror titles found for "${escapeHtml(netMirrorSearchQuery)}". Try another keyword or tap <strong>🔗 Stream URL</strong> above.</div>`;
-      return;
+    // If user searched a custom movie/series title on NetMirror, show instant direct NetMirror Movie & Series launch cards!
+    if (q) {
+      const cleanQueryTitle = netMirrorSearchQuery.trim();
+      const customCards = [
+        {
+          id: "nm_custom_movie",
+          title: cleanQueryTitle,
+          slug: cleanQueryTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+          year: "NetMirror Movie",
+          rating: "HD",
+          isSeries: false,
+          tag: "Play Movie directly from netmirror.movie",
+          c1: "#e50914",
+          c2: "#09090b"
+        },
+        {
+          id: "nm_custom_series",
+          title: cleanQueryTitle,
+          slug: cleanQueryTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+          year: "NetMirror Series",
+          rating: "HD",
+          isSeries: true,
+          totalEpisodes: 12,
+          tag: "Play Web Series (S01 E01 + Next Episode)",
+          c1: "#7c3aed",
+          c2: "#09090b"
+        }
+      ];
+      customCards.forEach((cItem) => {
+        const card = document.createElement("div");
+        card.className = "yt-card nm-card";
+        card.innerHTML = `
+          <img src="${buildNetMirrorPosterSvg(cItem)}" alt="${escapeHtml(cItem.title)}" />
+          <div class="yt-card-body">
+            <div class="yt-card-title">${escapeHtml(cItem.title)} <span class="muted-text">(${cItem.isSeries ? "Series" : "Movie"})</span></div>
+            <div class="yt-card-channel">${escapeHtml(cItem.tag)}</div>
+            <div class="yt-card-actions">
+              <button type="button" class="btn btn-primary btn-xs nm-play-now">${ICONS.play}<span>Play</span></button>
+              <button type="button" class="btn btn-ghost btn-xs nm-play-next">${ICONS.playNext}<span>Next</span></button>
+              <button type="button" class="btn btn-ghost btn-xs nm-add-queue">${ICONS.plus}<span>Queue</span></button>
+            </div>
+          </div>
+        `;
+        card.onclick = () => playNetMirrorItem(cItem, "play", 1, 1);
+        card.querySelector(".nm-play-now").onclick = (e) => { e.stopPropagation(); playNetMirrorItem(cItem, "play", 1, 1); };
+        card.querySelector(".nm-play-next").onclick = (e) => { e.stopPropagation(); playNetMirrorItem(cItem, "next", 1, 1); };
+        card.querySelector(".nm-add-queue").onclick = (e) => { e.stopPropagation(); playNetMirrorItem(cItem, "queue", 1, 1); };
+        grid.appendChild(card);
+      });
     }
 
     matches.forEach((item) => {
       const card = document.createElement("div");
       card.className = "yt-card nm-card";
-      const posterSrc = item.thumbUrl || buildNetMirrorPosterSvg(item);
       card.innerHTML = `
-        <img src="${posterSrc}" alt="${escapeHtml(item.title)}" loading="lazy" />
+        <img src="${buildNetMirrorPosterSvg(item)}" alt="${escapeHtml(item.title)}" loading="lazy" />
         <div class="yt-card-body">
           <div class="yt-card-title">${escapeHtml(item.title)} <span class="muted-text">(${escapeHtml(item.year)})</span></div>
           <div class="yt-card-channel">${escapeHtml(item.tag)} • ★ ${escapeHtml(item.rating)}</div>
@@ -2501,18 +2608,18 @@
         </div>
       `;
 
-      card.onclick = () => resolveAndPlayNetMirrorItem(item, "play");
+      card.onclick = () => playNetMirrorItem(item, "play", 1, 1);
       card.querySelector(".nm-play-now").onclick = (e) => {
         e.stopPropagation();
-        resolveAndPlayNetMirrorItem(item, "play");
+        playNetMirrorItem(item, "play", 1, 1);
       };
       card.querySelector(".nm-play-next").onclick = (e) => {
         e.stopPropagation();
-        resolveAndPlayNetMirrorItem(item, "next");
+        playNetMirrorItem(item, "next", 1, 1);
       };
       card.querySelector(".nm-add-queue").onclick = (e) => {
         e.stopPropagation();
-        resolveAndPlayNetMirrorItem(item, "queue");
+        playNetMirrorItem(item, "queue", 1, 1);
       };
 
       grid.appendChild(card);
@@ -2527,19 +2634,100 @@
     renderNetMirrorCatalog();
   }
 
-  function activateSourceTabUI(source) {
+  function destroyHlsInstance() {
+    if (state.hlsInstance) {
+      try { state.hlsInstance.destroy(); } catch {}
+      state.hlsInstance = null;
+    }
+  }
+
+  function pauseAndBlankAllPlayers() {
+    try { if (state.ytPlayer && typeof state.ytPlayer.pauseVideo === "function") state.ytPlayer.pauseVideo(); } catch {}
+    const extFrame = $("externalIframe");
+    if (extFrame) extFrame.src = "about:blank";
+    destroyHlsInstance();
+    const localVid = $("localVideoPlayer");
+    if (localVid) {
+      try { localVid.pause(); } catch {}
+    }
+    $("youtubePlayerWrap")?.classList.add("hidden");
+    $("iframePlayerWrap")?.classList.add("hidden");
+    $("localPlayerWrap")?.classList.add("hidden");
+    $("ottFallbackBanner")?.classList.add("hidden");
+  }
+
+  function showFreshBlankStageForSource(source) {
+    pauseAndBlankAllPlayers();
+    state.currentMedia = null;
+    state.embedSyncState = {
+      playing: false,
+      baseTime: 0,
+      updatedAt: Date.now(),
+      duration: 9000
+    };
+
+    const labels = {
+      youtube: { badge: "YOUTUBE", desc: "Search YouTube or paste a YouTube video link above to watch together in sync.", showDemo: true },
+      gdrive: { badge: "GOOGLE DRIVE", desc: "Fresh Google Drive Panel — Paste a shared Google Drive movie link above and tap Load.", showDemo: false },
+      local: { badge: "LOCAL (3GB)", desc: "Fresh Local Video Panel — Choose an MP4/WebM file (up to 3 GB) above to watch in sync.", showDemo: false },
+      terabox: { badge: "TERABOX", desc: "Fresh Terabox Panel — Paste a Terabox video link above and tap Load.", showDemo: false },
+      jiohotstar: { badge: "JIOHOTSTAR", desc: "Fresh JioHotstar Panel — Paste a JioHotstar watch URL above and tap Load.", showDemo: false },
+      mxplayer: { badge: "MX PLAYER", desc: "Fresh MX Player Panel — Paste an MX Player video URL above and tap Load.", showDemo: false },
+      netmirror: { badge: "NETMIRROR", desc: "Select any Movie or Web Series from the NetMirror panel above to play here.", showDemo: false }
+    };
+    const info = labels[source] || { badge: source.toUpperCase(), desc: "Paste a link above to start watching.", showDemo: false };
+
+    if ($("nowPlayingSource")) $("nowPlayingSource").textContent = info.badge;
+    if ($("nowPlayingTitle")) $("nowPlayingTitle").textContent = `Ready — ${info.desc}`;
+
+    const empty = $("emptyStage");
+    if (empty) {
+      empty.classList.remove("hidden");
+      const p = empty.querySelector("p");
+      if (p) p.textContent = info.desc;
+      const demoWrap = empty.querySelector(".quick-demo-btns");
+      if (demoWrap) demoWrap.classList.toggle("hidden", !info.showDemo);
+    }
+
+    if ($("cinemaSeekSlider")) $("cinemaSeekSlider").value = "0";
+    if ($("seekCurrentTime")) $("seekCurrentTime").textContent = "00:00";
+    if ($("seekTotalTime")) $("seekTotalTime").textContent = "00:00";
+    if ($("roomClockDisplay")) {
+      state.lastClockText = "00:00";
+      $("roomClockDisplay").textContent = "00:00";
+    }
+    updateTransportStateForSource();
+  }
+
+  function activateSourceTabUI(source, opts = {}) {
     if (!source) return;
     const prevSource = state.activeSource;
     const inp = $("mediaUrlInput");
 
-    // Save previous tab's input text & restore the target tab's isolated input text (no cross-tab bleed!)
-    if (inp && prevSource && prevSource !== source) {
-      state.sourceInputDrafts[prevSource] = inp.value;
+    // 1. Save outgoing tab's isolated input draft, queue, and media state
+    if (prevSource && prevSource !== source) {
+      if (inp) {
+        state.sourceInputDrafts[prevSource] = inp.value;
+      }
+      state.tabQueues[prevSource] = [...(state.queue || [])];
+      if (state.currentMedia && state.currentMedia.source === prevSource) {
+        state.tabMediaStates[prevSource] = {
+          media: { ...state.currentMedia, time: getCurrentPlaybackTime(), playing: false },
+          embedSyncState: { ...state.embedSyncState, baseTime: getCurrentPlaybackTime(), playing: false }
+        };
+      }
+    }
+
+    // 2. Restore target tab's isolated input draft & isolated queue
+    if (inp && prevSource !== source) {
       inp.value = state.sourceInputDrafts[source] || "";
     }
     updateClearInputBtnUI();
 
     state.activeSource = source;
+    state.queue = [...(state.tabQueues[source] || [])];
+    renderQueue();
+
     document.querySelectorAll(".source-tab").forEach((t) => {
       t.classList.toggle("active", t.dataset.source === source);
     });
@@ -2573,7 +2761,19 @@
       inp.placeholder = placeholders[source] || "Paste video URL...";
     }
 
-    updateTransportStateForSource();
+    // 3. Strictly isolate the stage: if switching tabs manually, show ONLY this tab's own media,
+    //    or reset immediately to a clean, fresh blank screen if this tab hasn't loaded anything yet!
+    if (!opts.skipStageReset && prevSource !== source) {
+      const savedTab = state.tabMediaStates[source];
+      if (savedTab && savedTab.media) {
+        state.embedSyncState = savedTab.embedSyncState || state.embedSyncState;
+        loadMedia({ ...savedTab.media, playing: false }, false, false);
+      } else {
+        showFreshBlankStageForSource(source);
+      }
+    } else {
+      updateTransportStateForSource();
+    }
   }
 
   function canControlPlayback() {
@@ -2616,14 +2816,13 @@
     const localVid = $("localVideoPlayer");
     if (localVid) localVid.pause();
 
+    destroyHlsInstance();
     const useHtml5Video = media.source === "local" || isDirectVideoUrl(media.url);
 
-    const isYtBackedStream = (media.source === "youtube") || (media.source === "netmirror" && !!extractYouTubeId(media.url));
-
-    if (isYtBackedStream) {
+    if (media.source === "youtube") {
       const videoId = extractYouTubeId(media.url);
       if (!videoId) {
-        showToast("Invalid video link or ID. Try clicking Search.");
+        showToast("Invalid YouTube link or ID. Try clicking Search.");
         return;
       }
       $("youtubePlayerWrap")?.classList.remove("hidden");
@@ -2632,10 +2831,21 @@
       $("localPlayerWrap")?.classList.remove("hidden");
       const srcUrl = media.source === "local" ? media.objectUrl : media.url;
       if (srcUrl && localVid) {
-        if (localVid.src !== srcUrl) localVid.src = srcUrl;
-        localVid.currentTime = startTime;
-        if (shouldPlay) localVid.play().catch(() => {});
-        else localVid.pause();
+        if (isHlsStreamUrl(srcUrl) && window.Hls && window.Hls.isSupported()) {
+          const hls = new window.Hls({ enableWorker: true });
+          state.hlsInstance = hls;
+          hls.loadSource(srcUrl);
+          hls.attachMedia(localVid);
+          hls.on(window.Hls.Events.MANIFEST_PARSED, () => {
+            localVid.currentTime = startTime;
+            if (shouldPlay) localVid.play().catch(() => {});
+          });
+        } else {
+          if (localVid.src !== srcUrl) localVid.src = srcUrl;
+          localVid.currentTime = startTime;
+          if (shouldPlay) localVid.play().catch(() => {});
+          else localVid.pause();
+        }
       }
     } else {
       $("iframePlayerWrap")?.classList.remove("hidden");
@@ -2658,15 +2868,18 @@
       } else if (["jiohotstar", "mxplayer"].includes(media.source)) {
         needsOttBanner = true;
       } else if (media.source === "netmirror") {
-        // Hide NetMirror browser tray once a movie starts playing in main theater stage
-        $("netmirrorPanel")?.classList.add("hidden");
+        hideNetMirrorPanel();
+        needsOttBanner = true;
+        if ($("ottBannerMsg")) {
+          $("ottBannerMsg").textContent = "Playing from NetMirror. If your browser blocks third-party cookies, open NetMirror in a companion tab or paste a direct .m3u8/.mp4 stream URL.";
+        }
       }
 
       if (extFrame) {
         extFrame.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture");
         extFrame.removeAttribute("allowfullscreen");
         extFrame.removeAttribute("webkitallowfullscreen");
-        extFrame.setAttribute("scrolling", "no");
+        extFrame.setAttribute("scrolling", media.source === "netmirror" ? "yes" : "no");
         extFrame.src = embedUrl;
       }
 
@@ -2675,6 +2888,11 @@
         if ($("ottExternalLink")) $("ottExternalLink").href = media.url;
       }
     }
+
+    state.tabMediaStates[media.source] = {
+      media: { ...state.currentMedia },
+      embedSyncState: { ...state.embedSyncState }
+    };
 
     updateTransportStateForSource();
 
@@ -2776,7 +2994,7 @@
       return;
     }
 
-    if (!state.currentMedia || !(state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url)))) return;
+    if (!state.currentMedia || state.currentMedia.source !== "youtube") return;
 
     const currentTime = getCurrentPlaybackTime();
     state.lastYtPollTime = currentTime;
@@ -2818,7 +3036,7 @@
       tickCount += 1;
       if (document.body.classList.contains("android-lite") && tickCount % 2 === 1) return;
       if (state.currentMedia) syncSeekSliderUI();
-      if (!state.currentMedia || !(state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url)))) return;
+      if (!state.currentMedia || state.currentMedia.source !== "youtube") return;
       if (!state.ytPlayer || !state.ytReady || typeof state.ytPlayer.getCurrentTime !== "function") return;
       if (isSyncSuppressed()) {
         try {
@@ -2895,7 +3113,7 @@
   }
 
   function getCurrentPlaybackTime() {
-    if ((state.currentMedia?.source === "youtube" || (state.currentMedia?.source === "netmirror" && extractYouTubeId(state.currentMedia?.url))) && state.ytPlayer?.getCurrentTime) {
+    if (state.currentMedia?.source === "youtube" && state.ytPlayer?.getCurrentTime) {
       try { return state.ytPlayer.getCurrentTime() || 0; } catch { return 0; }
     }
     if (state.currentMedia?.source === "local" || isDirectVideoUrl(state.currentMedia?.url)) {
@@ -2910,7 +3128,7 @@
   }
 
   function getCurrentMediaDuration() {
-    if ((state.currentMedia?.source === "youtube" || (state.currentMedia?.source === "netmirror" && extractYouTubeId(state.currentMedia?.url))) && state.ytPlayer?.getDuration) {
+    if (state.currentMedia?.source === "youtube" && state.ytPlayer?.getDuration) {
       try {
         const d = state.ytPlayer.getDuration();
         if (d && d > 0) return d;
@@ -2981,7 +3199,7 @@
           showToast(`Room loaded local file "${incomingMedia.title}". Select the same file in Local (3GB) to sync!`);
         } else {
           state.pendingLocalSync = null;
-          activateSourceTabUI(incomingMedia.source);
+          activateSourceTabUI(incomingMedia.source, { skipStageReset: true });
           loadMedia({
             ...incomingMedia,
             objectUrl: state.localObjectUrl,
@@ -3003,7 +3221,7 @@
       return;
     }
 
-    if ((state.currentMedia?.source === "youtube" || (state.currentMedia?.source === "netmirror" && extractYouTubeId(state.currentMedia?.url))) && !state.ytReady && !state.ytFallbackMode) {
+    if (state.currentMedia?.source === "youtube" && !state.ytReady && !state.ytFallbackMode) {
       state.pendingRemoteCmd = packet;
       return;
     }
@@ -3026,7 +3244,7 @@
       return false;
     }
 
-    if (state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url))) {
+    if (state.currentMedia.source === "youtube") {
       if (state.ytPlayer && typeof state.ytPlayer.playVideo === "function") {
         if (typeof time === "number" && time >= 0) {
           const cur = getCurrentPlaybackTime();
@@ -4438,10 +4656,22 @@
       }
     };
 
-    // Native NetMirror Selection Panel Controls
+    // Native NetMirror Selection Panel & Series Next Episode Controls
     if ($("reopenNetMirrorBtn")) $("reopenNetMirrorBtn").onclick = () => {
-      activateSourceTabUI("netmirror");
+      activateSourceTabUI("netmirror", { skipStageReset: true });
       openNetMirrorPortal();
+    };
+
+    if ($("nmNextEpisodeBtn")) $("nmNextEpisodeBtn").onclick = () => {
+      playNextNetMirrorEpisode();
+    };
+
+    if ($("clearTabStageBtn")) $("clearTabStageBtn").onclick = () => {
+      const src = state.activeSource;
+      state.tabMediaStates[src] = null;
+      showFreshBlankStageForSource(src);
+      if (src === "netmirror") openNetMirrorPortal();
+      showToast(`Cleared ${src.toUpperCase()} panel`);
     };
 
     if ($("nmClosePanelBtn")) $("nmClosePanelBtn").onclick = () => {
@@ -4531,7 +4761,7 @@
       const dur = Math.max(1, getCurrentMediaDuration());
       const clamped = Math.max(0, Math.min(dur, targetSec));
       let isPlayingNow = true;
-      if ((state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url))) && state.ytPlayer?.getPlayerState) {
+      if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
         try { isPlayingNow = state.ytPlayer.getPlayerState() !== YT.PlayerState.PAUSED; } catch {}
       } else if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
         const lv = $("localVideoPlayer");
@@ -4904,7 +5134,7 @@
       }
       const t = getCurrentPlaybackTime();
       let isPlayingNow = true;
-      if ((state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url))) && state.ytPlayer?.getPlayerState) {
+      if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
         isPlayingNow = state.ytPlayer.getPlayerState() === YT.PlayerState.PLAYING;
       } else if ($("localVideoPlayer")) {
         isPlayingNow = !$("localVideoPlayer").paused;
@@ -5360,7 +5590,7 @@
       if (state.sessionSeconds % 4 === 0 && state.currentMedia && !isSyncSuppressed()) {
         if (!state.hostLocked || state.user.isBoss) {
           let isPlayingNow = false;
-          if ((state.currentMedia.source === "youtube" || (state.currentMedia.source === "netmirror" && extractYouTubeId(state.currentMedia.url))) && state.ytPlayer?.getPlayerState) {
+          if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
             try { isPlayingNow = state.ytPlayer.getPlayerState() === YT.PlayerState.PLAYING; } catch {}
           } else if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
             const lv = $("localVideoPlayer");

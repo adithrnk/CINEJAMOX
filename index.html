@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=3.14.0" />
+  <link rel="stylesheet" href="styles.css?v=3.15.0" />
 </head>
 <body data-theme="netflix-red">
   <!-- Cinematic Splash Screen -->
@@ -218,12 +218,13 @@
             <!-- NetMirror Category Filter Pills -->
             <div class="nm-category-tabs" id="nmCategoryTabs" role="tablist">
               <button type="button" class="nm-cat-btn active" data-nm-cat="all">🏠 Home</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="movies">🎞️ Movies</button>
+              <button type="button" class="nm-cat-btn" data-nm-cat="series">📺 Web Series</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="top10">🔥 Top 10</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="malayalam">🌴 Malayalam</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="tamil">🎬 Tamil</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="hindi">🇮🇳 Hindi</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="hollywood">🌎 Hollywood</button>
-              <button type="button" class="nm-cat-btn" data-nm-cat="series">📺 Web Series</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="kdrama">🇰🇷 K-Drama</button>
               <button type="button" class="nm-cat-btn" data-nm-cat="anime">⚡ Anime</button>
             </div>
@@ -237,7 +238,8 @@
         <div id="nowPlayingOverlay" class="now-playing-bar">
           <span id="nowPlayingSource" class="source-badge">YOUTUBE</span>
           <span id="nowPlayingTitle" class="now-playing-title">Ready to Watch — Paste a link or load a video</span>
-          <button type="button" id="reopenNetMirrorBtn" class="btn btn-ghost btn-xs hidden" title="Browse & Pick Another NetMirror Movie">🎬 Movies</button>
+          <button type="button" id="reopenNetMirrorBtn" class="btn btn-ghost btn-xs hidden" title="Browse NetMirror Movies &amp; Web Series">🎬 NetMirror List</button>
+          <button type="button" id="clearTabStageBtn" class="btn btn-ghost btn-xs hidden" title="Clear this tab back to a fresh blank screen">🧹 Clear</button>
           <span id="syncStatusPill" class="sync-pill">● Synced</span>
         </div>
 
@@ -309,6 +311,9 @@
                 Skip Ad
               </button>
             </div>
+            <button id="nmNextEpisodeBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn nm-next-ep-btn is-series-locked hidden" disabled title="Works only when a NetMirror Web Series is playing">
+              ⏭ Next Episode
+            </button>
             <button id="queueDrawerBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-queue-btn" title="Open Upcoming Queue">
               📋 <span>Queue</span> (<span id="queueCount">0</span>)
             </button>
@@ -736,7 +741,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span class="count-badge">v3.14</span>
+            <span class="count-badge">v3.15</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -762,7 +767,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
-  <script src="config.js?v=3.14.0" defer></script>
-  <script src="app.js?v=3.14.0" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
+  <script src="config.js?v=3.15.0" defer></script>
+  <script src="app.js?v=3.15.0" defer></script>
 </body>
 </html>

@@ -3622,3 +3622,38 @@ body.android-lite .fs-chat-slide-item {
   border-color: rgba(34, 197, 94, 0.45);
   color: #86efac;
 }
+
+
+/* =========================================================
+   v3.15 NETMIRROR-ONLY SERIES NEXT EPISODE BUTTON & CLEAN TABS
+   ========================================================= */
+.nm-next-ep-btn {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-radius: 9px;
+  transition: opacity 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+/* Darkened / locked when a Movie is playing or no Series is active */
+.nm-next-ep-btn.is-series-locked,
+.nm-next-ep-btn:disabled {
+  background: rgba(10, 10, 15, 0.85) !important;
+  border-color: rgba(255, 255, 255, 0.06) !important;
+  color: rgba(156, 163, 175, 0.38) !important;
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* Illuminated & active ONLY when a NetMirror Web Series is playing */
+.nm-next-ep-btn.is-series-active {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #ffffff !important;
+  opacity: 1;
+  cursor: pointer;
+  box-shadow: 0 0 14px var(--accent-glow);
+}

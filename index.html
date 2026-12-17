@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4.1.0" />
+  <link rel="stylesheet" href="styles.css?v=4.2.2" />
 
   <!-- Instant Pre-Paint Maintenance Gate (Prevents App/Splash Flash on Refresh) -->
   <script>
@@ -134,18 +134,23 @@
     <!-- Top Navbar -->
     <header class="topbar">
       <div class="topbar-left">
-        <div class="brand-logo" id="brandHomeBtn" title="CINEJAMOX Home">CINEJAMOX</div>
-        <div class="room-pill" id="roomPill" title="Click to copy Encrypted Room ID">
-          <span class="live-dot"></span>
-          <svg class="e2ee-lock-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-          <strong id="roomCodeText">CJX-XXXX-XXXX-XXXX</strong>
-          <span class="copy-tag">COPY</span>
+        <div class="topbar-row-1">
+          <div class="brand-logo" id="brandHomeBtn" title="CINEJAMOX Home">CINEJAMOX</div>
+          <div class="room-pill" id="roomPill" title="Click to copy Encrypted Room ID">
+            <span class="live-dot"></span>
+            <svg class="e2ee-lock-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <strong id="roomCodeText">CJX-XXXX-XXXX-XXXX</strong>
+            <span class="copy-tag">COPY</span>
+          </div>
         </div>
-        <button id="exitRoomTopBtn" type="button" class="btn btn-exit-room btn-sm hidden" title="Exit & Permanently Disband Room (Creator Only)">
-          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
-          <span>Exit Room</span>
-        </button>
-        <button id="joinRoomOpenBtn" class="btn btn-ghost btn-sm">Switch / Join Room</button>
+        <div class="topbar-row-2">
+          <button id="joinRoomOpenBtn" class="btn btn-ghost btn-sm">Switch / Join Room</button>
+          <button id="profileTriggerBtn" class="user-chip" title="Edit Profile / Sign In">
+            <img id="navUserAvatar" src="assets/icon.svg" alt="Avatar" class="avatar-sm" />
+            <span id="navUserName">Guest</span>
+            <span id="navBossTag" class="boss-pill hidden">BOSS</span>
+          </button>
+        </div>
       </div>
 
       <div class="topbar-right">
@@ -188,13 +193,12 @@
           <span>BOSS</span>
         </button>
 
-        <button id="profileTriggerBtn" class="user-chip" title="Edit Profile / Sign In">
-          <img id="navUserAvatar" src="assets/icon.svg" alt="Avatar" class="avatar-sm" />
-          <span id="navUserName">Guest</span>
-          <span id="navBossTag" class="boss-pill hidden">BOSS</span>
-        </button>
+
       </div>
     </header>
+
+    <!-- Seasonal Banner Floating Directly Inside Glowing Theme Background -->
+    <div id="seasonalBannerSlot" class="seasonal-banner-slot hidden"></div>
 
     <!-- Main Content Workspace -->
     <main class="workspace">
@@ -301,12 +305,11 @@
         <!-- Master Sync Transport Bar -->
         <div class="transport-bar">
           <div class="transport-left">
+            <button id="prevEpBtn" class="btn btn-ghost btn-sm" title="Play Previous Video">Prev</button>
             <button id="syncPlayBtn" class="btn btn-primary btn-sm">Play</button>
             <button id="syncPauseBtn" class="btn btn-ghost btn-sm">Pause</button>
-            <button id="prevEpBtn" class="btn btn-ghost btn-sm" title="Play Previous Video">Prev</button>
             <button id="nextEpBtn" class="btn btn-ghost btn-sm" title="Play Next Queued Video">Next</button>
             <button id="forceSyncBtn" class="btn btn-ghost btn-sm" title="Re-sync all viewers to current timestamp">Sync</button>
-            <button id="fullscreenBtn" class="btn btn-ghost btn-sm" title="Toggle Fullscreen Video">Fullscreen</button>
           </div>
           <div class="transport-right">
             <div id="ytOnlySkipGroup" class="yt-skip-group">
@@ -326,6 +329,13 @@
               <span>Auto-Next</span>
             </label>
             <span id="roomClockDisplay" class="clock-chip">00:00</span>
+          </div>
+          <div class="transport-bottom-row">
+            <button id="exitRoomTopBtn" type="button" class="btn btn-exit-room btn-sm ctrl-btn ctrl-exit-btn hidden" title="Exit & Permanently Disband Room (Creator Only)">
+              <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              <span class="btn-label">Exit Room</span>
+            </button>
+            <button id="fullscreenBtn" class="btn btn-ghost btn-sm ctrl-btn ctrl-fs-btn" title="Toggle Fullscreen Video">Fullscreen</button>
           </div>
         </div>
       </section>
@@ -520,6 +530,18 @@
           </div>
         </div>
 
+        <div class="gradient-motion-section">
+          <div class="gradient-motion-header">
+            <span class="label-title" style="margin-bottom:2px; color:#fff; font-weight:700;">Gradient Motion</span>
+            <span class="muted-text">New slow liquid-glass water themes with live flowing light ribbons (no snow)</span>
+          </div>
+          <div class="theme-swatches gradient-motion-swatches">
+            <button type="button" class="swatch swatch-grad swatch-glass-motion" data-set-theme="liquid-glass-sapphire" data-auto-motion="liquid-glass-flow" style="--swatch:linear-gradient(135deg,#0ea5e9,#f59e0b,#7c3aed)">Aurelia Abyss</button>
+            <button type="button" class="swatch swatch-grad swatch-glass-motion" data-set-theme="liquid-glass-crimson" data-auto-motion="liquid-glass-flow" style="--swatch:linear-gradient(135deg,#e50914,#fb7185,#f59e0b)">Vespera Velvet</button>
+            <button type="button" class="swatch swatch-grad swatch-glass-motion" data-set-theme="liquid-glass-emerald" data-auto-motion="liquid-glass-flow" style="--swatch:linear-gradient(135deg,#10b981,#06b6d4,#6ee7b7)">Sylphide Lagoon</button>
+          </div>
+        </div>
+
         <label>
           <span>Custom Accent Color</span>
           <input type="color" id="customAccentPicker" value="#e50914" />
@@ -531,6 +553,11 @@
             <span class="muted-text">Choose a live fluid animation for your theater backdrop</span>
           </div>
           <div class="motion-options-grid">
+            <button type="button" class="motion-option-btn" data-motion="liquid-glass-flow">
+              <span class="motion-icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 16c4-8 8-8 12 0s6 4 6-2"/><path d="M3 10c4-6 8-6 12 0s6 3 6-2"/></svg></span>
+              <span class="motion-name">Liquid Glass Flow</span>
+              <small>Slow glossy liquid waves</small>
+            </button>
             <button type="button" class="motion-option-btn active" data-motion="liquid-wave">
               <span class="motion-icon-svg" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg></span>
               <span class="motion-name">Liquid Wave</span>
@@ -756,8 +783,8 @@
         <div class="settings-section-title">Performance &amp; Anti-Lag Mode (Android)</div>
         <div class="lite-mode-row">
           <div>
-            <strong>Lite Mode (Auto-ON for Older Android Only)</strong>
-            <div class="muted-text">Latest Android phones keep full animations. Turns on automatically only for old/low-spec Android or if lag is detected.</div>
+            <strong>Anti-Lag Lite Mode (Android &lt;12 / ≤4GB RAM)</strong>
+            <div class="muted-text">Disables background motions, blur &amp; heavy GPU effects to stop lag/hanging on Android. Saved permanently to your account across refreshes.</div>
           </div>
           <label class="pro-switch-wrap">
             <input type="checkbox" id="liteModeToggle" />
@@ -771,7 +798,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span class="count-badge">v4.1 Pro</span>
+            <span id="appInfoVersionBadge" class="count-badge">v4.2.2 Pro</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -788,6 +815,56 @@
     </div>
   </div>
 
+  <!-- Smart Android Anti-Lag Detection Popup (Android <12 or <=4GB RAM Only) -->
+  <div id="androidLitePromptModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Android Anti-Lag Mode Recommendation">
+    <div class="modal-card android-lite-prompt-card">
+      <div class="modal-header">
+        <div>
+          <span class="e2ee-pill">ANDROID PERFORMANCE GUARD</span>
+          <h2>Enable Anti-Lag Lite Mode?</h2>
+        </div>
+        <button type="button" class="icon-btn close-modal" data-close="androidLitePromptModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="stack-form">
+        <div class="android-device-badge" id="androidLiteDeviceInfo">Detected: Android Device (≤4 GB RAM / Android &lt;12)</div>
+        <p class="muted-text" style="font-size:0.84rem; color:#e5e7eb;">
+          Your Android device can experience smoother, hang-free video playback and faster chat if you turn on <strong>Anti-Lag Lite Mode</strong>. It disables background animations and heavy blur effects while keeping full video quality and sync.
+        </p>
+        <p class="muted-text" style="font-size:0.78rem;">
+          Once turned ON, it stays saved automatically on every login and refresh. You can change it anytime in <strong>Settings</strong>.
+        </p>
+        <div class="row-gap" style="margin-top:6px;">
+          <button type="button" id="acceptAndroidLiteBtn" class="btn btn-primary full-width">⚡ Turn ON Anti-Lag Mode</button>
+          <button type="button" id="dismissAndroidLiteBtn" class="btn btn-ghost full-width">Keep Full Mode</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Automatic New Update Popup Modal -->
+  <div id="newUpdatePopupModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="New Update Available">
+    <div class="modal-card update-popup-card">
+      <div class="modal-header">
+        <div>
+          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.2.2</span>
+          <h2 id="updatePopupTitle">CINEJAMOX v4.2.2 Pro is Live!</h2>
+        </div>
+        <button type="button" class="icon-btn close-modal" data-close="newUpdatePopupModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="stack-form">
+        <p id="updatePopupDesc" class="muted-text" style="font-size:0.84rem; color:#e5e7eb; line-height:1.5;"></p>
+        <div class="row-gap" style="margin-top:6px;">
+          <button type="button" id="updatePopupOpenBellBtn" class="btn btn-primary full-width">View Full Updates</button>
+          <button type="button" id="updatePopupCloseBtn" class="btn btn-ghost full-width">Got It</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Container -->
   <div id="toastContainer" class="toast-container"></div>
 
@@ -797,7 +874,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
-  <script src="config.js?v=4.1.0" defer></script>
-  <script src="app.js?v=4.1.0" defer></script>
+  <script src="config.js?v=4.2.2" defer></script>
+  <script src="app.js?v=4.2.2" defer></script>
 </body>
 </html>

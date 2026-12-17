@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.1.0 Pro)
+ * CINEJAMOX Configuration File (v4.2.2 Pro)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -8,15 +8,15 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.1.0",
+  version: "4.2.2",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.1.0",
-    title: "CINEJAMOX v4.1 Pro Update Live",
-    highlights: "Instant zero-delay Play/Pause sync, Low-Network & Data-Saver Engine, 10 Liquid Gradients, 8 Pro Background Motions, permanent custom profile photos, golden SVG BOSS Crown, and Browser Notifications."
+    version: "4.2.2",
+    title: "CINEJAMOX v4.2.2 Pro — Ultra-Sync & Smart Anti-Lag",
+    highlights: "Ultra-low-latency 120ms Play/Pause/Seek sync, Smart Android Anti-Lag detection (<Android 12 / <=4GB RAM) with persistent login save, Adaptive High-to-2G Network Engine, Pro Echo/Noise-Cancelled Voice Mic, and 3 new Liquid Glass Flow themes."
   },
 
   // Owner / Admin emails that automatically receive the SVG Crown + BOSS badge and Admin Panel

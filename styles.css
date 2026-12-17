@@ -3821,15 +3821,632 @@ body[data-motion="starlight-drift"] .starlight-drift-stage {
   font-size: 0.8rem;
 }
 
-/* Low-Network Adaptive Mode (Runs cleanly even on 2G/3G or Data Saver) */
-body.low-network-mode .bg-motion-layer {
-  display: none !important;
+/* Low-Network Adaptive Mode: Preserves FULL visual quality & background motions on Apple/iOS/iPadOS/Mac.
+   Only strips animations if Android Anti-Lag Lite Mode (body.android-lite) is explicitly ON. */
+body.low-network-mode .sync-pill {
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.16);
 }
 
-body.low-network-mode .topbar,
-body.low-network-mode .source-input-panel,
-body.low-network-mode .chat-box,
-body.low-network-mode .modal-overlay {
+
+/* =========================================================
+   v4.2.2 PRO: RAISED THEME BACKGROUND UNDER TOPBAR TOOLS,
+   EXIT ROOM IN TRANSPORT LEFT, 3 LIQUID GLASS FLOW THEMES,
+   DEEP ANDROID ANTI-LAG & BOSS ROOM MONITOR
+   ========================================================= */
+
+/* Raised Theme Background: Topbar ends cleanly right under Boss / Settings / Updates / AI Bot / Customize,
+   and the Seasonal Banner floats directly inside the glowing theme backdrop below it. */
+.topbar {
+  background: rgba(9, 9, 13, 0.88);
+  border-bottom: 1px solid var(--border-strong);
+  box-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
+}
+
+.seasonal-banner-slot {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px 2px;
+  background: transparent;
+}
+
+.seasonal-banner-slot .seasonal-festive-banner {
+  margin: 0 auto;
+}
+
+/* Exit Room button placed inside Transport Bar on the LEFT side (opposite Fullscreen on RIGHT) */
+.ctrl-exit-btn {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(229, 9, 20, 0.18);
+  border: 1px solid rgba(229, 9, 20, 0.55);
+  color: #fca5a5;
+  font-weight: 700;
+}
+
+.ctrl-exit-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+@media (max-width: 1100px) {
+  .transport-left:has(.ctrl-exit-btn:not(.hidden)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .topbar-left {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .topbar-left .user-chip {
+    margin-left: auto;
+    height: 34px;
+  }
+  .topbar-right {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .transport-left:has(.ctrl-exit-btn:not(.hidden)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ctrl-exit-btn {
+    height: 36px;
+    border-radius: 10px;
+  }
+  .ctrl-exit-btn .btn-label {
+    display: inline !important;
+    font-size: 0.7rem;
+  }
+}
+
+/* 3 New Liquid Glass Themes (Inspired by Glossy Dark Sapphire/Gold/Violet Reference) */
+body[data-theme="liquid-glass-sapphire"] {
+  --accent: #0ea5e9;
+  --accent-hover: #38bdf8;
+  --accent-glow: rgba(14, 165, 233, 0.48);
+  --grad-1: #0ea5e9;
+  --grad-2: #f59e0b;
+  --grad-3: #050c1f;
+  --glass-highlight: rgba(125, 211, 252, 0.55);
+  --glass-warm: rgba(245, 158, 11, 0.42);
+  --glass-violet: rgba(124, 58, 237, 0.42);
+}
+
+body[data-theme="liquid-glass-crimson"] {
+  --accent: #e50914;
+  --accent-hover: #ff2a36;
+  --accent-glow: rgba(229, 9, 20, 0.48);
+  --grad-1: #e50914;
+  --grad-2: #fb7185;
+  --grad-3: #140409;
+  --glass-highlight: rgba(251, 113, 133, 0.52);
+  --glass-warm: rgba(245, 158, 11, 0.36);
+  --glass-violet: rgba(190, 18, 60, 0.45);
+}
+
+body[data-theme="liquid-glass-emerald"] {
+  --accent: #10b981;
+  --accent-hover: #34d399;
+  --accent-glow: rgba(16, 185, 129, 0.46);
+  --grad-1: #10b981;
+  --grad-2: #06b6d4;
+  --grad-3: #031412;
+  --glass-highlight: rgba(110, 231, 183, 0.5);
+  --glass-warm: rgba(56, 189, 248, 0.38);
+  --glass-violet: rgba(13, 148, 136, 0.45);
+}
+
+body[data-theme^="liquid-glass-"] {
+  background-color: var(--grad-3, #050c1f);
+  background-image:
+    radial-gradient(ellipse 90% 55% at 15% 0%, var(--accent-glow), transparent 62%),
+    radial-gradient(ellipse 70% 50% at 88% 22%, var(--glass-warm, var(--accent-glow)), transparent 58%),
+    radial-gradient(ellipse 80% 55% at 75% 88%, var(--glass-violet, var(--accent-glow)), transparent 60%),
+    linear-gradient(145deg, #040710 0%, var(--grad-3, #050c1f) 50%, #03050b 100%),
+    var(--custom-bg);
+  background-size: 160% 160%;
+  animation: cjxLiquidGlassShift 26s ease-in-out infinite alternate;
+}
+
+@keyframes cjxLiquidGlassShift {
+  0%   { background-position: 0% 10%; }
+  50%  { background-position: 80% 60%; }
+  100% { background-position: 15% 90%; }
+}
+
+/* Motion Mode 9: Liquid Glass Flow (Slow Glossy Diagonal Liquid Ribbons) */
+.liquid-glass-flow-stage {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.65s ease;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+body[data-motion="liquid-glass-flow"] .liquid-glass-flow-stage {
+  opacity: 1;
+}
+
+.glass-ribbon {
+  position: absolute;
+  width: 175vmax;
+  height: 28vmax;
+  left: -35vmax;
+  border-radius: 48% 52% 56% 44% / 55% 45% 55% 45%;
+  filter: blur(28px);
+  mix-blend-mode: screen;
+  will-change: transform;
+}
+
+.glass-ribbon.g1 {
+  top: -6vmax;
+  background: linear-gradient(115deg,
+    transparent 8%,
+    var(--glass-highlight, var(--accent)) 36%,
+    rgba(255, 255, 255, 0.34) 48%,
+    var(--grad-1, var(--accent)) 62%,
+    transparent 88%);
+  opacity: 0.38;
+  animation: cjxGlassFlowSlow1 24s ease-in-out infinite alternate;
+}
+
+.glass-ribbon.g2 {
+  top: 28%;
+  height: 24vmax;
+  background: linear-gradient(120deg,
+    transparent 12%,
+    var(--glass-warm, var(--grad-2, var(--accent))) 42%,
+    rgba(255, 255, 255, 0.28) 52%,
+    var(--glass-violet, var(--accent)) 68%,
+    transparent 90%);
+  opacity: 0.34;
+  animation: cjxGlassFlowSlow2 30s ease-in-out infinite alternate;
+}
+
+.glass-ribbon.g3 {
+  bottom: -10vmax;
+  height: 30vmax;
+  background: linear-gradient(110deg,
+    transparent 10%,
+    var(--grad-1, var(--accent)) 38%,
+    rgba(255, 255, 255, 0.26) 50%,
+    var(--glass-highlight, var(--grad-2, var(--accent))) 66%,
+    transparent 90%);
+  opacity: 0.32;
+  animation: cjxGlassFlowSlow1 28s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes cjxGlassFlowSlow1 {
+  0%   { transform: translate3d(-6%, -3%, 0) rotate(-14deg) scale(1.0); }
+  50%  { transform: translate3d(5%, 4%, 0) rotate(-10deg) scale(1.08); }
+  100% { transform: translate3d(-3%, 6%, 0) rotate(-16deg) scale(1.02); }
+}
+
+@keyframes cjxGlassFlowSlow2 {
+  0%   { transform: translate3d(6%, 3%, 0) rotate(12deg) scale(1.05); }
+  50%  { transform: translate3d(-5%, -4%, 0) rotate(8deg) scale(0.96); }
+  100% { transform: translate3d(4%, -2%, 0) rotate(14deg) scale(1.04); }
+}
+
+/* Deep Android Anti-Lag Mode (Strict GPU/DOM relief ONLY on body.android-lite) */
+body.android-lite {
+  animation: none !important;
+  background-size: cover !important;
+}
+
+body.android-lite *,
+body.android-lite *::before,
+body.android-lite *::after {
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+
+body.android-lite .chat-msg,
+body.android-lite .yt-card,
+body.android-lite .queue-item {
+  content-visibility: auto;
+  contain-intrinsic-size: 56px;
+}
+
+body.android-lite .topbar,
+body.android-lite .transport-bar,
+body.android-lite .cinema-seek-dock,
+body.android-lite .source-input-panel,
+body.android-lite .chat-box,
+body.android-lite .now-playing-bar {
+  background: #101018 !important;
+  box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+/* Smart Android Anti-Lag Popup Modal */
+.android-lite-prompt-card {
+  max-width: 460px;
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.android-device-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #34d399;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 9px;
+  padding: 8px 11px;
+  text-align: center;
+}
+
+/* BOSS Live Active Rooms Directory & Moderation Controls */
+.boss-live-rooms-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.boss-rooms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.boss-room-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+}
+
+.boss-room-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.boss-room-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 800;
+  color: #fde047;
+  font-size: 0.78rem;
+}
+
+.boss-room-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+
+/* =========================================================
+   v4.2.2 PRO FINAL LAYOUT & GRADIENT MOTION POLISH
+   (Matches Exact Annotated Mockup across iPhone, iPad & Desktop)
+   ========================================================= */
+
+/* Topbar 2-Row Left + Clean Tool Row Right */
+.topbar-row-1,
+.topbar-row-2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (min-width: 1140px) {
+  .topbar {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+}
+
+@media (max-width: 1139px) {
+  .topbar {
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+    background: #09090d;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .topbar-left {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+    width: 100%;
+  }
+  .topbar-row-1 {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .topbar-row-2 {
+    justify-content: space-between;
+    width: 100%;
+  }
+  .topbar-row-2 .user-chip {
+    margin-left: auto;
+    height: 34px;
+  }
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .topbar-right .nav-tool-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+    height: 40px;
+  }
+  .topbar-right #adminPanelBtn {
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 12px;
+    flex-shrink: 0;
+  }
+}
+
+/* Raised Glowing Theme Background directly touching Topbar bottom underline */
+.seasonal-banner-slot {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px 4px;
+  background: linear-gradient(180deg, var(--accent-glow) 0%, transparent 100%);
+}
+
+/* Transport Bar: Top 5 Buttons (.transport-left) + Middle Tools (.transport-right)
+   + Dedicated Bottom Row (.transport-bottom-row) with Exit Room (LEFT) <-> Fullscreen (RIGHT) */
+.transport-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.transport-left {
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  gap: 6px;
+  width: 100%;
+}
+
+.transport-left .ctrl-btn {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  border-radius: 10px;
+  justify-content: center;
+}
+
+.transport-right {
+  width: 100%;
+  margin-left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.transport-bottom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.transport-bottom-row .ctrl-exit-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  margin-right: auto;
+}
+
+.transport-bottom-row .ctrl-fs-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  margin-left: auto;
+}
+
+.transport-bottom-row .ctrl-exit-btn .btn-label,
+.transport-bottom-row .ctrl-fs-btn .btn-label {
+  display: inline !important;
+  font-size: 0.78rem;
+}
+
+/* Dedicated Gradient Motion Section inside Theme Modal */
+.gradient-motion-section {
+  padding: 12px;
+  border-radius: var(--radius-md);
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.1), rgba(124, 58, 237, 0.1));
+  border: 1px solid rgba(125, 211, 252, 0.28);
+}
+
+.gradient-motion-header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 9px;
+}
+
+.swatch-glass-motion {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(12, 14, 24, 0.86);
+  font-weight: 700;
+}
+
+/* Enhanced, Clearly Noticeable Liquid Glass Water Flow (NO Snow when active) */
+body[data-theme^="liquid-glass-"] .festive-snow-stage,
+body[data-motion="liquid-glass-flow"] .festive-snow-stage {
+  display: none !important;
+  opacity: 0 !important;
+}
+
+body[data-motion="liquid-glass-flow"] .glass-ribbon.g1 {
+  opacity: 0.56;
+  filter: blur(22px);
+}
+
+body[data-motion="liquid-glass-flow"] .glass-ribbon.g2 {
+  opacity: 0.5;
+  filter: blur(24px);
+}
+
+body[data-motion="liquid-glass-flow"] .glass-ribbon.g3 {
+  opacity: 0.48;
+  filter: blur(22px);
+}
+
+/* Update Popup Modal */
+.update-popup-card {
+  max-width: 460px;
+  border-color: rgba(229, 9, 20, 0.45);
+}
+
+
+/* =========================================================
+   v4.2.2 PRO — CRISP SPECULAR 3D LIQUID GLASS WATER ENGINE
+   Matches glossy curved highlight ribbons on deep dark glass
+   ========================================================= */
+body[data-theme="liquid-glass-sapphire"] {
+  --lg-c1: #38bdf8;
+  --lg-c2: #8b5cf6;
+  --lg-c3: #f59e0b;
+}
+
+body[data-theme="liquid-glass-crimson"] {
+  --lg-c1: #ff2a55;
+  --lg-c2: #c026d3;
+  --lg-c3: #fbbf24;
+}
+
+body[data-theme="liquid-glass-emerald"] {
+  --lg-c1: #34d399;
+  --lg-c2: #06b6d4;
+  --lg-c3: #a7f3d0;
+}
+
+.glass-pool {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(72px);
+  opacity: 0.42;
+  mix-blend-mode: screen;
+  will-change: transform;
+}
+
+.glass-pool.gp1 {
+  width: 48vmax;
+  height: 36vmax;
+  top: 8%;
+  left: 52%;
+  background: radial-gradient(circle, var(--lg-c3, #f59e0b) 0%, transparent 72%);
+  animation: cjxGlassPoolDrift1 22s ease-in-out infinite alternate;
+}
+
+.glass-pool.gp2 {
+  width: 52vmax;
+  height: 44vmax;
+  top: 38%;
+  left: 28%;
+  background: radial-gradient(circle, var(--lg-c1, #0ea5e9) 0%, transparent 70%);
+  animation: cjxGlassPoolDrift2 26s ease-in-out infinite alternate;
+}
+
+.glass-pool.gp3 {
+  width: 42vmax;
+  height: 42vmax;
+  bottom: -8%;
+  right: -6%;
+  background: radial-gradient(circle, var(--lg-c2, #7c3aed) 0%, transparent 72%);
+  animation: cjxGlassPoolDrift1 28s ease-in-out infinite alternate-reverse;
+}
+
+.liquid-glass-svg {
+  position: absolute;
+  inset: -12% -12%;
+  width: 124%;
+  height: 124%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  will-change: transform;
+}
+
+.liquid-glass-svg .lg-glow-stroke {
+  filter: blur(10px);
+  opacity: 0.82;
+}
+
+.liquid-glass-svg .lg-crisp-stroke {
+  filter: drop-shadow(0 0 6px var(--lg-c1, #38bdf8));
+  opacity: 0.96;
+}
+
+.liquid-glass-svg.lg-layer-1 {
+  animation: cjxLiquidGlassWave1 20s ease-in-out infinite alternate;
+}
+
+.liquid-glass-svg.lg-layer-2 {
+  opacity: 0.82;
+  animation: cjxLiquidGlassWave2 26s ease-in-out infinite alternate;
+}
+
+@keyframes cjxLiquidGlassWave1 {
+  0%   { transform: translate3d(-3%, -2%, 0) scale(1.02) rotate(-1.5deg); }
+  50%  { transform: translate3d(2.5%, 2%, 0) scale(1.07) rotate(1.5deg); }
+  100% { transform: translate3d(-2%, 3%, 0) scale(1.03) rotate(-0.8deg); }
+}
+
+@keyframes cjxLiquidGlassWave2 {
+  0%   { transform: translate3d(3%, 2%, 0) scale(1.05) rotate(1.8deg); }
+  50%  { transform: translate3d(-2.5%, -2%, 0) scale(1.0) rotate(-1.4deg); }
+  100% { transform: translate3d(2%, -1%, 0) scale(1.06) rotate(1.0deg); }
+}
+
+@keyframes cjxGlassPoolDrift1 {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-6%, 8%, 0) scale(1.14); }
+}
+
+@keyframes cjxGlassPoolDrift2 {
+  0%   { transform: translate3d(0, 0, 0) scale(1.05); }
+  100% { transform: translate3d(7%, -6%, 0) scale(0.95); }
 }

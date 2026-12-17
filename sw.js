@@ -1,9 +1,9 @@
 /* =========================================================
-   CINEJAMOX — Network-First Service Worker (v4.1.0)
-   WebKit/iOS/iPad-safe cache handling + Browser Notifications
+   CINEJAMOX — Adaptive Network-First Service Worker (v4.2.2)
+   Fast 2G / Low-Network fallback + WebKit/iOS/iPad-safe caching
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.1.0";
+const CACHE_NAME = "cinejamox-cache-v4.2.2";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -42,6 +42,21 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
+function fetchWithTimeout(request, timeoutMs = 2800) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Network timeout")), timeoutMs);
+    fetch(request)
+      .then((res) => {
+        clearTimeout(timer);
+        resolve(res);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -51,7 +66,7 @@ self.addEventListener("fetch", (event) => {
   const freshReq = new Request(req.url, { cache: "no-cache" });
 
   event.respondWith(
-    fetch(freshReq)
+    fetchWithTimeout(freshReq, 2800)
       .then((res) => {
         if (res && res.status === 200 && res.type === "basic") {
           const copy = res.clone();
@@ -59,6 +74,6 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req))
+      .catch(() => caches.match(req).then((cached) => cached || fetch(req)))
   );
 });

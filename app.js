@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.2.0";
+  const APP_BUILD_VERSION = "4.2.2";
   const SYNC_SUPPRESS_MS = 180;
   const LOAD_SUPPRESS_MS = 600;
   const YT_SEEK_POLL_MS = 120;
@@ -728,24 +728,25 @@
 
     const transportBar = document.querySelector(".transport-bar");
     const leftGroup = transportBar?.querySelector(".transport-left");
-    const rightGroup = transportBar?.querySelector(".transport-right");
+    const bottomRow = transportBar?.querySelector(".transport-bottom-row");
     const fsBtn = $("fullscreenBtn");
-    if (transportBar && leftGroup && rightGroup && fsBtn) {
-      const exitRoomBtn = $("exitRoomTopBtn");
+    const exitRoomBtn = $("exitRoomTopBtn");
+    if (transportBar && leftGroup) {
       const prevBtn = $("prevEpBtn");
       const playBtn = $("syncPlayBtn");
       const pauseBtn = $("syncPauseBtn");
       const nextBtn = $("nextEpBtn");
       const syncBtn = $("forceSyncBtn");
 
-      if (exitRoomBtn) leftGroup.appendChild(exitRoomBtn);
       if (prevBtn) leftGroup.appendChild(prevBtn);
       if (playBtn) leftGroup.appendChild(playBtn);
       if (pauseBtn) leftGroup.appendChild(pauseBtn);
       if (nextBtn) leftGroup.appendChild(nextBtn);
       if (syncBtn) leftGroup.appendChild(syncBtn);
-
-      rightGroup.appendChild(fsBtn);
+    }
+    if (bottomRow) {
+      if (exitRoomBtn) bottomRow.appendChild(exitRoomBtn);
+      if (fsBtn) bottomRow.appendChild(fsBtn);
     }
 
     const autoToggle = $("autoPlayNextToggle");
@@ -3781,9 +3782,15 @@
               compressor.attack.value = 0.005;
               compressor.release.value = 0.18;
 
+              const lowpass = ctx.createBiquadFilter();
+              lowpass.type = "lowpass";
+              lowpass.frequency.value = 7500;
+              lowpass.Q.value = 0.7;
+
               const dest = ctx.createMediaStreamDestination();
               source.connect(highpass);
-              highpass.connect(compressor);
+              highpass.connect(lowpass);
+              lowpass.connect(compressor);
               compressor.connect(dest);
 
               state.voiceAudioCtx = ctx;
@@ -4402,9 +4409,49 @@
           <div class="starlight-layer s2"></div>
         </div>
         <div class="liquid-glass-flow-stage">
-          <span class="glass-ribbon g1"></span>
-          <span class="glass-ribbon g2"></span>
-          <span class="glass-ribbon g3"></span>
+          <span class="glass-pool gp1"></span>
+          <span class="glass-pool gp2"></span>
+          <span class="glass-pool gp3"></span>
+          <svg class="liquid-glass-svg lg-layer-1" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="cjxLgGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="var(--lg-c1, #38bdf8)" stop-opacity="0"/>
+                <stop offset="28%" stop-color="var(--lg-c1, #38bdf8)" stop-opacity="0.95"/>
+                <stop offset="50%" stop-color="#ffffff" stop-opacity="1"/>
+                <stop offset="72%" stop-color="var(--lg-c2, #a855f7)" stop-opacity="0.9"/>
+                <stop offset="100%" stop-color="var(--lg-c2, #a855f7)" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="cjxLgGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="var(--lg-c3, #f59e0b)" stop-opacity="0"/>
+                <stop offset="30%" stop-color="var(--lg-c3, #f59e0b)" stop-opacity="0.9"/>
+                <stop offset="52%" stop-color="#fff7ed" stop-opacity="0.98"/>
+                <stop offset="75%" stop-color="var(--lg-c1, #38bdf8)" stop-opacity="0.88"/>
+                <stop offset="100%" stop-color="var(--lg-c1, #38bdf8)" stop-opacity="0"/>
+              </linearGradient>
+              <linearGradient id="cjxLgSpec" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+                <stop offset="45%" stop-color="#ffffff" stop-opacity="0.95"/>
+                <stop offset="55%" stop-color="#e0f2fe" stop-opacity="1"/>
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <!-- Glossy Fold 1 (Cyan / White / Violet specular edge) -->
+            <path class="lg-glow-stroke" d="M-120,110 C220,240 340,520 680,740 C860,860 1120,920 1540,860" fill="none" stroke="url(#cjxLgGrad1)" stroke-width="26" stroke-linecap="round"/>
+            <path class="lg-crisp-stroke" d="M-120,110 C220,240 340,520 680,740 C860,860 1120,920 1540,860" fill="none" stroke="url(#cjxLgSpec)" stroke-width="4.5" stroke-linecap="round"/>
+            <!-- Glossy Fold 2 (Warm Gold / Cyan specular ridge) -->
+            <path class="lg-glow-stroke" d="M240,-90 C480,140 580,430 890,620 C1140,770 1320,820 1560,720" fill="none" stroke="url(#cjxLgGrad2)" stroke-width="22" stroke-linecap="round"/>
+            <path class="lg-crisp-stroke" d="M240,-90 C480,140 580,430 890,620 C1140,770 1320,820 1560,720" fill="none" stroke="url(#cjxLgSpec)" stroke-width="3.5" stroke-linecap="round"/>
+            <!-- Glossy Fold 3 (Upper-Right Diagonal Glass Rim) -->
+            <path class="lg-glow-stroke" d="M680,-100 C880,120 1060,340 1240,660 C1340,830 1440,940 1580,980" fill="none" stroke="url(#cjxLgGrad1)" stroke-width="18" stroke-linecap="round"/>
+            <path class="lg-crisp-stroke" d="M680,-100 C880,120 1060,340 1240,660 C1340,830 1440,940 1580,980" fill="none" stroke="url(#cjxLgSpec)" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <svg class="liquid-glass-svg lg-layer-2" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <!-- Secondary Counter-Flowing Liquid Glass Curves -->
+            <path class="lg-glow-stroke" d="M-160,340 C160,420 390,660 720,880 C940,1020 1220,940 1520,760" fill="none" stroke="url(#cjxLgGrad1)" stroke-width="16" stroke-linecap="round"/>
+            <path class="lg-crisp-stroke" d="M-160,340 C160,420 390,660 720,880 C940,1020 1220,940 1520,760" fill="none" stroke="url(#cjxLgSpec)" stroke-width="2.6" stroke-linecap="round"/>
+            <path class="lg-glow-stroke" d="M460,-80 C660,180 860,380 1040,720 C1160,920 1340,980 1560,900" fill="none" stroke="url(#cjxLgGrad2)" stroke-width="14" stroke-linecap="round"/>
+            <path class="lg-crisp-stroke" d="M460,-80 C660,180 860,380 1040,720 C1160,920 1340,980 1560,900" fill="none" stroke="url(#cjxLgSpec)" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
         </div>
       `;
       document.body.insertBefore(layer, document.body.firstChild);
@@ -4577,6 +4624,10 @@
       playCinematicIntroSound();
       $("splashScreen").classList.add("fade-out");
       setTimeout(() => $("splashScreen").classList.add("hidden"), 650);
+      // Prompt for Browser Notification access right on entry for all users (guests & logged-in)
+      if ("Notification" in window && Notification.permission === "default") {
+        setTimeout(() => { requestBrowserNotificationPermission(); }, 900);
+      }
     };
 
     document.querySelectorAll(".close-modal").forEach((btn) => {
@@ -5397,6 +5448,12 @@
         sw.classList.add("active");
         pendingPreset = sw.dataset.setTheme;
         pendingCustomAccent = "";
+        if (sw.dataset.autoMotion) {
+          pendingMotionType = sw.dataset.autoMotion;
+          document.querySelectorAll(".motion-option-btn").forEach((b) => {
+            b.classList.toggle("active", b.dataset.motion === pendingMotionType);
+          });
+        }
         const picker = $("customAccentPicker");
         if (picker && PRESET_HEX[pendingPreset]) picker.value = PRESET_HEX[pendingPreset];
         // Live instant preview
@@ -5472,6 +5529,14 @@
       renderNotifications();
       checkAutoReleaseBroadcast();
       $("notifModal").classList.remove("hidden");
+    };
+
+    if ($("updatePopupCloseBtn")) $("updatePopupCloseBtn").onclick = () => {
+      $("newUpdatePopupModal")?.classList.add("hidden");
+    };
+    if ($("updatePopupOpenBellBtn")) $("updatePopupOpenBellBtn").onclick = () => {
+      $("newUpdatePopupModal")?.classList.add("hidden");
+      $("notifBtn")?.click();
     };
 
     if ($("markAllReadBtn")) $("markAllReadBtn").onclick = () => {
@@ -6091,6 +6156,15 @@
         renderNotifications();
         showToast(`New Update v${rel.version} Live — Check Updates Bell`);
         sendBrowserNotification(`CINEJAMOX v${rel.version} Update`, `${rel.title} — ${rel.highlights}`);
+
+        // Show automatic "What's New" Update Popup Modal
+        const upModal = $("newUpdatePopupModal");
+        if (upModal) {
+          if ($("updatePopupVerBadge")) $("updatePopupVerBadge").textContent = `NEW UPDATE v${rel.version}`;
+          if ($("updatePopupTitle")) $("updatePopupTitle").textContent = rel.title || `CINEJAMOX v${rel.version} is Live!`;
+          if ($("updatePopupDesc")) $("updatePopupDesc").textContent = rel.highlights || "";
+          setTimeout(() => upModal.classList.remove("hidden"), 1100);
+        }
       }
     } catch {}
   }
@@ -6125,6 +6199,7 @@
       refreshUserUI();
       renderQueue();
       renderNotifications();
+      if ($("appInfoVersionBadge")) $("appInfoVersionBadge").textContent = `v${APP_BUILD_VERSION} Pro`;
       checkAutoReleaseBroadcast();
     } catch (e) { console.error("UI init error:", e); }
     try { initSyncBackend(); } catch (e) { console.error("initSyncBackend error:", e); }

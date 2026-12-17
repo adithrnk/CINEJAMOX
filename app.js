@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.2.8";
+  const APP_BUILD_VERSION = "4.3.1";
   const SYNC_SUPPRESS_MS = 140;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -2422,19 +2422,50 @@
     return m ? m[1] : null;
   }
 
-  function getGoogleDriveDirectStreamUrl(url) {
+  function getGoogleDriveDirectStreamUrls(url) {
     const fileId = extractGoogleDriveId(url);
-    if (!fileId) return null;
+    if (!fileId) return [];
     const apiKey = (
       (CFG.googleConsole && CFG.googleConsole.driveApiKey) ||
       (CFG.googleConsole && CFG.googleConsole.youtubeDataApiKey) ||
       (CFG.firebase && CFG.firebase.apiKey) ||
       ""
     ).trim();
+    const urls = [];
     if (apiKey) {
-      return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&key=${encodeURIComponent(apiKey)}`;
+      urls.push(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`);
     }
-    return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
+    urls.push(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`);
+    return urls;
+  }
+
+  function getGoogleDriveDirectStreamUrl(url) {
+    const urls = getGoogleDriveDirectStreamUrls(url);
+    return urls.length ? urls[0] : null;
+  }
+
+  async function probeGoogleDriveFileMeta(url) {
+    const fileId = extractGoogleDriveId(url);
+    const apiKey = (
+      (CFG.googleConsole && CFG.googleConsole.driveApiKey) ||
+      (CFG.googleConsole && CFG.googleConsole.youtubeDataApiKey) ||
+      (CFG.firebase && CFG.firebase.apiKey) ||
+      ""
+    ).trim();
+    if (!fileId || !apiKey) return null;
+    try {
+      const metaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(metaUrl);
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        const reason = data?.error?.errors?.[0]?.reason || "";
+        const msg = data?.error?.message || `HTTP ${res.status}`;
+        return { error: true, status: res.status, reason, message: msg };
+      }
+      return { error: false, ...data };
+    } catch (err) {
+      return { error: true, status: 0, reason: "network", message: err?.message || "Network error" };
+    }
   }
 
   function parseGoogleDriveEmbed(url, startSeconds = 0, autoplay = false) {
@@ -2663,6 +2694,10 @@
     if (localVid) localVid.pause();
 
     destroyHlsInstance();
+    if (state.gdriveWatchdogTimer) {
+      clearTimeout(state.gdriveWatchdogTimer);
+      state.gdriveWatchdogTimer = null;
+    }
     const gdriveDirectUrl = (media.source === "gdrive" && !media.forceIframeFallback)
       ? getGoogleDriveDirectStreamUrl(media.url)
       : null;
@@ -2720,6 +2755,51 @@
             localVid.load();
           }
           startHtml5Playback();
+
+          // Strict Native HTML5 Google Drive Player (NO /preview iframe overlay):
+          // 1. Primary: Drive API v3 alt=media (acknowledgeAbuse=true & supportsAllDrives=true)
+          // 2. Secondary: drive.usercontent.google.com direct stream
+          // 3. Live API v3 metadata check: updates real movie title & reports exact API/permission errors
+          if (media.source === "gdrive" && gdriveDirectUrl) {
+            const gdriveUrls = getGoogleDriveDirectStreamUrls(media.url);
+            localVid.dataset.gdriveUrlIndex = "0";
+            localVid.removeAttribute("crossorigin");
+            showToast("Loading Google Drive movie in Native Player...");
+
+            probeGoogleDriveFileMeta(media.url).then((meta) => {
+              if (!meta || !state.currentMedia || state.currentMedia.url !== media.url) return;
+              if (meta.error) {
+                if (meta.status === 403 && /referer|blocked|forbidden|API_KEY/i.test(meta.message + " " + meta.reason)) {
+                  showToast("Drive API blocked for this domain. Add adithrnk.github.io/* in Google Cloud Console.");
+                } else if (meta.status === 404 || meta.status === 403) {
+                  showToast("Drive file is private. Set sharing to 'Anyone with the link'.");
+                }
+              } else {
+                if (meta.name && $("nowPlayingTitle")) {
+                  state.currentMedia.title = meta.name;
+                  $("nowPlayingTitle").textContent = meta.name;
+                }
+                if (meta.mimeType && /matroska|x-matroska/i.test(meta.mimeType) && isAppleDevice()) {
+                  showToast("Note: MKV format is not natively supported by iOS/iPadOS Safari. Use MP4 for direct playback.");
+                }
+              }
+            }).catch(() => {});
+
+            const retryNextDirectStream = () => {
+              if (!state.currentMedia || state.currentMedia.source !== "gdrive" || !state.gdriveUseNativeVideo) return;
+              if (localVid.readyState >= 1 && localVid.videoWidth > 0) return;
+              const idx = Number(localVid.dataset.gdriveUrlIndex || "0");
+              if (idx + 1 < gdriveUrls.length) {
+                localVid.dataset.gdriveUrlIndex = String(idx + 1);
+                localVid.src = gdriveUrls[idx + 1];
+                localVid.load();
+                startHtml5Playback();
+              } else {
+                showToast("Drive direct stream timed out. Check 'Anyone with the link' & MP4 format.");
+              }
+            };
+            state.gdriveWatchdogTimer = setTimeout(retryNextDirectStream, 9000);
+          }
         }
       }
     } else {
@@ -2748,6 +2828,7 @@
 
       if (extFrame) {
         extFrame.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
+        extFrame.setAttribute("allowfullscreen", "true");
         extFrame.setAttribute("referrerpolicy", "no-referrer");
         extFrame.setAttribute("scrolling", "no");
         extFrame.src = embedUrl;
@@ -4370,7 +4451,7 @@
     }
     if (!$("notifList")) return;
     $("notifList").innerHTML = state.notifications
-      .map((n) => `<div class="notif-item ${n.read ? "read" : ""}">${escapeHtml(n.text)}<small>${escapeHtml(n.time)}</small></div>`)
+      .map((n) => `<div class="notif-item ${n.read ? "read" : ""}" style="white-space:pre-line;">${escapeHtml(n.text)}<small>${escapeHtml(n.time)}</small></div>`)
       .join("");
   }
 
@@ -4650,15 +4731,23 @@
     document.addEventListener("pointerdown", unlockRemoteAudioPlayback, { passive: true });
 
     async function requestEntryPermissionsOnGesture() {
-      // 1. Browser Notification Permission (synchronously triggered inside user click gesture)
+      // Ask Notification & Mic permissions ONLY ONCE per browser/session until user logs out or clears browser data
+      const notifAsked = localStorage.getItem("cjx_notif_perm_asked") === "1";
+      const micAsked = localStorage.getItem("cjx_mic_perm_granted") === "1";
+
+      // 1. Browser Notification Permission (one-time prompt for all users)
       try {
-        if ("Notification" in window && Notification.permission === "default") {
+        if (!notifAsked && "Notification" in window && Notification.permission === "default") {
+          localStorage.setItem("cjx_notif_perm_asked", "1");
           await requestBrowserNotificationPermission();
+        } else if ("Notification" in window && Notification.permission !== "default") {
+          localStorage.setItem("cjx_notif_perm_asked", "1");
         }
       } catch {}
 
-      // 2. Microphone Permission (skip if already granted; ask new users & logged-out returning users sequentially)
+      // 2. Microphone Permission (one-time prompt; never asks repeatedly once asked/granted)
       try {
+        if (micAsked) return;
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
         let micPermState = "prompt";
         if (navigator.permissions && typeof navigator.permissions.query === "function") {
@@ -4667,18 +4756,13 @@
             micPermState = st.state;
           } catch {}
         }
-        const alreadyAsked = localStorage.getItem("cjx_mic_perm_granted") === "1";
-        if (micPermState === "granted") {
+        if (micPermState === "granted" || micPermState === "denied") {
           localStorage.setItem("cjx_mic_perm_granted", "1");
           return;
         }
-        if (micPermState === "denied") return;
-        if (!alreadyAsked || micPermState === "prompt") {
-          const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          // Immediately release tracks so mic stays MUTED until user taps the Mic button
-          tempStream.getTracks().forEach((t) => t.stop());
-          localStorage.setItem("cjx_mic_perm_granted", "1");
-        }
+        localStorage.setItem("cjx_mic_perm_granted", "1");
+        const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        tempStream.getTracks().forEach((t) => t.stop());
       } catch {}
     }
 
@@ -4920,7 +5004,7 @@
         searchYouTubeInRoom();
         return;
       }
-      loadMedia({ source: detectedSrc, url: val, title: val, playing: false }, true);
+      loadMedia({ source: detectedSrc, url: val, title: val, playing: detectedSrc === "gdrive" }, true);
     };
 
     if ($("addQueueBtn")) $("addQueueBtn").onclick = () => {
@@ -5145,10 +5229,20 @@
       localVid.addEventListener("error", () => {
         if (!state.currentMedia || !localVid.getAttribute("src")) return;
         if (state.currentMedia.source === "gdrive" && state.gdriveUseNativeVideo && !state.currentMedia.forceIframeFallback) {
-          state.gdriveUseNativeVideo = false;
-          const fallbackMedia = { ...state.currentMedia, forceIframeFallback: true, time: getCurrentPlaybackTime() };
-          loadMedia(fallbackMedia, false, false);
-          showToast("Switched to Drive Preview mode. Enable Google Drive API in Cloud Console for instant native sync.");
+          const gdriveUrls = getGoogleDriveDirectStreamUrls(state.currentMedia.url);
+          const idx = Number(localVid.dataset.gdriveUrlIndex || "0");
+          if (idx + 1 < gdriveUrls.length) {
+            localVid.dataset.gdriveUrlIndex = String(idx + 1);
+            localVid.src = gdriveUrls[idx + 1];
+            localVid.load();
+            if (state.currentMedia.playing) localVid.play().catch(() => {});
+            return;
+          }
+          if (state.gdriveWatchdogTimer) {
+            clearTimeout(state.gdriveWatchdogTimer);
+            state.gdriveWatchdogTimer = null;
+          }
+          showToast("Direct Drive stream failed. Ensure file is MP4, 'Anyone with the link', & Drive API is enabled.");
         }
       });
     }
@@ -6050,7 +6144,7 @@
           isBoss: false,
           joinedAt: Date.now()
         };
-        try { localStorage.removeItem("cjx_mic_perm_granted"); } catch {}
+        try { localStorage.removeItem("cjx_mic_perm_granted"); localStorage.removeItem("cjx_notif_perm_asked"); } catch {}
         saveLS("cjx_user", state.user);
         refreshUserUI();
         syncPresenceToRoom();
@@ -6207,12 +6301,15 @@
       localStorage.setItem("cjx_last_announced_ver", rel.version);
 
       const notifId = "auto_rel_" + rel.version;
-      const msgText = `JAMOX AI • v${rel.version}: ${rel.title} — ${rel.highlights}`;
+      const detailsText = Array.isArray(rel.details) && rel.details.length
+        ? "\n• " + rel.details.join("\n• ")
+        : "";
+      const msgText = `v${rel.version} — ${rel.title}\n${rel.highlights}${detailsText}`;
       if (!state.notifications.some((n) => n.id === notifId)) {
         state.notifications.unshift({
           id: notifId,
           text: msgText,
-          time: "New Update",
+          time: `v${rel.version} Update`,
           read: false
         });
         if (state.notifications.length > 35) state.notifications.length = 35;

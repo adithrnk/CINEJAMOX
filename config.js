@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.2.8 Pro)
+ * CINEJAMOX Configuration File (v4.3.1 Pro)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -8,15 +8,20 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.2.8",
+  version: "4.3.1",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.2.8",
-    title: "CINEJAMOX v4.2.8 Pro — Native Google Drive Sync, Zero-Delay Engine & iPad Polish",
-    highlights: "Upgraded Google Drive to native HTML5 video streaming (eliminates black overlay & enables instant Play/Pause/Seek sync), reduced sync latency across all controls, and moved the Festive Banner to the top on iPad."
+    version: "4.3.1",
+    title: "Strict Direct Google Drive Player (No Preview Overlay) + Live API Diagnostics",
+    highlights: "Google Drive links now auto-play directly in the native HTML5 player without ever switching to the Drive Preview overlay, plus live API v3 metadata & domain-permission checks.",
+    details: [
+      "Direct Auto-Play on Load: Pasting a Google Drive link and tapping Load immediately starts playback in the native player (zero black overlay).",
+      "Live Drive API v3 Diagnostics: Automatically loads the real movie filename and alerts if the file is private, MKV on iOS, or blocked by API domain restrictions.",
+      "Zero-Overflow Tablet Portrait Lock: Triple-checked 0px horizontal scroll across iPad Mini, Air, Pro & Android Tablets."
+    ]
   },
 
   // Owner / Admin emails that automatically receive the SVG Crown + BOSS badge and Admin Panel

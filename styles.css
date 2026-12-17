@@ -3830,7 +3830,7 @@ body.low-network-mode .sync-pill {
 
 
 /* =========================================================
-   v4.2.8 PRO: RAISED THEME BACKGROUND UNDER TOPBAR TOOLS,
+   v4.3.1 PRO: RAISED THEME BACKGROUND UNDER TOPBAR TOOLS,
    EXIT ROOM IN TRANSPORT LEFT, 3 LIQUID GLASS FLOW THEMES,
    DEEP ANDROID ANTI-LAG & BOSS ROOM MONITOR
    ========================================================= */
@@ -4138,7 +4138,7 @@ body.android-lite .now-playing-bar {
 
 
 /* =========================================================
-   v4.2.8 PRO FINAL LAYOUT & GRADIENT MOTION POLISH
+   v4.3.1 PRO FINAL LAYOUT & GRADIENT MOTION POLISH
    (Matches Exact Annotated Mockup across iPhone, iPad & Desktop)
    ========================================================= */
 
@@ -4343,7 +4343,7 @@ body[data-motion="liquid-glass-flow"] .glass-ribbon.g3 {
 
 
 /* =========================================================
-   v4.2.8 PRO — CRISP SPECULAR 3D LIQUID GLASS WATER ENGINE
+   v4.3.1 PRO — CRISP SPECULAR 3D LIQUID GLASS WATER ENGINE
    Matches glossy curved highlight ribbons on deep dark glass
    ========================================================= */
 body[data-theme="liquid-glass-sapphire"] {
@@ -4453,7 +4453,7 @@ body[data-theme="liquid-glass-emerald"] {
 
 
 /* =========================================================
-   v4.2.8 PRO — iOS WEBKIT / MOBILE SCROLL CRASH (OOM) FIX
+   v4.3.1 PRO — iOS WEBKIT / MOBILE SCROLL CRASH (OOM) FIX
    1. Unmounts all inactive motion stages (display: none) so
       hidden stages NEVER allocate GPU VRAM on iPhone/iPad.
    2. Removes mix-blend-mode + heavy blur(72px) OOM triggers.
@@ -4538,7 +4538,7 @@ body[data-motion="liquid-glass-flow"] .bg-motion-layer .liquid-glass-flow-stage 
 }
 
 
-/* v4.2.8 Pro — Prevent full-page body background-position repaints during mobile/iOS scroll */
+/* v4.3.1 Pro — Prevent full-page body background-position repaints during mobile/iOS scroll */
 @media (max-width: 1024px) {
   body[data-theme^="liquid-"],
   body[data-theme^="liquid-glass-"] {
@@ -4549,7 +4549,7 @@ body[data-motion="liquid-glass-flow"] .bg-motion-layer .liquid-glass-flow-stage 
 
 
 /* =========================================================
-   v4.2.8 PRO — GOOGLE DRIVE CLEAN FRAME & IPAD TOP BANNER
+   v4.3.1 PRO — GOOGLE DRIVE CLEAN FRAME & IPAD TOP BANNER
    1. Removes top:-60px Google Drive iframe shift so Drive's
       dark overlay/controls never get stuck over the video.
    2. Places "Happy Christmas" seasonal banner at the very TOP
@@ -4562,7 +4562,7 @@ body[data-motion="liquid-glass-flow"] .bg-motion-layer .liquid-glass-flow-stage 
 }
 
 /* =========================================================
-   v4.2.8 PRO — IPAD & ANDROID TABLET PORTRAIT / LANDSCAPE ENGINE
+   v4.3.1 PRO — IPAD & ANDROID TABLET PORTRAIT / LANDSCAPE ENGINE
    1. Zero Horizontal Overflow in Portrait (fixes wide/zoomed page
       caused by CSS Grid `1fr` -> `minmax(0, 1fr)` & `overflow-x: hidden`).
    2. Portrait (Vertical): Exact iPhone / Android Phone UI & UX.
@@ -4737,4 +4737,126 @@ body.is-tablet.is-landscape .seasonal-banner-slot {
 
 body.is-tablet.is-landscape .seasonal-banner-slot .seasonal-festive-banner {
   margin: 0 !important;
+}
+
+/* =========================================================
+   v4.3.1 PRO — UNIVERSAL TABLET & IPAD PORTRAIT ZERO-OVERFLOW LOCK
+   Guarantees 0px horizontal scroll on iPad Mini, Air, Pro & ALL
+   Android Tablets in Portrait, matching exact iPhone/Phone UI.
+   ========================================================= */
+html, body {
+  width: 100% !important;
+  max-width: 100vw !important;
+  overflow-x: hidden !important;
+  overflow-x: clip !important;
+}
+
+.app-shell,
+.topbar,
+.workspace,
+.theater-column,
+.source-bar,
+.source-input-panel,
+.now-playing-bar,
+.player-stage:not(.is-fullscreen),
+.cinema-seek-dock,
+.transport-bar,
+.social-sidebar,
+.chat-box,
+.app-copyright-footer {
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+
+@media (orientation: portrait) and (max-width: 1100px) {
+  .topbar {
+    position: relative !important;
+    top: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 7px !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px 12px !important;
+    background: #09090d !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+  }
+  .topbar-left {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 7px !important;
+    width: 100% !important;
+  }
+  .topbar-row-1,
+  .topbar-row-2 {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .topbar-right {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+  }
+  .topbar-right .nav-tool-btn {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 40px !important;
+  }
+  .workspace {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    padding: 8px 10px 16px !important;
+  }
+  .input-row {
+    flex-wrap: wrap !important;
+    gap: 7px !important;
+  }
+  .search-input-wrap {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+  .action-btn-aligned {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    height: 38px !important;
+  }
+  .player-stage:not(.is-fullscreen) {
+    position: sticky !important;
+    top: env(safe-area-inset-top, 0px) !important;
+    z-index: 38 !important;
+    border-radius: 12px !important;
+  }
+  .social-sidebar {
+    position: static !important;
+    height: auto !important;
+    width: 100% !important;
+  }
+  .social-sidebar .chat-box {
+    flex: 0 0 auto !important;
+    height: clamp(260px, 38dvh, 360px) !important;
+    max-height: clamp(260px, 38dvh, 360px) !important;
+    min-height: 245px !important;
+  }
+  .seasonal-banner-slot {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    transform: none !important;
+    width: 100% !important;
+    padding: 8px 12px 4px !important;
+  }
 }

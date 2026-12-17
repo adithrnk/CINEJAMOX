@@ -25,7 +25,7 @@
 
 - **iOS** (iPhone)
 - **iPad OS** (iPad)
-- **macOS** (Mac)
+- **Mac OS** (Mac)
 - **Android** (Smartphones & Tablets, with Smart Anti-Lag Lite Mode)
 - **Windows** & **Desktop**
 - **All Browsers** (Chrome, Safari, Edge, Firefox, Brave, Opera)

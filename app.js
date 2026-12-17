@@ -10,10 +10,10 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.2.3";
-  const SYNC_SUPPRESS_MS = 180;
-  const LOAD_SUPPRESS_MS = 600;
-  const YT_SEEK_POLL_MS = 120;
+  const APP_BUILD_VERSION = "4.2.7";
+  const SYNC_SUPPRESS_MS = 140;
+  const LOAD_SUPPRESS_MS = 350;
+  const YT_SEEK_POLL_MS = 100;
   const DRIFT_TOLERANCE_SEC = 0.18;
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
@@ -335,6 +335,7 @@
       mxplayer: []
     },
     hlsInstance: null,
+    gdriveUseNativeVideo: false,
     embedSyncState: {
       playing: false,
       baseTime: 0,
@@ -760,7 +761,7 @@
   function updateTransportStateForSource() {
     const src = state.activeSource;
     const hasMediaInTab = !!(state.currentMedia && state.currentMedia.source === src);
-    const isDirect = hasMediaInTab && state.currentMedia.url && isDirectVideoUrl(state.currentMedia.url);
+    const isDirect = hasMediaInTab && (state.gdriveUseNativeVideo || (state.currentMedia.url && isDirectVideoUrl(state.currentMedia.url)));
     const isGdrive = src === "gdrive" && hasMediaInTab && !isDirect;
     const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(src) && hasMediaInTab && !isDirect;
     const stage = $("playerStage");
@@ -2077,7 +2078,9 @@
       const targetCode = state.roomCode;
       const roomRef = state.db.ref("rooms/" + state.roomDbKey);
       const now = Date.now();
-      roomRef.child("meta/lastActiveAt").set(now).catch(() => {});
+      if (payload.type !== "playback") {
+        roomRef.child("meta/lastActiveAt").set(now).catch(() => {});
+      }
 
       if (payload.type === "playback") {
         encryptRoomPayload(targetCode, packet).then((encObj) => {
@@ -2413,15 +2416,36 @@
     return match ? match[1] : null;
   }
 
-  function parseGoogleDriveEmbed(url, startSeconds = 0, autoplay = false) {
+  function extractGoogleDriveId(url) {
     const clean = (url || "").trim();
     const m = clean.match(/\/d\/([a-zA-Z0-9_-]+)/) || clean.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    return m ? m[1] : null;
+  }
+
+  function getGoogleDriveDirectStreamUrl(url) {
+    const fileId = extractGoogleDriveId(url);
+    if (!fileId) return null;
+    const apiKey = (
+      (CFG.googleConsole && CFG.googleConsole.driveApiKey) ||
+      (CFG.googleConsole && CFG.googleConsole.youtubeDataApiKey) ||
+      (CFG.firebase && CFG.firebase.apiKey) ||
+      ""
+    ).trim();
+    if (apiKey) {
+      return `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&key=${encodeURIComponent(apiKey)}`;
+    }
+    return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
+  }
+
+  function parseGoogleDriveEmbed(url, startSeconds = 0, autoplay = false) {
+    const clean = (url || "").trim();
+    const fileId = extractGoogleDriveId(clean);
     const sec = Math.max(0, Math.floor(Number(startSeconds) || 0));
-    if (m) {
+    if (fileId) {
       const qp = [];
       if (sec > 0) qp.push(`t=${sec}`);
       if (autoplay) qp.push("autoplay=1");
-      return `https://drive.google.com/file/d/${m[1]}/preview` + (qp.length ? `?${qp.join("&")}` : "");
+      return `https://drive.google.com/file/d/${fileId}/preview` + (qp.length ? `?${qp.join("&")}` : "");
     }
     return clean;
   }
@@ -2639,7 +2663,11 @@
     if (localVid) localVid.pause();
 
     destroyHlsInstance();
-    const useHtml5Video = media.source === "local" || isDirectVideoUrl(media.url);
+    const gdriveDirectUrl = (media.source === "gdrive" && !media.forceIframeFallback)
+      ? getGoogleDriveDirectStreamUrl(media.url)
+      : null;
+    state.gdriveUseNativeVideo = !!gdriveDirectUrl;
+    const useHtml5Video = media.source === "local" || isDirectVideoUrl(media.url) || !!gdriveDirectUrl;
 
     if (media.source === "youtube") {
       const videoId = extractYouTubeId(media.url);
@@ -2651,7 +2679,7 @@
       loadYouTubeVideo(videoId, startTime, shouldPlay);
     } else if (useHtml5Video) {
       $("localPlayerWrap")?.classList.remove("hidden");
-      const srcUrl = media.source === "local" ? media.objectUrl : media.url;
+      const srcUrl = media.source === "local" ? media.objectUrl : (gdriveDirectUrl || media.url);
       if (srcUrl && localVid) {
         localVid.dataset.retryCount = "0";
         localVid.dataset.mediaSource = media.source || "local";
@@ -2978,7 +3006,7 @@
     if (state.currentMedia.source === "youtube" && state.ytPlayer?.getCurrentTime) {
       try { return state.ytPlayer.getCurrentTime() || 0; } catch { return 0; }
     }
-    if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
+    if (state.currentMedia.source === "local" || state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url)) {
       const lv = $("localVideoPlayer");
       return (lv && Number.isFinite(lv.currentTime)) ? lv.currentTime : 0;
     }
@@ -2997,7 +3025,7 @@
         if (d && d > 0) return d;
       } catch {}
     }
-    if (state.currentMedia?.source === "local" || isDirectVideoUrl(state.currentMedia?.url)) {
+    if (state.currentMedia?.source === "local" || state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia?.url)) {
       const vd = $("localVideoPlayer")?.duration;
       if (vd && Number.isFinite(vd) && vd > 0) return vd;
     }
@@ -3159,7 +3187,7 @@
       return false;
     }
 
-    if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
+    if (state.currentMedia.source === "local" || state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url)) {
       const v = $("localVideoPlayer");
       if (!v) return false;
       if (typeof time === "number" && time >= 0) {
@@ -3209,7 +3237,9 @@
       } else if (state.currentMedia.source === "terabox") {
         nextUrl = parseTeraboxEmbed(nextUrl);
       }
-      extFrame.src = nextUrl;
+      if (extFrame.src !== nextUrl) {
+        extFrame.src = nextUrl;
+      }
     }
     syncSeekSliderUI();
     return true;
@@ -4619,15 +4649,45 @@
     // Unlock remote WebRTC audio on first user interaction anywhere on page
     document.addEventListener("pointerdown", unlockRemoteAudioPlayback, { passive: true });
 
+    async function requestEntryPermissionsOnGesture() {
+      // 1. Browser Notification Permission (synchronously triggered inside user click gesture)
+      try {
+        if ("Notification" in window && Notification.permission === "default") {
+          await requestBrowserNotificationPermission();
+        }
+      } catch {}
+
+      // 2. Microphone Permission (skip if already granted; ask new users & logged-out returning users sequentially)
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+        let micPermState = "prompt";
+        if (navigator.permissions && typeof navigator.permissions.query === "function") {
+          try {
+            const st = await navigator.permissions.query({ name: "microphone" });
+            micPermState = st.state;
+          } catch {}
+        }
+        const alreadyAsked = localStorage.getItem("cjx_mic_perm_granted") === "1";
+        if (micPermState === "granted") {
+          localStorage.setItem("cjx_mic_perm_granted", "1");
+          return;
+        }
+        if (micPermState === "denied") return;
+        if (!alreadyAsked || micPermState === "prompt") {
+          const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          // Immediately release tracks so mic stays MUTED until user taps the Mic button
+          tempStream.getTracks().forEach((t) => t.stop());
+          localStorage.setItem("cjx_mic_perm_granted", "1");
+        }
+      } catch {}
+    }
+
     if ($("enterAppBtn")) $("enterAppBtn").onclick = () => {
       unlockRemoteAudioPlayback();
       playCinematicIntroSound();
+      requestEntryPermissionsOnGesture();
       $("splashScreen").classList.add("fade-out");
       setTimeout(() => $("splashScreen").classList.add("hidden"), 650);
-      // Prompt for Browser Notification access right on entry for all users (guests & logged-in)
-      if ("Notification" in window && Notification.permission === "default") {
-        setTimeout(() => { requestBrowserNotificationPermission(); }, 900);
-      }
     };
 
     document.querySelectorAll(".close-modal").forEach((btn) => {
@@ -4777,14 +4837,14 @@
       let isPlayingNow = true;
       if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
         try { isPlayingNow = state.ytPlayer.getPlayerState() !== YT.PlayerState.PAUSED; } catch {}
-      } else if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
+      } else if (state.currentMedia.source === "local" || state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url)) {
         const lv = $("localVideoPlayer");
         isPlayingNow = lv ? !lv.paused : true;
       } else if (state.embedSyncState) {
         isPlayingNow = true;
       }
 
-      suppressSyncFor(1000);
+      suppressSyncFor(220);
       seekAndPlay(clamped, isPlayingNow, true, true);
       broadcastEvent({
         type: "playback",
@@ -5084,8 +5144,11 @@
 
       localVid.addEventListener("error", () => {
         if (!state.currentMedia || !localVid.getAttribute("src")) return;
-        if (state.currentMedia.source === "netmirror") {
-          showToast("Video stream failed to load (CORS/expired token or unsupported codec). Update stream URL or proxy.");
+        if (state.currentMedia.source === "gdrive" && state.gdriveUseNativeVideo && !state.currentMedia.forceIframeFallback) {
+          state.gdriveUseNativeVideo = false;
+          const fallbackMedia = { ...state.currentMedia, forceIframeFallback: true, time: getCurrentPlaybackTime() };
+          loadMedia(fallbackMedia, false, false);
+          showToast("Switched to Drive Preview mode. Enable Google Drive API in Cloud Console for instant native sync.");
         }
       });
     }
@@ -5135,7 +5198,7 @@
     if ($("forceSyncBtn")) $("forceSyncBtn").onclick = () => {
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("No active video to sync.");
-      const isDirect = isDirectVideoUrl(state.currentMedia.url);
+      const isDirect = state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url);
       const isEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source) && !isDirect;
       if (isEmbed) {
         const curT = getCurrentPlaybackTime();
@@ -5196,7 +5259,7 @@
           isPlayingNow = state.ytPlayer.getPlayerState() !== YT.PlayerState.PAUSED;
         }
       } catch {}
-      suppressSyncFor(1000);
+      suppressSyncFor(220);
       seekAndPlay(target, isPlayingNow, true, true);
       broadcastEvent({
         type: "playback",
@@ -5659,7 +5722,7 @@
           let isPlayingNow = false;
           if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
             try { isPlayingNow = state.ytPlayer.getPlayerState() === YT.PlayerState.PLAYING; } catch {}
-          } else if (state.currentMedia.source === "local" || isDirectVideoUrl(state.currentMedia.url)) {
+          } else if (state.currentMedia.source === "local" || state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url)) {
             const lv = $("localVideoPlayer");
             isPlayingNow = !!(lv && !lv.paused && !lv.ended);
           }
@@ -5987,6 +6050,7 @@
           isBoss: false,
           joinedAt: Date.now()
         };
+        try { localStorage.removeItem("cjx_mic_perm_granted"); } catch {}
         saveLS("cjx_user", state.user);
         refreshUserUI();
         syncPresenceToRoom();
@@ -6186,6 +6250,24 @@
         try { reg.update(); } catch {}
       }).catch(() => {});
     }
+    try {
+      const ua = navigator.userAgent || "";
+      const isIpad = getDeviceLabel() === "iPad";
+      const isAndroidTab = /Android/i.test(ua) && (!/Mobile/i.test(ua) || Math.min(window.screen.width || 0, window.screen.height || 0) >= 600);
+      if (isIpad) document.body.classList.add("is-ipad", "is-tablet");
+      if (isAndroidTab) document.body.classList.add("is-android-tablet", "is-tablet");
+
+      const syncTabletOrientationClass = () => {
+        const isLandscape = window.innerWidth > window.innerHeight;
+        document.body.classList.toggle("is-landscape", isLandscape);
+        document.body.classList.toggle("is-portrait", !isLandscape);
+      };
+      syncTabletOrientationClass();
+      window.addEventListener("resize", syncTabletOrientationClass, { passive: true });
+      window.addEventListener("orientationchange", () => {
+        setTimeout(syncTabletOrientationClass, 120);
+      }, { passive: true });
+    } catch {}
     try { cleanupLegacyNetMirrorUI(); } catch (e) { console.error("cleanupLegacyNetMirrorUI error:", e); }
     try { bindEvents(); } catch (e) { console.error("bindEvents error:", e); }
     try { injectDynamicAppUpgrades(); } catch (e) { console.error("injectDynamicAppUpgrades error:", e); }

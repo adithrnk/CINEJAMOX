@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.2.3 Pro)
+ * CINEJAMOX Configuration File (v4.2.7 Pro)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -8,15 +8,15 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.2.3",
+  version: "4.2.7",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.2.3",
-    title: "CINEJAMOX v4.2.3 Pro — iOS Scroll Crash Fix & GPU Guard",
-    highlights: "Fixed iPhone/iOS Chrome scroll crash (WKWebView GPU OOM) by unmounting inactive background motion layers, optimizing Liquid Glass VRAM usage by 80%, and isolating scroll compositing."
+    version: "4.2.7",
+    title: "CINEJAMOX v4.2.7 Pro — Native Google Drive Sync, Zero-Delay Engine & iPad Polish",
+    highlights: "Upgraded Google Drive to native HTML5 video streaming (eliminates black overlay & enables instant Play/Pause/Seek sync), reduced sync latency across all controls, and moved the Festive Banner to the top on iPad."
   },
 
   // Owner / Admin emails that automatically receive the SVG Crown + BOSS badge and Admin Panel
@@ -40,6 +40,7 @@ window.CINEJAMOX_CONFIG = {
   // Google Cloud Console OAuth / API Keys
   googleConsole: {
     youtubeDataApiKey: "AIzaSyDS_Hb225LD7LdUDtZ82vbrV7iMyTKBa68",
+    driveApiKey: "AIzaSyDS_Hb225LD7LdUDtZ82vbrV7iMyTKBa68",
     geminiApiKey: "AIzaSyDoER_XSOD0MhtM1oKAzTjl80JwrzDGfvs"
   },
 

@@ -3830,7 +3830,7 @@ body.low-network-mode .sync-pill {
 
 
 /* =========================================================
-   v4.2.3 PRO: RAISED THEME BACKGROUND UNDER TOPBAR TOOLS,
+   v4.2.7 PRO: RAISED THEME BACKGROUND UNDER TOPBAR TOOLS,
    EXIT ROOM IN TRANSPORT LEFT, 3 LIQUID GLASS FLOW THEMES,
    DEEP ANDROID ANTI-LAG & BOSS ROOM MONITOR
    ========================================================= */
@@ -4138,7 +4138,7 @@ body.android-lite .now-playing-bar {
 
 
 /* =========================================================
-   v4.2.3 PRO FINAL LAYOUT & GRADIENT MOTION POLISH
+   v4.2.7 PRO FINAL LAYOUT & GRADIENT MOTION POLISH
    (Matches Exact Annotated Mockup across iPhone, iPad & Desktop)
    ========================================================= */
 
@@ -4343,7 +4343,7 @@ body[data-motion="liquid-glass-flow"] .glass-ribbon.g3 {
 
 
 /* =========================================================
-   v4.2.3 PRO — CRISP SPECULAR 3D LIQUID GLASS WATER ENGINE
+   v4.2.7 PRO — CRISP SPECULAR 3D LIQUID GLASS WATER ENGINE
    Matches glossy curved highlight ribbons on deep dark glass
    ========================================================= */
 body[data-theme="liquid-glass-sapphire"] {
@@ -4453,7 +4453,7 @@ body[data-theme="liquid-glass-emerald"] {
 
 
 /* =========================================================
-   v4.2.3 PRO — iOS WEBKIT / MOBILE SCROLL CRASH (OOM) FIX
+   v4.2.7 PRO — iOS WEBKIT / MOBILE SCROLL CRASH (OOM) FIX
    1. Unmounts all inactive motion stages (display: none) so
       hidden stages NEVER allocate GPU VRAM on iPhone/iPad.
    2. Removes mix-blend-mode + heavy blur(72px) OOM triggers.
@@ -4535,4 +4535,130 @@ body[data-motion="liquid-glass-flow"] .bg-motion-layer .liquid-glass-flow-stage 
   .chat-box {
     background: rgba(14, 14, 21, 0.92);
   }
+}
+
+
+/* v4.2.7 Pro — Prevent full-page body background-position repaints during mobile/iOS scroll */
+@media (max-width: 1024px) {
+  body[data-theme^="liquid-"],
+  body[data-theme^="liquid-glass-"] {
+    animation: none !important;
+    background-size: cover !important;
+  }
+}
+
+
+/* =========================================================
+   v4.2.7 PRO — GOOGLE DRIVE CLEAN FRAME & IPAD TOP BANNER
+   1. Removes top:-60px Google Drive iframe shift so Drive's
+      dark overlay/controls never get stuck over the video.
+   2. Places "Happy Christmas" seasonal banner at the very TOP
+      on iPad ONLY (iPhone, Android & Desktop untouched).
+   ========================================================= */
+.player-stage.is-gdrive-mode #externalIframe {
+  top: 0 !important;
+  height: 100% !important;
+  min-height: 100% !important;
+}
+
+/* =========================================================
+   v4.2.7 PRO — IPAD & ANDROID TABLET PORTRAIT / LANDSCAPE ENGINE
+   1. Portrait (Vertical): Exact iPhone / Android Phone UI & UX
+      (single-column workspace, 2-row phone topbar, sticky player,
+       fixed-height chat below, seasonal banner in normal phone slot).
+   2. Landscape (Horizontal): Auto-rotates cleanly with
+      "Happy Christmas" seasonal banner moved to the very TOP.
+   ========================================================= */
+
+/* Portrait (Vertical) on iPad & Android Tablets -> Exact Phone Layout */
+body.is-tablet.is-portrait .topbar {
+  position: relative !important;
+  top: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 7px !important;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left)) !important;
+  background: #09090d !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
+}
+
+body.is-tablet.is-portrait .topbar-left {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 7px !important;
+  width: 100% !important;
+}
+
+body.is-tablet.is-portrait .topbar-row-1,
+body.is-tablet.is-portrait .topbar-row-2 {
+  display: flex !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+}
+
+body.is-tablet.is-portrait .topbar-row-2 .user-chip {
+  margin-left: auto !important;
+  height: 34px !important;
+}
+
+body.is-tablet.is-portrait .topbar-right {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  width: 100% !important;
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+}
+
+body.is-tablet.is-portrait .topbar-right .nav-tool-btn {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 40px !important;
+}
+
+body.is-tablet.is-portrait .workspace {
+  grid-template-columns: 1fr !important;
+  gap: 8px !important;
+  padding: 8px 10px 16px !important;
+}
+
+body.is-tablet.is-portrait .player-stage:not(.is-fullscreen) {
+  position: sticky !important;
+  top: env(safe-area-inset-top, 0px) !important;
+  z-index: 38 !important;
+  border-radius: 12px !important;
+}
+
+body.is-tablet.is-portrait .social-sidebar {
+  position: static !important;
+  height: auto !important;
+  gap: 0 !important;
+}
+
+body.is-tablet.is-portrait .social-sidebar .chat-box {
+  flex: 0 0 auto !important;
+  height: clamp(260px, 38dvh, 360px) !important;
+  max-height: clamp(260px, 38dvh, 360px) !important;
+  min-height: 245px !important;
+  padding: 9px 10px !important;
+  overflow: hidden !important;
+}
+
+body.is-tablet.is-portrait .ctrl-chat-jump-btn {
+  display: inline-flex !important;
+}
+
+/* Landscape (Horizontal) on iPad & Android Tablets -> Seasonal Banner at Very Top */
+body.is-tablet.is-landscape .seasonal-banner-slot {
+  order: -1 !important;
+  background: #09090d !important;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 14px 4px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+
+body.is-tablet.is-landscape .topbar {
+  padding-top: 6px !important;
 }

@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.3.2 Pro)
+ * CINEJAMOX Configuration File (v4.3.3 Pro)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -8,20 +8,30 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.3.2",
+  version: "4.3.3",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.3.2",
-    title: "Native Google Drive Streaming Fix (iOS/iPadOS + Android) & Clean API v3 Engine",
-    highlights: "Fixed Google Drive native video playback on iPhone, iPad, Android & Desktop with clean API v3 streaming, smart metadata watchdog, and quota/permission diagnostics.",
+    version: "4.3.3",
+    title: "Animated Bubu Dudu Stickers (Chat + Compact Fullscreen) + Zero-Lag & iPad Landscape Fix",
+    highlights: "Restored animated Bubu Dudu stickers in Live Chat & Fullscreen (tiny unobtrusive floating stickers), fixed iPad Landscape side-scroll, eliminated splash-screen refresh stalls, and tightened sync latency.",
     details: [
       "Direct Auto-Play on Load: Pasting a Google Drive link and tapping Load immediately starts playback in the native player (zero black overlay).",
       "Live Drive API v3 Diagnostics: Automatically loads the real movie filename and alerts if the file is private, MKV on iOS, or blocked by API domain restrictions.",
       "Zero-Overflow Tablet Portrait Lock: Triple-checked 0px horizontal scroll across iPad Mini, Air, Pro & Android Tablets."
     ]
+  },
+
+  // Animated Bubu Dudu Stickers (Auto-detects stickers/1.webp, stickers/v1.webp, assets/stickers/, etc.)
+  stickers: {
+    basePath: "stickers/",
+    fallbackPaths: ["assets/stickers/", "stickers/bubu-dudu/", "./"],
+    prefixes: ["", "v", "sticker", "bubu"],
+    ext: "webp",
+    fallbackExts: ["gif", "png"],
+    maxCount: 40
   },
 
   // Owner / Admin emails that automatically receive the SVG Crown + BOSS badge and Admin Panel

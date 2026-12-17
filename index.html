@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4.3.2" />
+  <link rel="stylesheet" href="styles.css?v=4.3.3" />
 
   <!-- Instant Pre-Paint Maintenance Gate (Prevents App/Splash Flash on Refresh) -->
   <script>
@@ -376,6 +376,14 @@
               <button type="button" class="react-btn" data-react="👏">👏</button>
             </div>
 
+            <div id="stickerPickerPopover" class="sticker-picker-popover hidden" role="dialog" aria-label="Bubu Dudu Stickers">
+              <div class="sticker-picker-header">
+                <span>Bubu Dudu Stickers</span>
+                <button type="button" id="closeStickerPickerBtn" class="sticker-close-btn" aria-label="Close Stickers">✕</button>
+              </div>
+              <div id="stickerGrid" class="sticker-grid"></div>
+            </div>
+
             <form id="chatForm" class="chat-input-bar">
               <button type="button" id="micToggleBtn" class="mic-btn muted" title="Unmute Microphone" aria-label="Toggle Microphone">
                 <svg id="micMutedIcon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -391,6 +399,10 @@
                   <line x1="12" y1="19" x2="12" y2="23"></line>
                   <line x1="8" y1="23" x2="16" y2="23"></line>
                 </svg>
+              </button>
+
+              <button type="button" id="stickerToggleBtn" class="sticker-trigger-btn" title="Bubu Dudu Stickers" aria-label="Open Stickers">
+                <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
               </button>
 
               <input type="text" id="chatInput" placeholder="Message room..." autocomplete="off" />
@@ -798,7 +810,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span id="appInfoVersionBadge" class="count-badge">v4.3.2 Pro</span>
+            <span id="appInfoVersionBadge" class="count-badge">v4.3.3 Pro</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -848,8 +860,8 @@
     <div class="modal-card update-popup-card">
       <div class="modal-header">
         <div>
-          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.3.2</span>
-          <h2 id="updatePopupTitle">CINEJAMOX v4.3.2 Pro is Live!</h2>
+          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.3.3</span>
+          <h2 id="updatePopupTitle">CINEJAMOX v4.3.3 Pro is Live!</h2>
         </div>
         <button type="button" class="icon-btn close-modal" data-close="newUpdatePopupModal" aria-label="Close">
           <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -874,7 +886,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
-  <script src="config.js?v=4.3.2" defer></script>
-  <script src="app.js?v=4.3.2" defer></script>
+  <script src="config.js?v=4.3.3" defer></script>
+  <script src="app.js?v=4.3.3" defer></script>
 </body>
 </html>

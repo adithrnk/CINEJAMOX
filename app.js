@@ -10,11 +10,11 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.3.2";
-  const SYNC_SUPPRESS_MS = 140;
+  const APP_BUILD_VERSION = "4.3.3";
+  const SYNC_SUPPRESS_MS = 120;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
-  const DRIFT_TOLERANCE_SEC = 0.18;
+  const DRIFT_TOLERANCE_SEC = 0.15;
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -288,6 +288,7 @@
     micMuted: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
     keyboard: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/></svg>`,
     send: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`,
+    sticker: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>`,
     skipForward: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/></svg>`,
     skipAd: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="4 5 12 12 4 19 4 5" fill="currentColor" stroke="none"/><polygon points="12 5 20 12 12 19 12 5" fill="currentColor" stroke="none"/></svg>`,
     settings: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
@@ -2202,6 +2203,9 @@
     bar.classList.toggle("hidden", !state.fsChatInputOpen);
     if (kbBtn) kbBtn.classList.toggle("active", state.fsChatInputOpen);
 
+    if (!state.fsChatInputOpen) {
+      $("fsStickerPopover")?.classList.add("hidden");
+    }
     if (state.fsChatInputOpen && input) {
       setTimeout(() => {
         try { input.focus(); } catch {}
@@ -2283,6 +2287,7 @@
       inputBar.id = "fsChatInputBar";
       inputBar.className = "fs-chat-input-bar hidden";
       inputBar.innerHTML = `
+        <button type="button" id="fsStickerToggleBtn" class="fs-sticker-btn" title="Bubu Dudu Stickers">${ICONS.sticker}</button>
         <input type="text" id="fsChatInput" placeholder="Type a message while watching..." autocomplete="off" />
         <button type="submit" class="fs-chat-send-btn" title="Send">${ICONS.send}</button>
         <button type="button" id="fsChatCloseBtn" class="fs-chat-close-btn" title="Close">✕</button>
@@ -2303,7 +2308,30 @@
         toggleFullscreenChatInput(false);
       };
 
+      inputBar.querySelector("#fsStickerToggleBtn").onclick = (e) => {
+        e.stopPropagation();
+        toggleFsStickerPicker();
+      };
+
       stage.appendChild(inputBar);
+
+      if (!$("fsStickerPopover")) {
+        const fsPop = document.createElement("div");
+        fsPop.id = "fsStickerPopover";
+        fsPop.className = "sticker-picker-popover fs-sticker-popover hidden";
+        fsPop.innerHTML = `
+          <div class="sticker-picker-header">
+            <span>Bubu Dudu Stickers</span>
+            <button type="button" id="closeFsStickerBtn" class="sticker-close-btn" aria-label="Close">✕</button>
+          </div>
+          <div id="fsStickerGrid" class="sticker-grid"></div>
+        `;
+        fsPop.querySelector("#closeFsStickerBtn").onclick = (e) => {
+          e.stopPropagation();
+          fsPop.classList.add("hidden");
+        };
+        stage.appendChild(fsPop);
+      }
 
       // Keep floating chat bar above mobile soft keyboard when open
       if (window.visualViewport) {
@@ -2340,11 +2368,20 @@
     const durationSec = Math.min(18, Math.max(11, 10 + Math.round(textLen * 0.12)));
     pill.style.animationDuration = `${durationSec}s`;
 
-    pill.innerHTML = `
-      ${renderAvatarHtml(msg.avatar, !!msg.isBoss, "fs-chat-avatar")}
-      <span class="fs-chat-name">${escapeHtml(msg.name || "Guest")}${msg.isBoss ? ` <span class="boss-pill">BOSS</span>` : ""}:</span>
-      <span class="fs-chat-text">${escapeHtml(msg.text || "")}</span>
-    `;
+    if (msg.msgType === "sticker" && msg.stickerUrl) {
+      pill.classList.add("is-sticker-slide");
+      pill.innerHTML = `
+        ${renderAvatarHtml(msg.avatar, !!msg.isBoss, "fs-chat-avatar")}
+        <span class="fs-chat-name">${escapeHtml(msg.name || "Guest")}:</span>
+        <img src="${escapeHtml(msg.stickerUrl)}" alt="Sticker" class="fs-chat-sticker-mini" />
+      `;
+    } else {
+      pill.innerHTML = `
+        ${renderAvatarHtml(msg.avatar, !!msg.isBoss, "fs-chat-avatar")}
+        <span class="fs-chat-name">${escapeHtml(msg.name || "Guest")}${msg.isBoss ? ` <span class="boss-pill">BOSS</span>` : ""}:</span>
+        <span class="fs-chat-text">${escapeHtml(msg.text || "")}</span>
+      `;
+    }
 
     overlay.appendChild(pill);
     pill.addEventListener("animationend", () => pill.remove(), { once: true });
@@ -3785,6 +3822,152 @@
     });
   }
 
+  // ---------- Animated Bubu Dudu Sticker Engine (Auto-Discovers GitHub Folder) ----------
+  const stickerState = {
+    resolved: false,
+    resolving: false,
+    urls: []
+  };
+
+  function probeImageExists(url) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(true);
+      img.onerror = () => resolve(false);
+      img.src = url;
+    });
+  }
+
+  async function discoverStickerPack() {
+    if (stickerState.resolved) return stickerState.urls;
+    if (stickerState.resolving) return stickerState.urls;
+    stickerState.resolving = true;
+
+    const scfg = CFG.stickers || {};
+    const paths = [scfg.basePath || "stickers/", ...(scfg.fallbackPaths || ["assets/stickers/", "stickers/bubu-dudu/", "./"])];
+    const prefixes = scfg.prefixes || ["", "v", "sticker", "bubu"];
+    const exts = [scfg.ext || "webp", ...(scfg.fallbackExts || ["gif", "png"])];
+    const maxCount = Number(scfg.maxCount || 40);
+
+    let matched = null;
+    for (const p of paths) {
+      const cleanPath = p === "./" ? "" : (p.endsWith("/") ? p : p + "/");
+      for (const pref of prefixes) {
+        for (const ext of exts) {
+          const testUrl = `${cleanPath}${pref}1.${ext}`;
+          // eslint-disable-next-line no-await-in-loop
+          const ok = await probeImageExists(testUrl);
+          if (ok) {
+            matched = { cleanPath, pref, ext };
+            break;
+          }
+        }
+        if (matched) break;
+      }
+      if (matched) break;
+    }
+
+    if (matched) {
+      const list = [];
+      for (let i = 1; i <= maxCount; i++) {
+        list.push(`${matched.cleanPath}${matched.pref}${i}.${matched.ext}`);
+      }
+      stickerState.urls = list;
+    } else {
+      // Default expected path so user sees helpful message if folder not uploaded yet
+      stickerState.urls = [];
+    }
+
+    stickerState.resolved = true;
+    stickerState.resolving = false;
+    return stickerState.urls;
+  }
+
+  async function populateStickerGrid(gridId, onPickCloseId) {
+    const grid = $(gridId);
+    if (!grid) return;
+    if (grid.dataset.loaded === "1") return;
+    grid.innerHTML = `<div class="sticker-loading-msg">Loading Bubu Dudu stickers...</div>`;
+
+    const urls = await discoverStickerPack();
+    grid.innerHTML = "";
+
+    if (!urls.length) {
+      grid.innerHTML = `<div class="sticker-loading-msg">No stickers found. Place <code>1.webp</code> / <code>v1.webp</code> files in your <code>stickers/</code> folder on GitHub.</div>`;
+      return;
+    }
+
+    let validCount = 0;
+    const frag = document.createDocumentFragment();
+    urls.forEach((url) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sticker-tile-btn";
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = "Bubu Dudu";
+      img.loading = "lazy";
+      img.onload = () => { validCount += 1; };
+      img.onerror = () => { btn.remove(); };
+      btn.appendChild(img);
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        pushStickerMessage(url);
+        if (onPickCloseId) $(onPickCloseId)?.classList.add("hidden");
+      };
+      frag.appendChild(btn);
+    });
+    grid.appendChild(frag);
+    grid.dataset.loaded = "1";
+  }
+
+  function toggleChatStickerPicker(forceOpen) {
+    const pop = $("stickerPickerPopover");
+    if (!pop) return;
+    const willOpen = typeof forceOpen === "boolean" ? forceOpen : pop.classList.contains("hidden");
+    pop.classList.toggle("hidden", !willOpen);
+    $("stickerToggleBtn")?.classList.toggle("active", willOpen);
+    if (willOpen) {
+      populateStickerGrid("stickerGrid", "stickerPickerPopover");
+    }
+  }
+
+  function toggleFsStickerPicker(forceOpen) {
+    const pop = $("fsStickerPopover");
+    if (!pop) return;
+    const willOpen = typeof forceOpen === "boolean" ? forceOpen : pop.classList.contains("hidden");
+    pop.classList.toggle("hidden", !willOpen);
+    $("fsStickerToggleBtn")?.classList.toggle("active", willOpen);
+    if (willOpen) {
+      populateStickerGrid("fsStickerGrid", "fsStickerPopover");
+    }
+  }
+
+  function pushStickerMessage(stickerUrl) {
+    if (!stickerUrl) return;
+    if (state.chatLocked && !state.user.isBoss) {
+      showToast("Chat is currently locked by BOSS.");
+      return;
+    }
+    const msg = {
+      id: Date.now() + Math.random(),
+      uid: state.user.uid,
+      clientId: state.clientId,
+      name: state.user.name,
+      avatar: state.user.avatar,
+      isBoss: state.user.isBoss,
+      msgType: "sticker",
+      stickerUrl,
+      text: "Sticker",
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    };
+    state.fsLastOverlayMsgId = msg.id;
+    state.messages.push(msg);
+    renderChat();
+    showFullscreenChatSlide(msg);
+    broadcastEvent({ type: "chat", message: msg });
+  }
+
   function pushChatMessage(text, isSystem = false) {
     if (!isSystem && state.chatLocked && !state.user.isBoss) {
       showToast("Chat is currently locked by BOSS.");
@@ -3825,7 +4008,9 @@
             ${m.isBoss ? `<span class="boss-pill">BOSS</span>` : ""}
             <span class="chat-time">${escapeHtml(m.time || "")}</span>
           </div>
-          <div class="chat-text">${escapeHtml(m.text)}</div>
+          ${m.msgType === "sticker" && m.stickerUrl
+            ? `<div class="chat-sticker-wrap"><img src="${escapeHtml(m.stickerUrl)}" alt="Sticker" class="chat-sticker-img" loading="lazy" /></div>`
+            : `<div class="chat-text">${escapeHtml(m.text)}</div>`}
         </div>
       `;
     }
@@ -4786,11 +4971,16 @@
     }
 
     if ($("enterAppBtn")) $("enterAppBtn").onclick = () => {
+      const splash = $("splashScreen");
+      if (splash) {
+        splash.style.pointerEvents = "none";
+        splash.classList.add("fade-out");
+        setTimeout(() => splash.classList.add("hidden"), 450);
+      }
       unlockRemoteAudioPlayback();
       playCinematicIntroSound();
-      requestEntryPermissionsOnGesture();
-      $("splashScreen").classList.add("fade-out");
-      setTimeout(() => $("splashScreen").classList.add("hidden"), 650);
+      // Defer permission prompt until after splash fades out so iOS/iPadOS never stalls on entry
+      setTimeout(() => { requestEntryPermissionsOnGesture(); }, 750);
     };
 
     document.querySelectorAll(".close-modal").forEach((btn) => {
@@ -5423,6 +5613,24 @@
     });
 
     if ($("micToggleBtn")) $("micToggleBtn").onclick = () => toggleMic();
+    if ($("stickerToggleBtn")) $("stickerToggleBtn").onclick = (e) => {
+      e.stopPropagation();
+      toggleChatStickerPicker();
+    };
+    if ($("closeStickerPickerBtn")) $("closeStickerPickerBtn").onclick = (e) => {
+      e.stopPropagation();
+      toggleChatStickerPicker(false);
+    };
+    document.addEventListener("click", (e) => {
+      const pop = $("stickerPickerPopover");
+      if (pop && !pop.classList.contains("hidden") && !pop.contains(e.target) && !$("stickerToggleBtn")?.contains(e.target)) {
+        toggleChatStickerPicker(false);
+      }
+      const fsPop = $("fsStickerPopover");
+      if (fsPop && !fsPop.classList.contains("hidden") && !fsPop.contains(e.target) && !$("fsStickerToggleBtn")?.contains(e.target)) {
+        toggleFsStickerPicker(false);
+      }
+    });
 
     // Profile Modal
     if ($("profileTriggerBtn")) $("profileTriggerBtn").onclick = () => {
@@ -6356,11 +6564,12 @@
     appInitialized = true;
 
     if ("serviceWorker" in navigator) {
+      const hadController = !!navigator.serviceWorker.controller;
       let swReloaded = false;
       navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (swReloaded) return;
+        if (!hadController || swReloaded) return;
         swReloaded = true;
-        window.location.reload();
+        setTimeout(() => window.location.reload(), 250);
       });
       navigator.serviceWorker.register("sw.js").then((reg) => {
         try { reg.update(); } catch {}

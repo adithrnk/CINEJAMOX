@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.3.1 Pro)
+ * CINEJAMOX Configuration File (v4.4.0 Pro)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -8,19 +8,27 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.3.1",
+  version: "4.4.0",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
+  // Bubu & Dudu Animated Stickers Config (1.webp to 145.webp inside stickers/ folder)
+  stickers: {
+    title: "Bubu Dudu",
+    folder: "stickers",
+    count: 145,
+    ext: "webp"
+  },
+
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.3.1",
-    title: "Strict Direct Google Drive Player (No Preview Overlay) + Live API Diagnostics",
-    highlights: "Google Drive links now auto-play directly in the native HTML5 player without ever switching to the Drive Preview overlay, plus live API v3 metadata & domain-permission checks.",
+    version: "4.4.0",
+    title: "Google Drive iPhone Fix + Bubu Dudu Animated Stickers",
+    highlights: "Fixed Google Drive MP4 playback on iPhone/iPad with smart preview fallback and added 145 animated Bubu Dudu stickers in Main & Fullscreen chat.",
     details: [
-      "Direct Auto-Play on Load: Pasting a Google Drive link and tapping Load immediately starts playback in the native player (zero black overlay).",
-      "Live Drive API v3 Diagnostics: Automatically loads the real movie filename and alerts if the file is private, MKV on iOS, or blocked by API domain restrictions.",
-      "Zero-Overflow Tablet Portrait Lock: Triple-checked 0px horizontal scroll across iPad Mini, Air, Pro & Android Tablets."
+      "Google Drive Smart Fallback: Fixes 403 misdiagnosis, >100MB virus-scan blocks, and iOS Safari 206 Range issues automatically.",
+      "Bubu Dudu Animated Stickers: 145 animated WebP stickers accessible from Main Chat & Fullscreen Floating Chat.",
+      "Clean Fullscreen Ticker: Stickers float as 'Sticker' text over video and render full animation in Main Chat."
     ]
   },
 

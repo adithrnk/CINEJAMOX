@@ -1,9 +1,9 @@
 /* =========================================================
-   CINEJAMOX — Adaptive Network-First Service Worker (v4.3.1)
+   CINEJAMOX — Adaptive Network-First Service Worker (v4.4.0)
    Fast 2G / Low-Network fallback + WebKit/iOS/iPad-safe caching
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.3.1";
+const CACHE_NAME = "cinejamox-cache-v4.4.0";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -62,6 +62,23 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Cache-first for stickers/ to save bandwidth and prevent lag
+  if (url.pathname.includes("/stickers/")) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
 
   const freshReq = new Request(req.url, { cache: "no-cache" });
 

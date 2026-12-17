@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4.4.0" />
+  <link rel="stylesheet" href="styles.css?v=4.3.2" />
 
   <!-- Instant Pre-Paint Maintenance Gate (Prevents App/Splash Flash on Refresh) -->
   <script>
@@ -367,12 +367,13 @@
           <div id="socialChatPane" class="social-pane social-chat-pane">
             <div id="chatMessages" class="chat-messages"></div>
 
-            <div id="mainStickerPicker" class="sticker-picker-popover hidden" role="dialog" aria-label="Bubu Dudu Stickers">
-              <div class="sticker-picker-header">
-                <span>Bubu Dudu</span>
-                <button type="button" id="closeMainStickerBtn" class="sticker-close-btn" aria-label="Close">✕</button>
-              </div>
-              <div id="mainStickerGrid" class="sticker-grid"></div>
+            <div class="reaction-strip">
+              <button type="button" class="react-btn" data-react="🔥">🔥</button>
+              <button type="button" class="react-btn" data-react="😂">😂</button>
+              <button type="button" class="react-btn" data-react="❤️">❤️</button>
+              <button type="button" class="react-btn" data-react="😱">😱</button>
+              <button type="button" class="react-btn" data-react="🍿">🍿</button>
+              <button type="button" class="react-btn" data-react="👏">👏</button>
             </div>
 
             <form id="chatForm" class="chat-input-bar">
@@ -389,15 +390,6 @@
                   <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
                   <line x1="12" y1="19" x2="12" y2="23"></line>
                   <line x1="8" y1="23" x2="16" y2="23"></line>
-                </svg>
-              </button>
-
-              <button type="button" id="mainStickerBtn" class="sticker-trigger-btn" title="Bubu Dudu Stickers" aria-label="Open Stickers">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/>
-                  <path d="M15 3v6h6"/>
-                  <path d="M9 13h.01M15 13h.01"/>
-                  <path d="M9.5 16.5c.8 1 2 1.5 3 1.5s2.2-.5 3-1.5"/>
                 </svg>
               </button>
 
@@ -806,7 +798,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span id="appInfoVersionBadge" class="count-badge">v4.4.0 Pro</span>
+            <span id="appInfoVersionBadge" class="count-badge">v4.3.2 Pro</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -856,8 +848,8 @@
     <div class="modal-card update-popup-card">
       <div class="modal-header">
         <div>
-          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.4.0</span>
-          <h2 id="updatePopupTitle">CINEJAMOX v4.4.0 Pro is Live!</h2>
+          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.3.2</span>
+          <h2 id="updatePopupTitle">CINEJAMOX v4.3.2 Pro is Live!</h2>
         </div>
         <button type="button" class="icon-btn close-modal" data-close="newUpdatePopupModal" aria-label="Close">
           <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -882,7 +874,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
-  <script src="config.js?v=4.4.0" defer></script>
-  <script src="app.js?v=4.4.0" defer></script>
+  <script src="config.js?v=4.3.2" defer></script>
+  <script src="app.js?v=4.3.2" defer></script>
 </body>
 </html>

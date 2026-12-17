@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.4.0";
+  const APP_BUILD_VERSION = "4.3.2";
   const SYNC_SUPPRESS_MS = 140;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -294,8 +294,7 @@
     santaHead: `<svg class="festive-svg santa-svg" viewBox="0 0 36 36" aria-hidden="true"><path d="M7 15 C8 7, 22 4, 29 11 L26 16 L7 16 Z" fill="#e50914"/><circle cx="30" cy="11.5" r="2.6" fill="#ffffff"/><rect x="6" y="14" width="22" height="4" rx="2" fill="#ffffff"/><circle cx="17" cy="21" r="7.5" fill="#ffd7ba"/><path d="M9.5 22 C10 29, 24 29, 24.5 22 C22 24, 19 23.5, 17 24.5 C15 23.5, 12 24, 9.5 22 Z" fill="#ffffff"/><circle cx="14.5" cy="19.5" r="1" fill="#1f2937"/><circle cx="19.5" cy="19.5" r="1" fill="#1f2937"/><circle cx="17" cy="21.5" r="1.3" fill="#f87171"/></svg>`,
     xmasTree: `<svg class="festive-svg tree-svg" viewBox="0 0 36 36" aria-hidden="true"><polygon points="18,3 20,8 25,8 21,11 22.5,16 18,13 13.5,16 15,11 11,8 16,8" fill="#fbbf24"/><polygon points="18,9 9,20 27,20" fill="#16a34a"/><polygon points="18,15 7,27 29,27" fill="#15803d"/><rect x="15.5" y="27" width="5" height="5" rx="1" fill="#92400e"/><circle cx="15" cy="18" r="1.2" fill="#ef4444"/><circle cx="21" cy="22" r="1.2" fill="#fbbf24"/><circle cx="13" cy="24" r="1.2" fill="#38bdf8"/></svg>`,
     bossCrown: `<svg class="boss-crown-svg" viewBox="0 0 32 22" aria-hidden="true"><defs><linearGradient id="cjxGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><path d="M3 18L1 6l7.5 5L16 2l7.5 9L31 6l-2 12H3z" fill="url(#cjxGoldGrad)" stroke="#fef9c3" stroke-width="1.1" stroke-linejoin="round"/><rect x="3" y="18" width="26" height="3" rx="1.5" fill="#fbbf24"/></svg>`,
-    santaCap: `<svg class="santa-cap-svg" viewBox="0 0 32 24" aria-hidden="true"><path d="M4 17 C6 6, 20 2, 28 9 L24 16 L4 18 Z" fill="#e50914"/><circle cx="28.5" cy="9.5" r="2.7" fill="#ffffff"/><rect x="3" y="15.5" width="22" height="4.2" rx="2.1" fill="#ffffff"/></svg>`,
-    sticker: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2V8.5L15.5 3Z"/><path d="M15 3v6h6"/><path d="M9 13h.01M15 13h.01"/><path d="M9.5 16.5c.8 1 2 1.5 3 1.5s2.2-.5 3-1.5"/></svg>`
+    santaCap: `<svg class="santa-cap-svg" viewBox="0 0 32 24" aria-hidden="true"><path d="M4 17 C6 6, 20 2, 28 9 L24 16 L4 18 Z" fill="#e50914"/><circle cx="28.5" cy="9.5" r="2.7" fill="#ffffff"/><rect x="3" y="15.5" width="22" height="4.2" rx="2.1" fill="#ffffff"/></svg>`
   };
 
   // ---------- Application State ----------
@@ -2207,12 +2206,8 @@
       setTimeout(() => {
         try { input.focus(); } catch {}
       }, 60);
-    } else {
-      $("fsStickerPicker")?.classList.add("hidden");
-      $("fsStickerBtn")?.classList.remove("active");
-      if (input) {
-        try { input.blur(); } catch {}
-      }
+    } else if (input) {
+      try { input.blur(); } catch {}
     }
   }
 
@@ -2288,45 +2283,10 @@
       inputBar.id = "fsChatInputBar";
       inputBar.className = "fs-chat-input-bar hidden";
       inputBar.innerHTML = `
-        <button type="button" id="fsStickerBtn" class="fs-sticker-btn" title="Bubu Dudu Stickers">${ICONS.sticker}</button>
         <input type="text" id="fsChatInput" placeholder="Type a message while watching..." autocomplete="off" />
         <button type="submit" class="fs-chat-send-btn" title="Send">${ICONS.send}</button>
         <button type="button" id="fsChatCloseBtn" class="fs-chat-close-btn" title="Close">✕</button>
       `;
-
-      let fsPicker = $("fsStickerPicker");
-      if (!fsPicker) {
-        fsPicker = document.createElement("div");
-        fsPicker.id = "fsStickerPicker";
-        fsPicker.className = "sticker-picker-popover fs-sticker-picker hidden";
-        fsPicker.innerHTML = `
-          <div class="sticker-picker-header">
-            <span>${escapeHtml(getStickerConfig().title)}</span>
-            <button type="button" id="closeFsStickerBtn" class="sticker-close-btn">✕</button>
-          </div>
-          <div id="fsStickerGrid" class="sticker-grid"></div>
-        `;
-        stage.appendChild(fsPicker);
-        fsPicker.querySelector("#closeFsStickerBtn").onclick = (ev) => {
-          ev.stopPropagation();
-          fsPicker.classList.add("hidden");
-          $("fsStickerBtn")?.classList.remove("active");
-        };
-      }
-
-      inputBar.querySelector("#fsStickerBtn").onclick = (ev) => {
-        ev.stopPropagation();
-        const open = fsPicker.classList.contains("hidden");
-        fsPicker.classList.toggle("hidden", !open);
-        ev.currentTarget.classList.toggle("active", open);
-        if (open) {
-          populateStickerGrid($("fsStickerGrid"), (url) => {
-            pushChatMessage("Sticker", false, { msgType: "sticker", stickerUrl: url });
-            fsPicker.classList.add("hidden");
-            $("fsStickerBtn")?.classList.remove("active");
-          });
-        }
-      };
 
       inputBar.onsubmit = (e) => {
         e.preventDefault();
@@ -2380,11 +2340,10 @@
     const durationSec = Math.min(18, Math.max(11, 10 + Math.round(textLen * 0.12)));
     pill.style.animationDuration = `${durationSec}s`;
 
-    const displayText = msg.msgType === "sticker" ? "Sticker" : (msg.text || "");
     pill.innerHTML = `
       ${renderAvatarHtml(msg.avatar, !!msg.isBoss, "fs-chat-avatar")}
       <span class="fs-chat-name">${escapeHtml(msg.name || "Guest")}${msg.isBoss ? ` <span class="boss-pill">BOSS</span>` : ""}:</span>
-      <span class="fs-chat-text">${escapeHtml(displayText)}</span>
+      <span class="fs-chat-text">${escapeHtml(msg.text || "")}</span>
     `;
 
     overlay.appendChild(pill);
@@ -2474,8 +2433,12 @@
     ).trim();
     const urls = [];
     if (apiKey) {
+      // 1. Clean Drive API v3 stream (supports HTTP Range seeking for large MP4s)
+      urls.push(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`);
+      // 2. Fallback with acknowledgeAbuse if flagged
       urls.push(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`);
     }
+    // 3. Direct usercontent fallback
     urls.push(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`);
     return urls;
   }
@@ -2507,34 +2470,6 @@
     } catch (err) {
       return { error: true, status: 0, reason: "network", message: err?.message || "Network error" };
     }
-  }
-
-  function fallbackToGoogleDrivePreview(media, reasonMsg) {
-    if (!media || !state.currentMedia || state.currentMedia.url !== media.url) return;
-    if (state.gdriveWatchdogTimer) {
-      clearTimeout(state.gdriveWatchdogTimer);
-      state.gdriveWatchdogTimer = null;
-    }
-    const lv = $("localVideoPlayer");
-    if (lv) {
-      try { lv.pause(); lv.removeAttribute("src"); lv.load(); } catch {}
-    }
-    state.gdriveUseNativeVideo = false;
-    state.currentMedia.forceIframeFallback = true;
-    $("localPlayerWrap")?.classList.add("hidden");
-    $("iframePlayerWrap")?.classList.remove("hidden");
-
-    const extFrame = $("externalIframe");
-    const curSec = Math.max(0, Math.floor(media.time || 0));
-    const embedUrl = parseGoogleDriveEmbed(media.url, curSec, true);
-    if (extFrame) {
-      extFrame.setAttribute("allow", "autoplay; encrypted-media; picture-in-picture; fullscreen");
-      extFrame.setAttribute("allowfullscreen", "true");
-      extFrame.setAttribute("referrerpolicy", "no-referrer");
-      extFrame.src = embedUrl;
-    }
-    updateTransportStateForSource();
-    if (reasonMsg) showToast(reasonMsg);
   }
 
   function parseGoogleDriveEmbed(url, startSeconds = 0, autoplay = false) {
@@ -2833,34 +2768,37 @@
             const gdriveUrls = getGoogleDriveDirectStreamUrls(media.url);
             localVid.dataset.gdriveUrlIndex = "0";
             localVid.removeAttribute("crossorigin");
-            showToast("Loading Google Drive video...");
+            localVid.setAttribute("referrerpolicy", "no-referrer");
+            showToast("Loading Google Drive movie in Native Player...");
+
+            const onDriveMetaLoaded = () => {
+              if (state.gdriveWatchdogTimer) {
+                clearTimeout(state.gdriveWatchdogTimer);
+                state.gdriveWatchdogTimer = null;
+              }
+              if (shouldPlay && localVid.paused) {
+                startHtml5Playback();
+              }
+            };
+            localVid.addEventListener("loadedmetadata", onDriveMetaLoaded, { once: true });
 
             probeGoogleDriveFileMeta(media.url).then((meta) => {
               if (!meta || !state.currentMedia || state.currentMedia.url !== media.url) return;
               if (meta.error) {
-                const detail = `${meta.message || ""} ${meta.reason || ""}`;
-                if (/accessNotConfigured|SERVICE_DISABLED|has not been used/i.test(detail)) {
-                  fallbackToGoogleDrivePreview(media, "Drive API not enabled — switched to Official Drive Player.");
-                } else if (/downloadQuotaExceeded|rateLimitExceeded|userRateLimitExceeded/i.test(detail)) {
-                  fallbackToGoogleDrivePreview(media, "Drive download quota reached — switched to Official Drive Player.");
-                } else if (/referer|blocked|API_KEY/i.test(detail)) {
-                  fallbackToGoogleDrivePreview(media, "Drive API domain restricted — switched to Official Drive Player.");
-                } else if (meta.status === 404 || /notFound/i.test(detail)) {
-                  showToast("Drive file is private or deleted. Set sharing to 'Anyone with the link'.");
-                } else {
-                  fallbackToGoogleDrivePreview(media, "Switched to Official Google Drive Player.");
+                if (meta.reason === "downloadQuotaExceeded" || /quota/i.test(meta.message)) {
+                  showToast("Google Drive daily download quota exceeded. Make a copy in your Drive and use that link.");
+                } else if (meta.status === 403 && /referer|blocked|forbidden|API_KEY/i.test(meta.message + " " + meta.reason)) {
+                  showToast("Drive API blocked. Set Application Restrictions to 'None' in Google Cloud Console.");
+                } else if (meta.status === 404 || meta.status === 403) {
+                  showToast("Drive file is private. Set sharing to 'Anyone with the link'.");
                 }
               } else {
                 if (meta.name && $("nowPlayingTitle")) {
                   state.currentMedia.title = meta.name;
                   $("nowPlayingTitle").textContent = meta.name;
                 }
-                const sizeBytes = Number(meta.size || 0);
-                // >95MB files hit Google virus-scan HTML block or iOS Safari 206 Range failure
-                if (sizeBytes > 95 * 1024 * 1024) {
-                  fallbackToGoogleDrivePreview(media, "Large Drive movie (>95MB) — opened in Official Drive Player.");
-                } else if (meta.mimeType && /matroska|x-matroska/i.test(meta.mimeType) && isAppleDevice()) {
-                  fallbackToGoogleDrivePreview(media, "MKV on iOS — switched to Official Drive Player.");
+                if (meta.mimeType && /matroska|x-matroska/i.test(meta.mimeType) && isAppleDevice()) {
+                  showToast("Note: MKV format is not natively supported by iOS/iPadOS Safari. Use MP4 for direct playback.");
                 }
               }
             }).catch(() => {});
@@ -2874,12 +2812,12 @@
                 localVid.src = gdriveUrls[idx + 1];
                 localVid.load();
                 startHtml5Playback();
-                state.gdriveWatchdogTimer = setTimeout(retryNextDirectStream, 4500);
+                state.gdriveWatchdogTimer = setTimeout(retryNextDirectStream, 9000);
               } else {
-                fallbackToGoogleDrivePreview(media, "Switched to Official Google Drive Player for smooth playback.");
+                showToast("Drive direct stream failed. Check 'Anyone with the link', MP4 format & API Restrictions.");
               }
             };
-            state.gdriveWatchdogTimer = setTimeout(retryNextDirectStream, 4500);
+            state.gdriveWatchdogTimer = setTimeout(retryNextDirectStream, 9000);
           }
         }
       }
@@ -3847,43 +3785,11 @@
     });
   }
 
-  function getStickerConfig() {
-    const s = CFG.stickers || {};
-    return {
-      title: s.title || "Bubu Dudu",
-      folder: s.folder || "stickers",
-      count: Number(s.count || 145),
-      ext: s.ext || "webp"
-    };
-  }
-
-  function populateStickerGrid(gridEl, onPick) {
-    if (!gridEl || gridEl.dataset.populated === "1") return;
-    gridEl.dataset.populated = "1";
-    const sc = getStickerConfig();
-    const frag = document.createDocumentFragment();
-    for (let i = 1; i <= sc.count; i++) {
-      const url = `${sc.folder}/${i}.${sc.ext}`;
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "sticker-item-btn";
-      btn.title = `${sc.title} #${i}`;
-      btn.innerHTML = `<img src="${url}" alt="${escapeHtml(sc.title)} ${i}" loading="lazy" decoding="async" />`;
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        onPick(url);
-      };
-      frag.appendChild(btn);
-    }
-    gridEl.appendChild(frag);
-  }
-
-  function pushChatMessage(text, isSystem = false, extra = null) {
+  function pushChatMessage(text, isSystem = false) {
     if (!isSystem && state.chatLocked && !state.user.isBoss) {
       showToast("Chat is currently locked by BOSS.");
       return;
     }
-    const isSticker = !!(extra && extra.msgType === "sticker" && extra.stickerUrl);
     const msg = isSystem
       ? { id: Date.now() + Math.random(), system: true, text }
       : {
@@ -3893,9 +3799,7 @@
           name: state.user.name,
           avatar: state.user.avatar,
           isBoss: state.user.isBoss,
-          msgType: isSticker ? "sticker" : "text",
-          stickerUrl: isSticker ? extra.stickerUrl : "",
-          text: isSticker ? "Sticker" : text,
+          text,
           time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
         };
 
@@ -3913,10 +3817,6 @@
       div.textContent = m.text;
     } else {
       div.className = "chat-msg";
-      const isSticker = m.msgType === "sticker" && m.stickerUrl;
-      const bodyHtml = isSticker
-        ? `<div class="chat-sticker-wrap"><img class="chat-sticker-img" src="${escapeHtml(m.stickerUrl)}" alt="Bubu Dudu Sticker" loading="lazy" decoding="async" /></div>`
-        : `<div class="chat-text">${escapeHtml(m.text)}</div>`;
       div.innerHTML = `
         ${renderAvatarHtml(m.avatar, !!m.isBoss, "avatar-sm")}
         <div class="chat-bubble">
@@ -3925,7 +3825,7 @@
             ${m.isBoss ? `<span class="boss-pill">BOSS</span>` : ""}
             <span class="chat-time">${escapeHtml(m.time || "")}</span>
           </div>
-          ${bodyHtml}
+          <div class="chat-text">${escapeHtml(m.text)}</div>
         </div>
       `;
     }
@@ -5361,7 +5261,7 @@
             clearTimeout(state.gdriveWatchdogTimer);
             state.gdriveWatchdogTimer = null;
           }
-          fallbackToGoogleDrivePreview(state.currentMedia, "Switched to Official Google Drive Player.");
+          showToast("Direct Drive stream failed. Ensure file is MP4, 'Anyone with the link', & Drive API is enabled.");
         }
       });
     }
@@ -5523,27 +5423,6 @@
     });
 
     if ($("micToggleBtn")) $("micToggleBtn").onclick = () => toggleMic();
-
-    if ($("mainStickerBtn")) $("mainStickerBtn").onclick = (e) => {
-      e.stopPropagation();
-      const picker = $("mainStickerPicker");
-      if (!picker) return;
-      const willOpen = picker.classList.contains("hidden");
-      picker.classList.toggle("hidden", !willOpen);
-      $("mainStickerBtn").classList.toggle("active", willOpen);
-      if (willOpen) {
-        populateStickerGrid($("mainStickerGrid"), (url) => {
-          pushChatMessage("Sticker", false, { msgType: "sticker", stickerUrl: url });
-          picker.classList.add("hidden");
-          $("mainStickerBtn")?.classList.remove("active");
-        });
-      }
-    };
-
-    if ($("closeMainStickerBtn")) $("closeMainStickerBtn").onclick = () => {
-      $("mainStickerPicker")?.classList.add("hidden");
-      $("mainStickerBtn")?.classList.remove("active");
-    };
 
     // Profile Modal
     if ($("profileTriggerBtn")) $("profileTriggerBtn").onclick = () => {

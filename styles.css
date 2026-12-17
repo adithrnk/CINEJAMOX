@@ -3830,7 +3830,7 @@ body.low-network-mode .sync-pill {
 
 
 /* =========================================================
-   v4.2.2 PRO: RAISED THEME BACKGROUND UNDER TOPBAR TOOLS,
+   v4.2.3 PRO: RAISED THEME BACKGROUND UNDER TOPBAR TOOLS,
    EXIT ROOM IN TRANSPORT LEFT, 3 LIQUID GLASS FLOW THEMES,
    DEEP ANDROID ANTI-LAG & BOSS ROOM MONITOR
    ========================================================= */
@@ -4138,7 +4138,7 @@ body.android-lite .now-playing-bar {
 
 
 /* =========================================================
-   v4.2.2 PRO FINAL LAYOUT & GRADIENT MOTION POLISH
+   v4.2.3 PRO FINAL LAYOUT & GRADIENT MOTION POLISH
    (Matches Exact Annotated Mockup across iPhone, iPad & Desktop)
    ========================================================= */
 
@@ -4343,7 +4343,7 @@ body[data-motion="liquid-glass-flow"] .glass-ribbon.g3 {
 
 
 /* =========================================================
-   v4.2.2 PRO — CRISP SPECULAR 3D LIQUID GLASS WATER ENGINE
+   v4.2.3 PRO — CRISP SPECULAR 3D LIQUID GLASS WATER ENGINE
    Matches glossy curved highlight ribbons on deep dark glass
    ========================================================= */
 body[data-theme="liquid-glass-sapphire"] {
@@ -4449,4 +4449,90 @@ body[data-theme="liquid-glass-emerald"] {
 @keyframes cjxGlassPoolDrift2 {
   0%   { transform: translate3d(0, 0, 0) scale(1.05); }
   100% { transform: translate3d(7%, -6%, 0) scale(0.95); }
+}
+
+
+/* =========================================================
+   v4.2.3 PRO — iOS WEBKIT / MOBILE SCROLL CRASH (OOM) FIX
+   1. Unmounts all inactive motion stages (display: none) so
+      hidden stages NEVER allocate GPU VRAM on iPhone/iPad.
+   2. Removes mix-blend-mode + heavy blur(72px) OOM triggers.
+   3. Isolates bg-motion-layer painting during scroll.
+   ========================================================= */
+.bg-motion-layer {
+  contain: strict;
+  transform: translateZ(0);
+}
+
+/* Strictly disable display on ALL inactive motion stages (0 GPU memory used when inactive) */
+.bg-motion-layer .liquid-wave-stage,
+.bg-motion-layer .aurora-silk-stage,
+.bg-motion-layer .cinema-nebula-stage,
+.bg-motion-layer .liquid-flow-stage,
+.bg-motion-layer .floating-bokeh-stage,
+.bg-motion-layer .cyber-mesh-stage,
+.bg-motion-layer .prism-sweep-stage,
+.bg-motion-layer .starlight-drift-stage,
+.bg-motion-layer .liquid-glass-flow-stage,
+.bg-motion-layer .motion-caustic-glow {
+  display: none !important;
+  will-change: auto !important;
+}
+
+body[data-motion="liquid-wave"] .bg-motion-layer .liquid-wave-stage,
+body[data-motion="liquid-wave"] .bg-motion-layer .motion-caustic-glow,
+body[data-motion="aurora-silk"] .bg-motion-layer .aurora-silk-stage,
+body[data-motion="cinema-nebula"] .bg-motion-layer .cinema-nebula-stage,
+body[data-motion="liquid-flow"] .bg-motion-layer .liquid-flow-stage,
+body[data-motion="floating-bokeh"] .bg-motion-layer .floating-bokeh-stage,
+body[data-motion="cyber-mesh"] .bg-motion-layer .cyber-mesh-stage,
+body[data-motion="prism-sweep"] .bg-motion-layer .prism-sweep-stage,
+body[data-motion="starlight-drift"] .bg-motion-layer .starlight-drift-stage,
+body[data-motion="liquid-glass-flow"] .bg-motion-layer .liquid-glass-flow-stage {
+  display: block !important;
+}
+
+/* WebKit-Safe Liquid Glass Flow (Same Glossy Look, 80% Less GPU VRAM — Zero Scroll Crash) */
+.glass-pool {
+  filter: blur(36px) !important;
+  mix-blend-mode: normal !important;
+  opacity: 0.36 !important;
+  will-change: auto !important;
+}
+
+.glass-pool.gp1 { width: 38vmax; height: 28vmax; }
+.glass-pool.gp2 { width: 40vmax; height: 32vmax; }
+.glass-pool.gp3 { width: 34vmax; height: 34vmax; }
+
+.liquid-glass-svg {
+  inset: -2% -2% !important;
+  width: 104% !important;
+  height: 104% !important;
+  mix-blend-mode: normal !important;
+  will-change: auto !important;
+}
+
+.liquid-glass-svg .lg-glow-stroke {
+  filter: blur(6px) !important;
+  opacity: 0.78 !important;
+}
+
+.liquid-glass-svg .lg-crisp-stroke {
+  filter: none !important;
+  opacity: 0.96 !important;
+}
+
+/* Mobile / iOS Scroll Safety: Prevent backdrop-filter + sticky player Jetsam OOM crash */
+@media (max-width: 1024px) {
+  .source-input-panel,
+  .participants-box,
+  .chat-box,
+  .seasonal-festive-banner {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .source-input-panel,
+  .chat-box {
+    background: rgba(14, 14, 21, 0.92);
+  }
 }

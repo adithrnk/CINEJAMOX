@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.2.7";
+  const APP_BUILD_VERSION = "4.2.8";
   const SYNC_SUPPRESS_MS = 140;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;

@@ -4,7 +4,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.2.7_Pro-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.2.8_Pro-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_macOS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -32,7 +32,7 @@
 
 ---
 
-## 🚀 What's New in v4.2.7 Pro
+## 🚀 What's New in v4.2.8 Pro
 
 ### ⚡ Ultra-Low-Latency Sync Engine
 - **120 ms Polling & 180 ms Drift Tolerance:** Play, Pause, Forward, Backward, and Seek actions reflect cleanly across all room viewers with Firebase server-clock offset compensation.

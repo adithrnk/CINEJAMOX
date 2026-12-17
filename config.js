@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.2.7 Pro)
+ * CINEJAMOX Configuration File (v4.2.8 Pro)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -8,14 +8,14 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.2.7",
+  version: "4.2.8",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.2.7",
-    title: "CINEJAMOX v4.2.7 Pro — Native Google Drive Sync, Zero-Delay Engine & iPad Polish",
+    version: "4.2.8",
+    title: "CINEJAMOX v4.2.8 Pro — Native Google Drive Sync, Zero-Delay Engine & iPad Polish",
     highlights: "Upgraded Google Drive to native HTML5 video streaming (eliminates black overlay & enables instant Play/Pause/Seek sync), reduced sync latency across all controls, and moved the Festive Banner to the top on iPad."
   },
 

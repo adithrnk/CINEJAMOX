@@ -1,9 +1,9 @@
 /* =========================================================
-   CINEJAMOX — Adaptive Network-First Service Worker (v4.2.7)
+   CINEJAMOX — Adaptive Network-First Service Worker (v4.2.8)
    Fast 2G / Low-Network fallback + WebKit/iOS/iPad-safe caching
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.2.7";
+const CACHE_NAME = "cinejamox-cache-v4.2.8";
 const CORE_ASSETS = [
   "./",
   "./index.html",

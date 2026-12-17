@@ -10,7 +10,11 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.1.0";
+  const APP_BUILD_VERSION = "4.2.0";
+  const SYNC_SUPPRESS_MS = 180;
+  const LOAD_SUPPRESS_MS = 600;
+  const YT_SEEK_POLL_MS = 120;
+  const DRIFT_TOLERANCE_SEC = 0.18;
 
   // Clear outdated Service Worker caches safely without blocking iPad/mobile startup
   (function ensureFreshAppBuild() {
@@ -374,6 +378,11 @@
     complaintScreenshotData: "", 
     micActive: false,
     localStream: null,
+    rawMicStream: null,
+    voiceAudioCtx: null,
+    isLowNetwork: false,
+    ytBufferStallTimer: null,
+    bossRoomRegistry: {},
     // WebRTC Voice Mesh state
     rtcPeers: {},          // peerClientId -> RTCPeerConnection
     rtcAudioEls: {},       // peerClientId -> HTMLAudioElement
@@ -722,12 +731,14 @@
     const rightGroup = transportBar?.querySelector(".transport-right");
     const fsBtn = $("fullscreenBtn");
     if (transportBar && leftGroup && rightGroup && fsBtn) {
+      const exitRoomBtn = $("exitRoomTopBtn");
       const prevBtn = $("prevEpBtn");
       const playBtn = $("syncPlayBtn");
       const pauseBtn = $("syncPauseBtn");
       const nextBtn = $("nextEpBtn");
       const syncBtn = $("forceSyncBtn");
 
+      if (exitRoomBtn) leftGroup.appendChild(exitRoomBtn);
       if (prevBtn) leftGroup.appendChild(prevBtn);
       if (playBtn) leftGroup.appendChild(playBtn);
       if (pauseBtn) leftGroup.appendChild(pauseBtn);
@@ -1114,13 +1125,16 @@
               }
               if (state.firebaseActive && state.db && fbUser.email) {
                 const safeEmailKey = fbUser.email.toLowerCase().trim().replace(/[.#$\[\]\/]/g, "_");
-                state.db.ref(`global/userProfiles/${safeEmailKey}/customAvatar`).once("value").then((snap) => {
-                  const cloudAvatar = snap.val();
-                  if (cloudAvatar) {
-                    state.user.avatar = cloudAvatar;
-                    savePermanentAvatar(fbUser.email, fbUser.uid, cloudAvatar);
+                state.db.ref(`global/userProfiles/${safeEmailKey}`).once("value").then((snap) => {
+                  const prof = snap.val() || {};
+                  if (prof.customAvatar) {
+                    state.user.avatar = prof.customAvatar;
+                    savePermanentAvatar(fbUser.email, fbUser.uid, prof.customAvatar);
                     persistUserProfile();
                     syncPresenceToRoom();
+                  }
+                  if (isAndroidDevice() && typeof prof.liteMode === "boolean") {
+                    applyLitePerformanceMode(prof.liteMode, true);
                   }
                 }).catch(() => {});
               }
@@ -1166,112 +1180,143 @@
   }
 
   function isAndroidDevice() {
-    return /Android/i.test(navigator.userAgent || "");
-  }
-
-  function shouldAutoEnableLiteMode() {
     const ua = navigator.userAgent || "";
-    const isAndroid = /Android/i.test(ua);
-    const prefersReduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReduced) return true;
-
-    // Never force Lite Mode on modern/latest Android devices, iPhones, iPads, or desktops!
-    if (!isAndroid) return false;
-
-    // 1. Android 9 or older in UA (Chrome UA reduction freezes modern Android at "Android 10; K",
-    //    so <= 9 is guaranteed to be a genuine legacy Android OS)
-    const verMatch = ua.match(/Android\s+(\d+(?:\.\d+)?)/i);
-    const uaAndroidVer = verMatch ? parseFloat(verMatch[1]) : 0;
-    const isLegacyAndroidUa = uaAndroidVer > 0 && uaAndroidVer <= 9;
-
-    // 2. Low RAM (<= 2 GB) or entry-level quad-core CPU (<= 4 cores) on Android
-    const mem = typeof navigator.deviceMemory === "number" ? navigator.deviceMemory : 0;
-    const cores = typeof navigator.hardwareConcurrency === "number" ? navigator.hardwareConcurrency : 0;
-    const isLowRamAndroid = mem > 0 && mem <= 2;
-    const isOldCpuAndroid = cores > 0 && cores <= 4;
-
-    return isLegacyAndroidUa || isLowRamAndroid || isOldCpuAndroid;
+    // Strictly Android only — NEVER Windows, Mac, iPhone, or iPad
+    return /Android/i.test(ua) && !/Windows|Macintosh|iPhone|iPad|iPod/i.test(ua);
   }
 
-  // Real-time check for true Android version (Client Hints) + 2.5s FPS lag detector
-  // Only runs on Android when user hasn't manually forced Lite Mode ON or OFF
-  function runSmartOldAndroidDetector() {
+  function isAppleDevice() {
+    const ua = navigator.userAgent || "";
+    return /iPhone|iPad|iPod|Macintosh/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  }
+
+  function getLitePrefKey() {
+    const email = state.user && state.user.email ? state.user.email.toLowerCase().trim() : "";
+    if (email && email.includes("@") && email !== "guest@local") {
+      return "cjx_lite_mode_" + email.replace(/[^a-z0-9@._-]/gi, "_");
+    }
+    return "cjx_lite_mode";
+  }
+
+  function readSavedLitePref() {
+    try {
+      const acctVal = localStorage.getItem(getLitePrefKey());
+      if (acctVal === "1" || acctVal === "0") return acctVal;
+      const globalVal = localStorage.getItem("cjx_lite_mode");
+      if (globalVal === "1" || globalVal === "0") return globalVal;
+    } catch {}
+    return null;
+  }
+
+  function showAndroidLiteRecommendationPopup(infoLabel) {
     if (!isAndroidDevice()) return;
     if (document.body.classList.contains("android-lite")) return;
     try {
-      const saved = localStorage.getItem("cjx_lite_mode");
-      if (saved === "0" || saved === "1") return; // Respect manual user toggle
+      if (sessionStorage.getItem("cjx_android_lite_prompted") === "1") return;
+      sessionStorage.setItem("cjx_android_lite_prompted", "1");
     } catch {}
 
-    // A. Check high-entropy Android OS version (detects real Android 10 or older even under Chrome UA reduction)
+    const modal = $("androidLitePromptModal");
+    const badge = $("androidLiteDeviceInfo");
+    if (!modal) return;
+    if (badge) badge.textContent = `Detected: ${infoLabel}`;
+    modal.classList.remove("hidden");
+  }
+
+  // Smart Android Detector: Checks Android < 12 OR RAM <= 4 GB (Android ONLY — never Apple or Windows)
+  async function runSmartAndroidAntiLagPrompt() {
+    if (!isAndroidDevice()) return;
+    if (document.body.classList.contains("android-lite")) return;
+
+    const ua = navigator.userAgent || "";
+    const mem = typeof navigator.deviceMemory === "number" ? navigator.deviceMemory : 0;
+    const uaMatch = ua.match(/Android\s+(\d+(?:\.\d+)?)/i);
+    let androidVer = uaMatch ? parseFloat(uaMatch[1]) : 0;
+
     if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === "function") {
-      navigator.userAgentData.getHighEntropyValues(["platformVersion"]).then((vals) => {
+      try {
+        const vals = await navigator.userAgentData.getHighEntropyValues(["platformVersion"]);
         const pv = parseFloat(vals && vals.platformVersion);
-        if (!Number.isNaN(pv) && pv > 0 && pv <= 10) {
-          applyLitePerformanceMode(true, false);
-        }
-      }).catch(() => {});
+        if (!Number.isNaN(pv) && pv > 0) androidVer = pv;
+      } catch {}
     }
 
-    // B. Real-time FPS Lag Detector (2.5s sample after splash/load):
-    //    Modern Android phones run smoothly at 50–120 FPS and keep 100% full animations.
-    //    If an older/weak Android GPU genuinely drops below 22 FPS, auto-switch to Lite Mode.
+    const isLowRam = mem > 0 && mem <= 4;
+    const isBelowAndroid12 = androidVer > 0 && androidVer < 12;
+
+    if (isLowRam || isBelowAndroid12) {
+      const parts = [];
+      if (androidVer > 0) parts.push(`Android ${Math.floor(androidVer)}`);
+      if (mem > 0) parts.push(`${mem} GB RAM`);
+      const label = parts.length ? parts.join(" • ") : "Android Device (≤4 GB RAM / <Android 12)";
+      setTimeout(() => showAndroidLiteRecommendationPopup(label), 900);
+      return;
+    }
+
+    // Fallback FPS drop detector on Android (only if user hasn't explicitly disabled Lite Mode)
+    const saved = readSavedLitePref();
+    if (saved === "0") return;
     setTimeout(() => {
       if (document.hidden || document.body.classList.contains("android-lite")) return;
-      try {
-        const savedNow = localStorage.getItem("cjx_lite_mode");
-        if (savedNow === "0" || savedNow === "1") return;
-      } catch {}
-
       let frames = 0;
       const start = performance.now();
-      const sampleWindowMs = 2200;
-
       const step = (now) => {
         if (document.hidden || document.body.classList.contains("android-lite")) return;
         frames += 1;
         const elapsed = now - start;
-        if (elapsed < sampleWindowMs) {
+        if (elapsed < 2200) {
           requestAnimationFrame(step);
           return;
         }
         const fps = (frames * 1000) / Math.max(1, elapsed);
-        if (fps < 22) {
-          applyLitePerformanceMode(true, false);
-          showToast("⚡ Older device lag detected — Auto-enabled Lite Mode (change anytime in Settings)");
+        if (fps < 24) {
+          showAndroidLiteRecommendationPopup(`Android • Low Frame Rate (${Math.round(fps)} FPS)`);
         }
       };
       requestAnimationFrame(step);
-    }, 3000);
+    }, 3200);
   }
 
   function applyLitePerformanceMode(enabled, savePref = false) {
-    const on = !!enabled;
+    // Apple devices keep full background motions & animations
+    const on = isAppleDevice() ? false : !!enabled;
     document.body.classList.toggle("android-lite", on);
     const sw = $("liteModeToggle");
     const lbl = $("liteModeLabel");
     if (sw) sw.checked = on;
     if (lbl) lbl.textContent = on ? "ON" : "OFF";
-    // Remove heavy SVG backdrop DOM only when Lite Mode is ON; restore full theme motions when OFF
+
     const bgLayer = $("bgMotionLayer");
     if (on && bgLayer) {
       bgLayer.remove();
     } else if (!on && !bgLayer) {
       try { loadSavedTheme(); } catch {}
     }
+
     if (savePref) {
-      try { localStorage.setItem("cjx_lite_mode", on ? "1" : "0"); } catch {}
+      try {
+        localStorage.setItem("cjx_lite_mode", on ? "1" : "0");
+        localStorage.setItem(getLitePrefKey(), on ? "1" : "0");
+      } catch {}
+      if (state.firebaseActive && state.db && isRegisteredUser()) {
+        const safeKey = state.user.email.toLowerCase().trim().replace(/[.#$\[\]\/]/g, "_");
+        state.db.ref(`global/userProfiles/${safeKey}/liteMode`).set(on).catch(() => {});
+      }
     }
   }
 
   function initLitePerformanceMode() {
-    let saved = null;
-    try { saved = localStorage.getItem("cjx_lite_mode"); } catch {}
-    const enable = saved === "1" ? true : (saved === "0" ? false : shouldAutoEnableLiteMode());
-    applyLitePerformanceMode(enable, false);
-    if (!enable && saved !== "0") {
-      runSmartOldAndroidDetector();
+    if (!isAndroidDevice()) {
+      applyLitePerformanceMode(false, false);
+      return;
     }
+    const saved = readSavedLitePref();
+    if (saved === "1") {
+      applyLitePerformanceMode(true, false);
+      return;
+    }
+    applyLitePerformanceMode(false, false);
+    runSmartAndroidAntiLagPrompt();
   }
 
   async function detectClientIp() {
@@ -1415,6 +1460,13 @@
       state.db.ref(`${basePath}/guestSessions`).on("value", handleGuestSnap, () => {});
       state.db.ref(`${basePath}/complaints`).limitToLast(40).on("value", handleComplaintsSnap, () => {});
     });
+
+    state.db.ref("rooms/__room_registry__").on("value", (snap) => {
+      state.bossRoomRegistry = snap.val() || {};
+      if (!$("adminModal")?.classList.contains("hidden")) {
+        renderBossLiveRoomsList();
+      }
+    }, () => {});
   }
 
   function bindGlobalAdminListeners() {
@@ -1800,6 +1852,8 @@
           lastActiveAt: firebase.database.ServerValue.TIMESTAMP
         }).catch(() => {});
         regRef.update({
+          roomCode: targetCode,
+          creatorName: state.user.name || "Host",
           creatorOnline: true,
           creatorLeftAt: null,
           lastActiveAt: now,
@@ -1812,6 +1866,7 @@
         }).catch(() => {});
       } else {
         regRef.update({
+          roomCode: targetCode,
           lastActiveAt: now,
           participantCount: Math.max(1, partCount)
         }).catch(() => {});
@@ -1974,6 +2029,19 @@
         if (!state.user.isBoss && Date.now() - ctrl.forceReloadAt < 15000) {
           showToast("BOSS refreshed the room...");
           setTimeout(() => window.location.reload(), 900);
+        }
+      }
+      if (!state.user.isBoss && ctrl.mutedUids && ctrl.mutedUids[state.user.uid]) {
+        if (state.micActive) {
+          toggleMic(false);
+          showToast("🔇 You were muted by BOSS.");
+        }
+      }
+      if (!state.user.isBoss && ctrl.kickedUids && ctrl.kickedUids[state.user.uid]) {
+        const kickTs = Number(ctrl.kickedUids[state.user.uid] || 0);
+        if (Date.now() - kickTs < 60000) {
+          showToast("🚫 You were removed from this room by BOSS.");
+          allocateUniqueRoomCode().then((fresh) => switchRoom(fresh, { asCreator: true, skipOldCheck: true }));
         }
       }
     });
@@ -2552,7 +2620,7 @@
     state.lastYtPollTs = Date.now();
     state.lastYtState = -1;
 
-    suppressSyncFor(1400);
+    suppressSyncFor(LOAD_SUPPRESS_MS);
 
     $("emptyStage")?.classList.add("hidden");
     if ($("nowPlayingSource")) $("nowPlayingSource").textContent = (media.source || "VIDEO").toUpperCase();
@@ -2594,7 +2662,7 @@
             localVid.muted = false;
             localVid.play().catch(() => {
               // Mobile/Safari autoplay fallback: start muted so video never stalls
-              suppressSyncFor(280);
+              suppressSyncFor(SYNC_SUPPRESS_MS);
               localVid.muted = true;
               localVid.play().then(() => {
                 showToast("Playing! Tap speaker icon on video for sound.");
@@ -2684,7 +2752,7 @@
     if (window.YT && window.YT.Player) {
       state.ytFallbackMode = false;
       if (state.ytPlayer && state.ytReady) {
-        suppressSyncFor(1400);
+        suppressSyncFor(LOAD_SUPPRESS_MS);
         if (autoplay && typeof state.ytPlayer.loadVideoById === "function") {
           state.ytPlayer.loadVideoById({ videoId, startSeconds });
         } else if (typeof state.ytPlayer.cueVideoById === "function") {
@@ -2721,7 +2789,7 @@
               if (state.pendingYtVideo) {
                 const pending = state.pendingYtVideo;
                 state.pendingYtVideo = null;
-                suppressSyncFor(1400);
+                suppressSyncFor(LOAD_SUPPRESS_MS);
                 if (pending.autoplay) {
                   e.target.loadVideoById({ videoId: pending.videoId, startSeconds: pending.startSeconds });
                 } else {
@@ -2754,6 +2822,25 @@
     const st = e.data;
     state.lastYtState = st;
 
+    // Adaptive YouTube stall recovery for low networks (2G/3G/90% data)
+    if (st === YT.PlayerState.BUFFERING) {
+      clearTimeout(state.ytBufferStallTimer);
+      state.ytBufferStallTimer = setTimeout(() => {
+        try {
+          if (state.ytPlayer && state.ytPlayer.getPlayerState && state.ytPlayer.getPlayerState() === YT.PlayerState.BUFFERING) {
+            if (typeof state.ytPlayer.setPlaybackQuality === "function") {
+              state.ytPlayer.setPlaybackQuality("small");
+            }
+            if (state.currentMedia && state.currentMedia.playing) {
+              state.ytPlayer.playVideo();
+            }
+          }
+        } catch {}
+      }, 4200);
+    } else {
+      clearTimeout(state.ytBufferStallTimer);
+    }
+
     if (st === YT.PlayerState.ENDED) {
       handleMediaEnded();
       return;
@@ -2775,7 +2862,7 @@
 
     if (st === YT.PlayerState.PLAYING) {
       if (!canControlPlayback()) {
-        suppressSyncFor(280);
+        suppressSyncFor(SYNC_SUPPRESS_MS);
         try { state.ytPlayer.pauseVideo(); } catch {}
         return;
       }
@@ -2828,7 +2915,7 @@
         if (pState === YT.PlayerState.PLAYING) {
           const expected = state.lastYtPollTime + elapsed;
           const diff = Math.abs(curTime - expected);
-          if (diff > 0.9 && elapsed < 5) {
+          if (diff > 0.45 && elapsed < 5) {
             if (canControlPlayback()) {
               state.currentMedia.time = curTime;
               state.currentMedia.playing = true;
@@ -2843,7 +2930,7 @@
           }
         } else if (pState === YT.PlayerState.PAUSED) {
           const diff = Math.abs(curTime - state.lastYtPollTime);
-          if (diff > 1.0) {
+          if (diff > 0.5) {
             if (canControlPlayback()) {
               state.currentMedia.time = curTime;
               state.currentMedia.playing = false;
@@ -2862,7 +2949,7 @@
         state.lastYtPollTime = curTime;
         state.lastYtPollTs = now;
       } catch {}
-    }, 220);
+    }, YT_SEEK_POLL_MS);
   }
 
   window.onYouTubeIframeAPIReady = () => {
@@ -2946,11 +3033,11 @@
     const latencySec = isPlayingState && packet.ts ? Math.max(0, (serverNow() - packet.ts) / 1000) : 0;
     const targetTime = rawTime + (latencySec < 3600 ? latencySec : 0);
 
-    // Zero-stutter heartbeat guard: if this is a periodic heartbeat and we're already within 0.40s, skip seek!
+    // Ultra-tight zero-stutter heartbeat guard (180ms tolerance)
     if (packet.isHeartbeat && state.currentMedia && !packet.mediaChanged) {
       const localCur = getCurrentPlaybackTime();
       const drift = Math.abs(localCur - targetTime);
-      if (drift < 0.35) return;
+      if (drift < DRIFT_TOLERANCE_SEC) return;
     }
 
     if (typeof packet.duration === "number" && packet.duration > 0 && state.embedSyncState) {
@@ -2959,7 +3046,7 @@
       if (sel) sel.value = String(packet.duration);
     }
 
-    suppressSyncFor(280);
+    suppressSyncFor(SYNC_SUPPRESS_MS);
 
     const incomingMedia = packet.media;
     const mediaMismatch = incomingMedia && (
@@ -3030,7 +3117,7 @@
       if (state.ytPlayer && typeof state.ytPlayer.playVideo === "function") {
         if (typeof time === "number" && time >= 0) {
           const cur = getCurrentPlaybackTime();
-          if (forceSeek || Math.abs(cur - time) > 0.3) {
+          if (forceSeek || Math.abs(cur - time) > DRIFT_TOLERANCE_SEC) {
             state.ytPlayer.seekTo(time, true);
           }
         }
@@ -3076,12 +3163,12 @@
       if (!v) return false;
       if (typeof time === "number" && time >= 0) {
         const diff = time - (v.currentTime || 0);
-        if (forceSeek || Math.abs(diff) > 0.85) {
+        if (forceSeek || Math.abs(diff) > 0.45) {
           v.playbackRate = 1.0;
           v.currentTime = time;
-        } else if (play && Math.abs(diff) > 0.22) {
-          v.playbackRate = diff > 0 ? 1.08 : 0.92;
-          setTimeout(() => { try { v.playbackRate = 1.0; } catch {} }, 1400);
+        } else if (play && Math.abs(diff) > 0.15) {
+          v.playbackRate = diff > 0 ? 1.06 : 0.94;
+          setTimeout(() => { try { v.playbackRate = 1.0; } catch {} }, 1000);
         }
       }
       if (play) {
@@ -3617,9 +3704,10 @@
   function renderChat() {
     const box = $("chatMessages");
     if (!box) return;
+    const maxChatNodes = document.body.classList.contains("android-lite") ? 25 : 60;
     const filtered = state.messages
       .filter((m) => !(m.system && typeof m.text === "string" && m.text.startsWith("Welcome to room")))
-      .slice(-60);
+      .slice(-maxChatNodes);
 
     const newIds = filtered.map((m, idx) => String(m.id || idx));
     const prevIds = state.renderedChatIds || [];
@@ -3660,13 +3748,58 @@
     if (target) {
       try {
         if (!state.localStream) {
-          state.localStream = await navigator.mediaDevices.getUserMedia({
+          const rawStream = await navigator.mediaDevices.getUserMedia({
             audio: {
-              echoCancellation: true,
-              noiseSuppression: true,
-              autoGainControl: true
+              echoCancellation: { ideal: true },
+              noiseSuppression: { ideal: true },
+              autoGainControl: { ideal: true },
+              channelCount: { ideal: 1 },
+              sampleRate: { ideal: 48000 },
+              googEchoCancellation: true,
+              googNoiseSuppression: true,
+              googAutoGainControl: true,
+              googHighpassFilter: true
             }
           });
+          state.rawMicStream = rawStream;
+
+          // Pro Voice DSP Pipeline: 85Hz Highpass (kills fan/wind/room hum) + Dynamics Compressor (crystal-clear voice)
+          try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              const ctx = new AudioCtx();
+              const source = ctx.createMediaStreamSource(rawStream);
+              const highpass = ctx.createBiquadFilter();
+              highpass.type = "highpass";
+              highpass.frequency.value = 85;
+              highpass.Q.value = 0.7;
+
+              const compressor = ctx.createDynamicsCompressor();
+              compressor.threshold.value = -24;
+              compressor.knee.value = 24;
+              compressor.ratio.value = 6;
+              compressor.attack.value = 0.005;
+              compressor.release.value = 0.18;
+
+              const dest = ctx.createMediaStreamDestination();
+              source.connect(highpass);
+              highpass.connect(compressor);
+              compressor.connect(dest);
+
+              state.voiceAudioCtx = ctx;
+              state.localStream = dest.stream;
+            } else {
+              state.localStream = rawStream;
+            }
+          } catch {
+            state.localStream = rawStream;
+          }
+        }
+        if (state.voiceAudioCtx && state.voiceAudioCtx.state === "suspended") {
+          state.voiceAudioCtx.resume().catch(() => {});
+        }
+        if (state.rawMicStream) {
+          state.rawMicStream.getAudioTracks().forEach((t) => (t.enabled = true));
         }
         state.localStream.getAudioTracks().forEach((t) => (t.enabled = true));
         state.micActive = true;
@@ -3691,6 +3824,9 @@
     } else {
       if (state.localStream) {
         state.localStream.getAudioTracks().forEach((t) => (t.enabled = false));
+      }
+      if (state.rawMicStream) {
+        state.rawMicStream.getAudioTracks().forEach((t) => (t.enabled = false));
       }
       state.micActive = false;
       if (btn) {
@@ -3847,6 +3983,14 @@
           <button type="button" id="adminClearQueueBtn" class="btn btn-ghost btn-sm">🗑️ Clear Queue</button>
           <button type="button" id="adminReloadRoomBtn" class="btn btn-ghost btn-sm">⚡ Reload All Viewers</button>
         </div>
+        <div class="boss-live-rooms-box">
+          <div class="admin-section-heading">Active Rooms — Force Enter (No Permission Needed)</div>
+          <div id="bossLiveRoomsList" class="boss-rooms-list"></div>
+        </div>
+        <div class="boss-live-rooms-box">
+          <div class="admin-section-heading">Current Room Moderation (Mute / Kick)</div>
+          <div id="bossRoomModList" class="boss-rooms-list"></div>
+        </div>
       `;
       ctrlTab.appendChild(extra);
 
@@ -3981,8 +4125,92 @@
     });
   }
 
+  function renderBossLiveRoomsList() {
+    const roomsBox = $("bossLiveRoomsList");
+    if (roomsBox) {
+      const entries = Object.entries(state.bossRoomRegistry || {})
+        .filter(([, info]) => info && info.roomCode)
+        .sort((a, b) => (b[1].lastActiveAt || 0) - (a[1].lastActiveAt || 0));
+
+      if (!entries.length) {
+        roomsBox.innerHTML = `<div class="muted-text">No other active rooms detected right now.</div>`;
+      } else {
+        roomsBox.innerHTML = "";
+        entries.forEach(([dbKey, info]) => {
+          const isCurrent = info.roomCode === state.roomCode;
+          const row = document.createElement("div");
+          row.className = "boss-room-row";
+          row.innerHTML = `
+            <div class="boss-room-meta">
+              <span class="boss-room-code">${escapeHtml(info.roomCode)} ${isCurrent ? "(Current)" : ""}</span>
+              <span class="muted-text">Host: ${escapeHtml(info.creatorName || "User")} • ${Number(info.participantCount || 0)} viewer(s)</span>
+            </div>
+            <div class="boss-room-actions">
+              ${!isCurrent ? `<button type="button" class="btn btn-primary btn-xs boss-force-join">⚡ Enter</button>` : ""}
+              <button type="button" class="btn btn-ghost btn-xs boss-force-disband" title="Disband Room">🗑️</button>
+            </div>
+          `;
+          const joinBtn = row.querySelector(".boss-force-join");
+          if (joinBtn) {
+            joinBtn.onclick = async () => {
+              $("adminModal")?.classList.add("hidden");
+              await switchRoom(info.roomCode, { asCreator: false });
+              showToast(`👑 BOSS entered room ${info.roomCode}`);
+            };
+          }
+          row.querySelector(".boss-force-disband").onclick = async () => {
+            if (!window.confirm(`Permanently disband room ${info.roomCode}?`)) return;
+            await permanentlyDestroyRoom(dbKey, info.roomCode, "boss_disband");
+            showToast(`Disbanded room ${info.roomCode}`);
+          };
+          roomsBox.appendChild(row);
+        });
+      }
+    }
+
+    const modBox = $("bossRoomModList");
+    if (modBox) {
+      const others = Object.values(state.participants || {}).filter((p) => p && p.uid !== state.user.uid);
+      if (!others.length) {
+        modBox.innerHTML = `<div class="muted-text">No other viewers currently in this room.</div>`;
+      } else {
+        modBox.innerHTML = "";
+        others.forEach((p) => {
+          const row = document.createElement("div");
+          row.className = "boss-room-row";
+          row.innerHTML = `
+            <div class="boss-room-meta">
+              <strong>${escapeHtml(p.name || "Guest")}</strong>
+              <span class="muted-text">${p.micActive ? "🎙 Mic Live" : "🔇 Muted"}</span>
+            </div>
+            <div class="boss-room-actions">
+              <button type="button" class="btn btn-ghost btn-xs boss-mute-user">Mute</button>
+              <button type="button" class="btn btn-exit-room btn-xs boss-kick-user">Kick</button>
+            </div>
+          `;
+          row.querySelector(".boss-mute-user").onclick = () => {
+            if (state.firebaseActive && state.db) {
+              state.db.ref(`rooms/${state.roomDbKey}/control/mutedUids/${p.uid}`).set(Date.now()).catch(() => {});
+            }
+            showToast(`Muted ${p.name}`);
+          };
+          row.querySelector(".boss-kick-user").onclick = () => {
+            if (!window.confirm(`Remove ${p.name} from this room?`)) return;
+            if (state.firebaseActive && state.db) {
+              state.db.ref(`rooms/${state.roomDbKey}/control/kickedUids/${p.uid}`).set(Date.now()).catch(() => {});
+              state.db.ref(`rooms/${state.roomDbKey}/participants/${p.uid}`).remove().catch(() => {});
+            }
+            showToast(`Kicked ${p.name} from room`);
+          };
+          modBox.appendChild(row);
+        });
+      }
+    }
+  }
+
   function renderAdminDashboard() {
     ensureEnhancedAdminUI();
+    renderBossLiveRoomsList();
 
     const mToggle = $("adminMaintenanceToggle");
     if (mToggle) {
@@ -4172,6 +4400,11 @@
         <div class="starlight-drift-stage">
           <div class="starlight-layer s1"></div>
           <div class="starlight-layer s2"></div>
+        </div>
+        <div class="liquid-glass-flow-stage">
+          <span class="glass-ribbon g1"></span>
+          <span class="glass-ribbon g2"></span>
+          <span class="glass-ribbon g3"></span>
         </div>
       `;
       document.body.insertBefore(layer, document.body.firstChild);
@@ -4816,7 +5049,7 @@
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to play.");
       const t = getCurrentPlaybackTime();
-      suppressSyncFor(280);
+      suppressSyncFor(SYNC_SUPPRESS_MS);
       const handled = seekAndPlay(t, true, true, false);
       if (handled) {
         broadcastEvent({
@@ -4834,7 +5067,7 @@
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to pause.");
       const t = getCurrentPlaybackTime();
-      suppressSyncFor(280);
+      suppressSyncFor(SYNC_SUPPRESS_MS);
       const handled = seekAndPlay(t, false, true, false);
       if (handled) {
         broadcastEvent({
@@ -4856,7 +5089,7 @@
       if (isEmbed) {
         const curT = getCurrentPlaybackTime();
         const isPlay = !!(state.embedSyncState && state.embedSyncState.playing);
-        suppressSyncFor(280);
+        suppressSyncFor(SYNC_SUPPRESS_MS);
         seekAndPlay(curT, isPlay, true, true);
         broadcastEvent({
           type: "playback",
@@ -4876,7 +5109,7 @@
       } else if ($("localVideoPlayer")) {
         isPlayingNow = !$("localVideoPlayer").paused;
       }
-      suppressSyncFor(280);
+      suppressSyncFor(SYNC_SUPPRESS_MS);
       seekAndPlay(t, isPlayingNow, false, true);
       broadcastEvent({
         type: "playback",
@@ -5069,7 +5302,10 @@
       "liquid-solar": "#f97316",
       "liquid-arctic": "#38bdf8",
       "liquid-rose": "#f43f5e",
-      "liquid-jade": "#059669"
+      "liquid-jade": "#059669",
+      "liquid-glass-sapphire": "#0ea5e9",
+      "liquid-glass-crimson": "#e50914",
+      "liquid-glass-emerald": "#10b981"
     };
     let pendingPreset = document.body.getAttribute("data-theme") || "netflix-red";
     let pendingCustomAccent = loadLS("cjx_theme", {}).accent || "";
@@ -5141,7 +5377,18 @@
 
     if ($("liteModeToggle")) $("liteModeToggle").onchange = (e) => {
       applyLitePerformanceMode(e.target.checked, true);
-      showToast(e.target.checked ? "⚡ Lite Mode ON — Faster & Lag-Free" : "✨ Full Visual Mode ON");
+      showToast(e.target.checked ? "⚡ Anti-Lag Lite Mode ON — Saved Permanently" : "✨ Full Visual Mode ON");
+    };
+
+    if ($("acceptAndroidLiteBtn")) $("acceptAndroidLiteBtn").onclick = () => {
+      applyLitePerformanceMode(true, true);
+      $("androidLitePromptModal")?.classList.add("hidden");
+      showToast("⚡ Anti-Lag Mode ON — Saved permanently for all future sessions!");
+    };
+
+    if ($("dismissAndroidLiteBtn")) $("dismissAndroidLiteBtn").onclick = () => {
+      $("androidLitePromptModal")?.classList.add("hidden");
+      showToast("Keeping Full Visual Mode. You can enable Anti-Lag anytime in Settings.");
     };
 
     document.querySelectorAll(".swatch").forEach((sw) => {
@@ -5340,8 +5587,9 @@
         syncSeekSliderUI();
       }
       state.sessionSeconds += 1;
-      // Periodic 4s playback sync heartbeat (keeps all devices tightly aligned with minimal drift)
-      if (state.sessionSeconds % 3 === 0 && state.currentMedia && !isSyncSuppressed()) {
+      // Adaptive playback sync heartbeat: 2s on high-speed network, 5s on low-network/2G
+      const hbInterval = state.isLowNetwork ? 5 : 2;
+      if (state.sessionSeconds % hbInterval === 0 && state.currentMedia && !isSyncSuppressed()) {
         if (!state.hostLocked || state.user.isBoss) {
           let isPlayingNow = false;
           if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
@@ -5428,9 +5676,9 @@
   }
 
   function updateSeasonalBannerUI() {
+    const slot = $("seasonalBannerSlot");
     const topbar = document.querySelector(".topbar");
-    const rightGroup = topbar?.querySelector(".topbar-right");
-    if (!topbar || !rightGroup) return;
+    if (!slot && !topbar) return;
 
     let banner = $("seasonalFestiveBanner");
     const info = getSeasonalBannerData();
@@ -5438,16 +5686,19 @@
     if (!info) {
       document.body.removeAttribute("data-season");
       if (banner) banner.classList.add("hidden");
+      if (slot) slot.classList.add("hidden");
       return;
     }
 
     document.body.setAttribute("data-season", info.mode);
+    if (slot) slot.classList.remove("hidden");
 
     if (!banner) {
       banner = document.createElement("div");
       banner.id = "seasonalFestiveBanner";
       banner.className = "seasonal-festive-banner";
-      topbar.insertBefore(banner, rightGroup);
+      if (slot) slot.appendChild(banner);
+      else topbar.appendChild(banner);
     }
 
     const seasonKey = `${info.mode}|${info.text}|${info.yearTag}`;
@@ -5768,13 +6019,35 @@
     } catch {}
   }
 
-  // ---------- Adaptive Low-Network & Data-Saver Engine ----------
+  // ---------- Adaptive High-to-2G Network Engine (Never Permanent Low Quality; Apple Motions Preserved) ----------
   function evaluateNetworkConditions() {
     const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    const isSlow = !!(conn && (conn.saveData || ["slow-2g", "2g", "3g"].includes(conn.effectiveType)));
+    const eff = conn && conn.effectiveType ? conn.effectiveType : "4g";
+    const downlink = conn && typeof conn.downlink === "number" ? conn.downlink : 10;
+    const isSlow = !!(conn && (conn.saveData || ["slow-2g", "2g", "3g"].includes(eff) || downlink < 1.2));
+
+    state.isLowNetwork = isSlow;
     document.body.classList.toggle("low-network-mode", isSlow);
-    if (isSlow && state.ytPlayer && typeof state.ytPlayer.setPlaybackQuality === "function") {
-      try { state.ytPlayer.setPlaybackQuality("small"); } catch {}
+
+    const pill = $("syncStatusPill");
+    if (pill) {
+      pill.textContent = isSlow ? "Synced • Low Net" : "Synced";
+    }
+
+    const lv = $("localVideoPlayer");
+    if (lv) {
+      lv.preload = isSlow ? "metadata" : "auto";
+    }
+
+    if (state.ytPlayer && typeof state.ytPlayer.setPlaybackQuality === "function") {
+      try {
+        if (isSlow) {
+          state.ytPlayer.setPlaybackQuality(eff === "3g" ? "medium" : "small");
+        } else {
+          // Restore maximum crisp HD quality automatically when high-speed network is available
+          state.ytPlayer.setPlaybackQuality("default");
+        }
+      } catch {}
     }
   }
 

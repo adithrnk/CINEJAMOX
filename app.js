@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.0";
+  const APP_BUILD_VERSION = "4.4.5.1";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -51,7 +51,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.0 Pro is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.4.5.1 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -275,7 +275,7 @@
 
   // Crisp professional SVG icon set
   const ICONS = {
-    play: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>`,
+    play: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 4.5.14v14l11-7-11-7z"/></svg>`,
     pause: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>`,
     prev: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6l-8.5 6z"/></svg>`,
     next: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>`,
@@ -286,7 +286,7 @@
     plus: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>`,
     playNext: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h12M3 12h12M3 18h8"/><path d="m17 14 4 3-4 3v-6z" fill="currentColor"/></svg>`,
     micLive: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
-    micMuted: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
+    micMuted: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 4.5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
     keyboard: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/></svg>`,
     send: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`,
     sticker: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V8.5L15.5 3z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>`,
@@ -685,7 +685,7 @@
     if (hlsLoadPromise) return hlsLoadPromise;
     hlsLoadPromise = new Promise((resolve) => {
       const s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js";
+      s.src = "https://cdn.jsdelivr.net/npm/hls.js@1.4.5.15/dist/hls.min.js";
       s.async = true;
       s.onload = () => resolve(!!window.Hls);
       s.onerror = () => { hlsLoadPromise = null; resolve(false); };
@@ -3810,7 +3810,7 @@
     });
   }
 
-  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.5.0 Pro) ----------
+  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.4.5.1 Pro) ----------
   const STICKER_PRIORITY_COUNT = 10;
   const stickerState = {
     urls: [],
@@ -4839,7 +4839,7 @@
   }
 
 
-  // ---------- New OTT Releases Hub Engine (v4.5.0 Pro — Live TMDB + ott-releases.json) ----------
+  // ---------- New OTT Releases Hub Engine (v4.4.5.1 Pro — Live TMDB + ott-releases.json) ----------
   const ottState = {
     activeCat: "mollywood",
     data: null,
@@ -5414,16 +5414,12 @@
       if (splash) {
         splash.style.pointerEvents = "none";
         splash.classList.add("fade-out");
+        document.getElementById("cjxSplashUpdateBanner")?.remove();
         setTimeout(() => splash.classList.add("hidden"), 400);
       }
       unlockRemoteAudioPlayback();
       playCinematicIntroSound();
-      if (state.pendingReleasePopup) {
-        const pr = state.pendingReleasePopup;
-        state.pendingReleasePopup = null;
-        const upModal = $("newUpdatePopupModal");
-        if (upModal) {
-          if ($("updatePopupVerBadge")) $("updatePopupVerBadge").textContent = `NEW UPDATE v${pr.version}`;
+      `;
           if ($("updatePopupTitle")) $("updatePopupTitle").textContent = pr.title;
           if ($("updatePopupDesc")) $("updatePopupDesc").textContent = pr.highlights;
           setTimeout(() => upModal.classList.remove("hidden"), 450);
@@ -6593,14 +6589,14 @@
     const m = now.getMonth(); // 11 = Dec, 0 = Jan
     const d = now.getDate();
 
-    // Dec 1–25: "Merry Christmas" with Santa sleigh & gifts right next to text (no Santa head, no version label)
+    // Dec 1–25: Clean aligned "Merry Christmas" only (no Santa sleigh/reindeer)
     if (m === 11 && d <= 25) {
       return {
         mode: "christmas",
         text: "Merry Christmas",
         yearTag: "",
         iconsHtml: "",
-        endIconsHtml: ICONS.santaSleigh || ""
+        endIconsHtml: ""
       };
     }
     // Dec 26–31: "New Year is Coming Soon... 2027"
@@ -6842,7 +6838,7 @@
 
     banner.innerHTML = `
       ${info.iconsHtml ? `<span class="seasonal-icons">${info.iconsHtml}</span>` : ""}
-      <span class="seasonal-script-text">${escapeHtml(info.text)}</span>
+      <span class="seasonal-script-text" style="display:inline-flex;align-items:center;justify-content:center;text-align:center;">${escapeHtml(info.text)}</span>
       ${info.yearTag ? `<span class="seasonal-year-pill">${escapeHtml(info.yearTag)}</span>` : ""}
       ${info.endIconsHtml ? `<span class="seasonal-end-icons" style="display:inline-flex;align-items:center;margin-left:10px;">${info.endIconsHtml}</span>` : ""}
     `;
@@ -7205,40 +7201,106 @@
   }
 
   // ---------- JAMOX AI Auto-Broadcast on GitHub Deploy ----------
+  
+  function ensureSplashUpdateBannerStyles() {
+    if (document.getElementById("cjxSplashUpdateStyle")) return;
+    const style = document.createElement("style");
+    style.id = "cjxSplashUpdateStyle";
+    style.textContent = `
+      .splash-update-banner {
+        position: fixed;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(94vw, 760px);
+        z-index: 10001;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 16px;
+        border-radius: 999px;
+        background: rgba(18, 18, 28, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+        color: #f9fafb;
+        font-size: 0.84rem;
+        font-weight: 600;
+        backdrop-filter: blur(10px);
+      }
+      .splash-update-banner-text {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .splash-update-banner-btn {
+        flex-shrink: 0;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: none;
+        background: var(--accent, #e50914);
+        color: #fff;
+        font-size: 0.78rem;
+        font-weight: 700;
+        cursor: pointer;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function showSplashUpdateBanner(version, highlights) {
+    const splash = $("splashScreen");
+    if (!splash || splash.classList.contains("hidden")) return;
+    ensureSplashUpdateBannerStyles();
+    let bar = document.getElementById("cjxSplashUpdateBanner");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "cjxSplashUpdateBanner";
+      bar.className = "splash-update-banner";
+      bar.innerHTML = `
+        <span class="splash-update-banner-text"></span>
+        <button type="button" class="splash-update-banner-btn">Check Bell</button>
+      `;
+      bar.querySelector("button").onclick = (e) => {
+        e.stopPropagation();
+        const sp = $("splashScreen");
+        if (sp) {
+          sp.classList.add("fade-out");
+          setTimeout(() => sp.classList.add("hidden"), 250);
+        }
+        $("notifModal")?.classList.remove("hidden");
+        renderNotifications();
+      };
+      splash.appendChild(bar);
+    }
+    const shortDesc = highlights ? ` — ${highlights}` : "";
+    bar.querySelector(".splash-update-banner-text").textContent = `New version v${version} is available${shortDesc} • Check Updates Bell`;
+  }
+
   function checkAutoReleaseBroadcast() {
     try {
       const rel = CFG.releaseUpdate;
       if (!rel || !rel.version) return;
       const lastVer = localStorage.getItem("cjx_last_announced_ver");
-      const alreadyNotified = lastVer === rel.version;
-      if (alreadyNotified) return;
-      localStorage.setItem("cjx_last_announced_ver", rel.version);
-
-      const notifId = "auto_rel_" + rel.version;
-      const detailsText = Array.isArray(rel.details) && rel.details.length
-        ? "\n• " + rel.details.join("\n• ")
-        : "";
-      const msgText = `v${rel.version} — ${rel.title}\n${rel.highlights}${detailsText}`;
-      if (!state.notifications.some((n) => n.id === notifId)) {
-        state.notifications.unshift({
-          id: notifId,
-          text: msgText,
-          time: `v${rel.version} Update`,
-          read: false
-        });
-        if (state.notifications.length > 35) state.notifications.length = 35;
-        saveLS("cjx_notifs", state.notifications);
-        renderNotifications();
-        showToast(`New Update v${rel.version} Live — Check Updates Bell`);
-        sendBrowserNotification(`CINEJAMOX v${rel.version} Update`, `${rel.title} — ${rel.highlights}`);
-
-        // Store pending release popup to show right after Tap to Enter (once per version)
-        state.pendingReleasePopup = {
-          version: rel.version,
-          title: rel.title || `CINEJAMOX v${rel.version} is Live!`,
-          highlights: rel.highlights || ""
-        };
+      const isNewVer = lastVer !== String(rel.version);
+      if (isNewVer) {
+        localStorage.setItem("cjx_last_announced_ver", String(rel.version));
+        const notifId = "auto_rel_" + rel.version;
+        const msgText = `v${rel.version} — ${rel.title || "Update"}: ${rel.highlights || ""}`;
+        if (!state.notifications.some((n) => n.id === notifId)) {
+          state.notifications.unshift({
+            id: notifId,
+            text: msgText,
+            time: `v${rel.version}`,
+            read: false
+          });
+          if (state.notifications.length > 35) state.notifications.length = 35;
+          saveLS("cjx_notifs", state.notifications);
+          renderNotifications();
+        }
       }
+      // Show minimal top bar banner ONLY on the splash screen
+      showSplashUpdateBanner(rel.version, rel.highlights || "Removed Christmas sleigh SVG from Merry Christmas banner.");
     } catch {}
   }
 

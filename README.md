@@ -10,7 +10,7 @@
 <table align="center">
   <tr>
     <td align="center">
-      <b>🎄 CHRISTMAS UPDATE • v4.5.0 🎅</b><br/>
+      <b>🎄 CHRISTMAS UPDATE • v4.4.5.1 🎅</b><br/>
       <sub>Featuring <b>Cinema Room</b> • <b>YouTube Sync</b> • <b>New OTT Releases</b></sub><br/>
       <sub><i>Warm Holiday Movie Nights Together on CINEJAMOX</i></sub>
     </td>
@@ -21,7 +21,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.5.0-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.5.1-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -53,7 +53,7 @@
 
 | Version | Fixed Issues |
 | :--- | :--- |
-| **v4.5.0** | Removed Google Drive & Terabox tabs; renamed Local (3GB) to **Cinema Room**; restored clean splash screen (no broken image) and original **Merry Christmas** banner; kept YouTube API & New OTT intact. |
+| **v4.4.5.1** | Removed Google Drive & Terabox tabs; renamed Local (3GB) to **Cinema Room**; restored clean splash screen (no broken image) and original **Merry Christmas** banner; kept YouTube API & New OTT intact. |
 
 ## 🛠️ Tech Stack
 

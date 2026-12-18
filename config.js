@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.0)
+ * CINEJAMOX Configuration File (v4.4.5.1)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,17 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.0",
+  version: "4.4.5.1",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.0",
-    title: "Big Update: Cinema Room & Clean Streamliner",
-    highlights: "Removed Google Drive & Terabox tabs to keep CINEJAMOX fast, reliable, and clutter-free. Introduced Cinema Room (formerly Local 3GB) for smooth native MP4/WebM watch-party playback.",
+    version: "4.4.5.1",
+    title: "Merry Christmas Banner Fix",
+    highlights: "Removed the Santa sleigh SVG from Merry Christmas banner and moved update notice to splash screen.",
     details: [
-      "Removed Google Drive & Terabox: Eliminated blocked/confirmation-heavy proxy & iframe sources for a cleaner, faster interface.",
-      "Introducing Cinema Room: Renamed Local (3GB) to Cinema Room — select any MP4/WebM movie file (up to 3 GB) from your device for zero-buffer, native HTML5 synced playback.",
-      "Streamlined Core Sources: Focuses on YouTube, Cinema Room, JioHotstar, and MX Player with AES-256-GCM E2EE sync, voice chat, and 145 stickers."
+      "Removed the Santa sleigh SVG beside Merry Christmas and aligned the banner text."
     ]
   },
 

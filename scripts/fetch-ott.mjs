@@ -2,80 +2,151 @@ import fs from "node:fs";
 import path from "node:path";
 
 const OUT_FILE = path.resolve(process.cwd(), "ott-releases.json");
+const MAX_MOVIES_PER_CATEGORY = 20;
+const REQUEST_TIMEOUT_MS = 12000;
+const WIKI_USER_AGENT = "CineJamOTTTracker/2.0 (https://adithrnk.github.io) Node.js";
+const RSS_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-const SOURCES = {
-  mollywood: "https://www.filmibeat.com/top-listing/new-ott-release-movies-in-malayalam-this-week-4-1087.html",
-  kollywood: "https://www.filmibeat.com/top-listing/new-ott-release-movies-in-tamil-this-week-3-1086.html",
-  bollywood: "https://www.filmibeat.com/top-listing/new-ott-release-movies-in-hindi-this-week-1-1084.html",
-  tollywood: "https://www.filmibeat.com/top-listing/new-ott-release-movies-in-telugu-this-week-2-1085.html",
-  sandalwood: "https://www.filmibeat.com/top-listing/new-ott-release-movies-in-kannada-this-week-5-1088.html",
-  hollywood: "https://www.filmibeat.com/top-listing/new-ott-release-movies-in-english-this-week-6-1089.html"
+const TMDB_API_KEY = String(process.env.TMDB_API_KEY || "").trim();
+const TMDB_READ_TOKEN = String(process.env.TMDB_READ_TOKEN || "").trim();
+const HAS_TMDB = Boolean(TMDB_API_KEY || TMDB_READ_TOKEN);
+
+const CATEGORIES = {
+  mollywood: {
+    language: "Malayalam",
+    tmdbLang: "ml",
+    extraPlatforms: "ManoramaMAX OR \"Sun NXT\" OR \"Saina Play\"",
+    langTokens: ["malayalam", "mollywood"]
+  },
+  kollywood: {
+    language: "Tamil",
+    tmdbLang: "ta",
+    extraPlatforms: "\"Sun NXT\" OR Aha OR \"Simply South\"",
+    langTokens: ["tamil", "kollywood"]
+  },
+  bollywood: {
+    language: "Hindi",
+    tmdbLang: "hi",
+    extraPlatforms: "\"Lionsgate Play\" OR \"MX Player\" OR JioCinema",
+    langTokens: ["hindi", "bollywood"]
+  },
+  tollywood: {
+    language: "Telugu",
+    tmdbLang: "te",
+    extraPlatforms: "Aha OR \"ETV Win\" OR \"Sun NXT\"",
+    langTokens: ["telugu", "tollywood"]
+  },
+  sandalwood: {
+    language: "Kannada",
+    tmdbLang: "kn",
+    extraPlatforms: "\"Sun NXT\" OR Zee5",
+    langTokens: ["kannada", "sandalwood"]
+  },
+  hollywood: {
+    language: "English",
+    tmdbLang: "en",
+    extraPlatforms: "\"Apple TV+\" OR \"Lionsgate Play\" OR Mubi",
+    langTokens: ["english", "hollywood", "american", "british"]
+  }
 };
 
-const CATEGORY_META = {
-  mollywood: { language: "Malayalam", urlTokens: ["malayalam", "mollywood"] },
-  kollywood: { language: "Tamil", urlTokens: ["tamil", "kollywood"] },
-  bollywood: { language: "Hindi", urlTokens: ["hindi", "bollywood"] },
-  tollywood: { language: "Telugu", urlTokens: ["telugu", "tollywood"] },
-  sandalwood: { language: "Kannada", urlTokens: ["kannada", "sandalwood"] },
-  hollywood: { language: "English", urlTokens: ["english", "hollywood"] }
-};
+const ALL_INDIAN_LANGS = ["malayalam", "tamil", "hindi", "telugu", "kannada", "bengali", "marathi", "punjabi"];
 
-const ALL_LANGUAGE_NAMES = ["malayalam", "tamil", "hindi", "telugu", "kannada", "english"];
-
-const HEADERS = {
-  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-  "Accept-Language": "en-US,en;q=0.9",
-  "Referer": "https://www.filmibeat.com/",
-  "Cache-Control": "no-cache"
-};
-
-const PLATFORMS = [
-  "Amazon Prime Video", "Prime Video", "Disney+ Hotstar", "JioHotstar",
-  "JioCinema", "Netflix", "SonyLIV", "ZEE5", "ManoramaMAX", "Sun NXT",
-  "Apple TV+", "Lionsgate Play", "MX Player", "Saina Play", "Simply South",
-  "HR OTT", "ETV Win", "Ultra Play", "Hoichoi", "Aha", "Mubi", "Hotstar"
+const PLATFORM_RULES = [
+  { canonical: "Amazon Prime Video", rx: /(?<![a-z0-9])amazon\s*prime(?:\s*video)?(?![a-z0-9])/i },
+  { canonical: "Prime Video", rx: /(?<![a-z0-9])prime\s*video(?![a-z0-9])/i },
+  { canonical: "Disney+ Hotstar", rx: /(?<![a-z0-9])disney\s*(?:\+|plus)\s*hotstar(?![a-z0-9])/i },
+  { canonical: "JioHotstar", rx: /(?<![a-z0-9])jio\s*hotstar(?![a-z0-9])/i },
+  { canonical: "JioCinema", rx: /(?<![a-z0-9])jio\s*cinema(?![a-z0-9])/i },
+  { canonical: "ManoramaMAX", rx: /(?<![a-z0-9])manorama\s*max(?![a-z0-9])/i },
+  { canonical: "SonyLIV", rx: /(?<![a-z0-9])sony\s*liv(?![a-z0-9])/i },
+  { canonical: "Sun NXT", rx: /(?<![a-z0-9])sun\s*nxt(?![a-z0-9])/i },
+  { canonical: "Apple TV+", rx: /(?<![a-z0-9])apple\s*tv\s*(?:\+|plus)?(?![a-z0-9])/i },
+  { canonical: "Lionsgate Play", rx: /(?<![a-z0-9])lionsgate\s*play(?![a-z0-9])/i },
+  { canonical: "Saina Play", rx: /(?<![a-z0-9])saina\s*play(?![a-z0-9])/i },
+  { canonical: "Simply South", rx: /(?<![a-z0-9])simply\s*south(?![a-z0-9])/i },
+  { canonical: "ETV Win", rx: /(?<![a-z0-9])etv\s*win(?![a-z0-9])/i },
+  { canonical: "Ultra Play", rx: /(?<![a-z0-9])ultra\s*play(?![a-z0-9])/i },
+  { canonical: "MX Player", rx: /(?<![a-z0-9])mx\s*player(?![a-z0-9])/i },
+  { canonical: "HR OTT", rx: /(?<![a-z0-9])hr\s*ott(?![a-z0-9])/i },
+  { canonical: "Netflix", rx: /(?<![a-z0-9])netflix(?![a-z0-9])/i },
+  { canonical: "ZEE5", rx: /(?<![a-z0-9])zee\s*5(?![a-z0-9])/i },
+  { canonical: "Hoichoi", rx: /(?<![a-z0-9])hoichoi(?![a-z0-9])/i },
+  { canonical: "Mubi", rx: /(?<![a-z0-9])mubi(?![a-z0-9])/i },
+  { canonical: "Aha", rx: /(?<![a-z0-9])aha(?:\s*(?:video|telugu|tamil))?(?![a-z0-9])/i },
+  { canonical: "Hotstar", rx: /(?<![a-z0-9])hotstar(?![a-z0-9])/i }
 ];
 
-const BLOCKED_SLUGS = /^(?:box-office|collection|collections|upcoming|upcoming-movies|latest|latest-movies|new-movies|ott|ott-releases|reviews?|trailers?|videos?|photos?|gallery|wallpapers?|songs?|lyrics|news|cast|crew|cast-crew|awards?|celebrities|celebs|home|index|all|more|trending|popular|top|best|mollywood|kollywood|bollywood|tollywood|sandalwood|hollywood|malayalam|tamil|hindi|telugu|kannada|english|south|indian|watch-online|streaming)$/i;
+const GENRE_RULES = [
+  { label: "Dark Comedy", rx: /\b(?:dark|black)\s+comedy\b/i },
+  { label: "Romance, Comedy", rx: /\brom[\s-]*com\b|\bromantic\s+comedy\b/i },
+  { label: "Sci-Fi", rx: /\bsci[\s-]*fi\b|\bscience\s+fiction\b/i },
+  { label: "Psychological Thriller", rx: /\bpsychological\s+thriller\b/i },
+  { label: "Crime Thriller", rx: /\bcrime\s+thriller\b/i },
+  { label: "Action", rx: /\baction\b/i },
+  { label: "Thriller", rx: /\bthriller\b/i },
+  { label: "Suspense", rx: /\bsuspense\b/i },
+  { label: "Crime", rx: /\bcrime\b/i },
+  { label: "Mystery", rx: /\bmystery\b/i },
+  { label: "Horror", rx: /\bhorror\b/i },
+  { label: "Comedy", rx: /\bcomedy\b/i },
+  { label: "Romance", rx: /\bromance\b|\bromantic\b/i },
+  { label: "Drama", rx: /\bdrama\b/i },
+  { label: "Family", rx: /\bfamily\b/i },
+  { label: "Adventure", rx: /\badventure\b/i },
+  { label: "Fantasy", rx: /\bfantasy\b/i },
+  { label: "Survival", rx: /\bsurvival\b/i },
+  { label: "Sports", rx: /\bsports?\b/i },
+  { label: "Musical", rx: /\bmusical\b/i },
+  { label: "Biopic", rx: /\bbiopic\b|\bbiographical\b/i },
+  { label: "Historical", rx: /\bhistorical\b|\bperiod\s+(?:drama|film)\b/i },
+  { label: "Documentary", rx: /\bdocumentary\b/i },
+  { label: "Animation", rx: /\banimat(?:ed|ion)\b/i },
+  { label: "War", rx: /\bwar\s+(?:drama|film)\b/i },
+  { label: "Legal", rx: /\bcourtroom\b|\blegal\s+drama\b/i },
+  { label: "Political", rx: /\bpolitical\b/i }
+];
 
-const BLOCKED_URL_SUBSTRINGS = /(?:\/top-listing\/|\/upcoming-movies|\/reviews\/|\/box-office|\/photos\/|\/videos\/|\/news\/|\/celebrities\/|\/awards\/|\/tag\/|\/category\/|\/ott-release|\/trailers\/|\/gallery\/)/i;
+const MONTHS = {
+  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
+  apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
+  aug: 8, august: 8, sep: 9, sept: 9, september: 9,
+  oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+};
 
-const BLOCKED_SLUG_SUBSTRINGS = /(?:box-office|ott-release|top-listing|upcoming-movie|movie-review|this-week|this-month|release-date|collection)/i;
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const BLOCKED_TITLE_EXACT = /^(?:read more|view more|see more|load more|view all|see all|close|clear|watch|watch now|movies|movie|ott|upcoming|reviews|review|cast|crew|photos|videos|trailers|home|news|box office|malayalam|tamil|hindi|telugu|kannada|english|mollywood|kollywood|bollywood|tollywood|sandalwood|hollywood|trending|latest|all|popular|more|gallery|songs|awards|celebrities|collection|collections)$/i;
+const BLOCKED_EXACT = /^(?:more|others|full list|see more|read more|view all|see all|all|watch|watch now|movies|movie|films|film|ott|ott releases?|releases?|upcoming|latest|new|trending|popular|review|reviews|box office|collection|collections|cast|crew|trailer|teaser|song|songs|home|news|malayalam|tamil|hindi|telugu|kannada|english|mollywood|kollywood|bollywood|tollywood|sandalwood|hollywood|monday|tuesday|wednesday|thursday|friday|saturday|sunday|january|february|march|april|may|june|july|august|september|october|november|december|today|tomorrow|this week|next week|here|details|update|updates|check here|know more)$/i;
 
-const BLOCKED_TITLE_CONTAINS = /\b(?:box\s*office|mollywood|kollywood|bollywood|tollywood|sandalwood|hollywood|malayalam\s+movies?|tamil\s+movies?|hindi\s+movies?|telugu\s+movies?|kannada\s+movies?|english\s+movies?|ott\s+releases?|new\s+ott|upcoming\s+movies?|latest\s+movies?|new\s+movies?|movie\s+reviews?|view\s+all|see\s+all|read\s+more|view\s+more|load\s+more|know\s+more|more\s+movies|all\s+movies|click\s+here|watch\s+online|streaming\s+now|cast\s*(?:&|and)\s*crew|top\s+\d+|this\s+week|this\s+month|privacy\s+policy|terms\s+of\s+use|contact\s+us|about\s+us)\b/i;
+const BLOCKED_CONTAINS = /\b(?:box\s*office|collection|day\s*\d+|crore|ott\s+releases?|new\s+ott|this\s+week|this\s+month|next\s+week|last\s+week|upcoming\s+movies?|latest\s+movies?|new\s+movies?|new\s+films?|malayalam\s+movies?|tamil\s+movies?|hindi\s+movies?|telugu\s+movies?|kannada\s+movies?|english\s+movies?|mollywood|kollywood|bollywood|tollywood|sandalwood|hollywood|where\s+to\s+watch|watch\s+online|streaming\s+(?:now|on|date|soon)|release\s+date|full\s+list|top\s+\d+|best\s+\d+|movie\s+review|film\s+review|cast\s*(?:&|and)\s*crew|trailer|teaser|lyric(?:al)?|promo|episode|season\s*\d+|web\s+series|bigg\s*boss|reality\s+show|everything\s+you|here(?:'s|\s+is)|check\s+(?:out|full|list)|know\s+(?:all|when|where|more)|and\s+more|several\s+others|weekend\s+watch|binge[\s-]*watch|filmibeat)\b/i;
 
-const GENERIC_IMG_PATTERN = /svg|logo|avatar|icon|spacer|1x1|placeholder|default-poster|blank\.|pixel|badge|sprite/i;
+const BAD_HEADLINE_RX = /\b(?:box\s*office|day\s+\d+\s+collection|worldwide\s+collection|trailer\s+out|teaser\s+out|lyric\s+video|first\s+look\s+poster|birthday|net\s+worth|salary|divorce|wedding|hospitalized|dies\s+at|filmibeat)\b/i;
+
+const OTT_SIGNAL_RX = /\b(?:ott|stream(?:ing|s|ed)?|digital\s+release|digital\s+debut|digital\s+premiere|where\s+to\s+watch|watch\s+online|netflix|prime\s*video|amazon\s+prime|jio\s*hotstar|hotstar|jio\s*cinema|sony\s*liv|zee\s*5|manorama\s*max|sun\s*nxt|aha|apple\s*tv|saina\s*play|simply\s*south|lionsgate\s*play|etv\s*win|mx\s*player|hoichoi|mubi)\b/i;
+
+const BAD_POSTER_RX = /\.(?:svg|gif)(?:\?|$)|logo|icon|avatar|placeholder|spacer|1x1|no[_-]?image|replace[_-]?this|flag[_-]?of|default[_-]?poster|commons-logo|wiki\.png/i;
+
+const wikiCache = new Map();
+const tmdbDetailCache = new Map();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function fetchTextWithTimeout(url, timeoutMs = 15000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { headers: HEADERS, signal: ctrl.signal });
-    if (!res.ok) {
-      return { html: "", status: res.status, ok: false };
-    }
-    return { html: await res.text(), status: res.status, ok: true };
-  } catch (err) {
-    return { html: "", status: err?.name === "AbortError" ? "TIMEOUT" : "ERROR", ok: false };
-  } finally {
-    clearTimeout(timer);
-  }
+function isFilmibeat(value = "") {
+  return /filmibeat/i.test(String(value || ""));
 }
 
-function decodeEntities(str = "") {
+function unescapeXml(str = "") {
   return String(str)
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
-    .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#0?39;/gi, "'")
+    .replace(/&amp;/gi, "&");
+}
+
+function decodeHtmlEntities(str = "") {
+  return String(str)
     .replace(/&nbsp;/gi, " ")
     .replace(/\u00a0/g, " ")
     .replace(/&lt;/gi, "<")
@@ -98,501 +169,810 @@ function decodeEntities(str = "") {
     .trim();
 }
 
+function stripTagsToText(raw = "") {
+  const xmlDecoded = unescapeXml(raw);
+  const noTags = xmlDecoded
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ");
+  return decodeHtmlEntities(noTags);
+}
+
+function shortenText(text = "", maxLen = 200) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  if (clean.length <= maxLen) return clean;
+  const sliced = clean.slice(0, maxLen);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return (lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).replace(/[,;:\s-]+$/, "") + "...";
+}
+
 function normalizeUrl(url = "") {
-  let s = String(url).trim();
-  if (!s || /^(?:javascript|mailto|data):/i.test(s) || s.startsWith("#")) return "";
-  if (s.startsWith("//")) s = "https:" + s;
-  else if (!/^https?:\/\//i.test(s)) {
-    s = "https://www.filmibeat.com" + (s.startsWith("/") ? s : "/" + s);
-  }
+  const s = String(url || "").trim();
+  if (!s || /^(?:javascript|mailto|data):/i.test(s) || isFilmibeat(s)) return "";
   try {
-    return new URL(s).toString();
+    const u = new URL(s.startsWith("//") ? "https:" + s : s);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+    if (isFilmibeat(u.hostname)) return "";
+    return u.toString();
   } catch {
     return "";
   }
 }
 
-function isValidImageUrl(url = "") {
-  const normalized = normalizeUrl(url);
-  if (!normalized || !/^https?:\/\//i.test(normalized)) return false;
-  return !GENERIC_IMG_PATTERN.test(normalized);
+function isValidPosterUrl(url = "") {
+  const clean = normalizeUrl(url);
+  if (!clean) return false;
+  return !BAD_POSTER_RX.test(clean);
 }
 
-function parseMovieUrl(url = "", category = "") {
-  const normalized = normalizeUrl(url);
-  if (!normalized) return null;
+function getIstParts(date = new Date()) {
+  const istMs = date.getTime() + 5.5 * 60 * 60 * 1000;
+  const d = new Date(istMs);
+  const year = d.getUTCFullYear();
+  const month = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  const weekday = d.getUTCDay();
+  const iso = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return { year, month, day, weekday, iso };
+}
 
-  const meta = CATEGORY_META[category];
-  if (!meta) return null;
+function addDaysIso(isoDate, deltaDays) {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
 
-  let parsed;
-  try {
-    parsed = new URL(normalized);
-  } catch {
-    return null;
+function formatIsoToReadable(isoDate = "") {
+  const m = String(isoDate).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return "";
+  const year = Number(m[1]);
+  const monthIdx = Number(m[2]) - 1;
+  const day = Number(m[3]);
+  if (monthIdx < 0 || monthIdx > 11) return "";
+  return `${day} ${MONTH_SHORT[monthIdx]} ${year}`;
+}
+
+function getWeekWindow() {
+  const nowIst = getIstParts(new Date());
+  const daysSinceMonday = nowIst.weekday === 0 ? 6 : nowIst.weekday - 1;
+  const weekStart = addDaysIso(nowIst.iso, -daysSinceMonday);
+  const weekEnd = addDaysIso(weekStart, 6);
+  const newsCutoff = addDaysIso(weekStart, -4);
+  const recentTmdbCutoff = addDaysIso(weekStart, -75);
+  return { todayIso: nowIst.iso, currentYear: nowIst.year, weekStart, weekEnd, newsCutoff, recentTmdbCutoff };
+}
+
+function isValidCalendarDate(y, m, d) {
+  if (!Number.isInteger(y) || !Number.isInteger(m) || !Number.isInteger(d)) return false;
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const check = new Date(Date.UTC(y, m - 1, d));
+  return check.getUTCFullYear() === y && check.getUTCMonth() === m - 1 && check.getUTCDate() === d;
+}
+
+function parseDateFromText(text = "", refDate = new Date()) {
+  const clean = String(text || "").replace(/\s+/g, " ").trim();
+  if (!clean) return { dateIso: "", label: "" };
+  const refIst = getIstParts(refDate);
+
+  const isoMatch = clean.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
+  if (isoMatch) {
+    const y = Number(isoMatch[1]), m = Number(isoMatch[2]), d = Number(isoMatch[3]);
+    if (isValidCalendarDate(y, m, d)) {
+      const dateIso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      return { dateIso, label: formatIsoToReadable(dateIso) };
+    }
   }
 
-  if (!parsed.hostname.toLowerCase().endsWith("filmibeat.com")) return null;
+  const monthPattern = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+  const rxDMY = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(${monthPattern})(?:\\s*,?\\s*(20\\d{2}))?\\b`, "i");
+  const rxMDY = new RegExp(`\\b(${monthPattern})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*,?\\s*(20\\d{2}))?\\b`, "i");
 
-  const pathname = parsed.pathname;
-  if (BLOCKED_URL_SUBSTRINGS.test(pathname)) return null;
-
-  let langSegment = "";
-  let slug = "";
-
-  const m1 = pathname.match(/^\/([a-z-]+)\/movies\/([a-z0-9_-]+)\.html$/i);
-  const m2 = pathname.match(/^\/movies\/(malayalam|mollywood|tamil|kollywood|hindi|bollywood|telugu|tollywood|kannada|sandalwood|english|hollywood)\/([a-z0-9_-]+)\.html$/i);
-  const m3 = pathname.match(/^\/movies\/([a-z0-9_-]+)\.html$/i);
-
+  let day = 0, month = 0, year = 0;
+  const m1 = clean.match(rxDMY);
+  const m2 = clean.match(rxMDY);
   if (m1) {
-    langSegment = m1[1].toLowerCase();
-    slug = m1[2].toLowerCase();
+    day = Number(m1[1]); month = MONTHS[m1[2].toLowerCase()] || 0; year = m1[3] ? Number(m1[3]) : 0;
   } else if (m2) {
-    langSegment = m2[1].toLowerCase();
-    slug = m2[2].toLowerCase();
-  } else if (m3) {
-    slug = m3[1].toLowerCase();
-  } else {
-    return null;
+    month = MONTHS[m2[1].toLowerCase()] || 0; day = Number(m2[2]); year = m2[3] ? Number(m2[3]) : 0;
   }
 
-  if (langSegment && !meta.urlTokens.includes(langSegment)) return null;
-  if (BLOCKED_SLUGS.test(slug) || BLOCKED_SLUG_SUBSTRINGS.test(slug)) return null;
-
-  return {
-    cleanUrl: `https://www.filmibeat.com${pathname}`,
-    langSegment,
-    slug
-  };
-}
-
-function cleanMovieTitle(raw = "") {
-  return decodeEntities(raw)
-    .replace(/\s*(?:\||-|–|—)\s*Filmibeat.*$/i, "")
-    .replace(/\s+(?:Movie\s+Review|OTT\s+Release(?:\s+Date)?|Cast\s*(?:&|and)\s*Crew|Box\s*Office.*|Full\s+Movie.*)$/i, "")
-    .replace(/[\s|:\-–—]+$/, "")
-    .trim();
-}
-
-function isBlockedTitle(raw = "") {
-  const t = cleanMovieTitle(raw);
-  if (!t || t.length < 2 || t.length > 85) return true;
-  if (!/[a-z\u0D00-\u0D7F]/i.test(t)) return true;
-  if (/^\d{4}$/.test(t)) return true;
-  if (BLOCKED_TITLE_EXACT.test(t)) return true;
-  if (BLOCKED_TITLE_CONTAINS.test(t)) return true;
-  return false;
-}
-
-function isValidCachedEntry(item, category) {
-  if (!item || typeof item !== "object") return false;
-  if (!parseMovieUrl(item.detailUrl, category)) return false;
-  if (isBlockedTitle(item.title)) return false;
-  return true;
-}
-
-function extractLinkTitle(attrs = "", innerHtml = "") {
-  const headingMatch = innerHtml.match(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/i);
-  if (headingMatch) {
-    const h = cleanMovieTitle(headingMatch[1]);
-    if (h) return h;
+  if (day && month) {
+    if (!year) {
+      year = refIst.year;
+      if (refIst.month === 12 && month === 1) year += 1;
+      else if (refIst.month === 1 && month === 12) year -= 1;
+    }
+    if (isValidCalendarDate(year, month, day)) {
+      const dateIso = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      return { dateIso, label: formatIsoToReadable(dateIso) };
+    }
   }
 
-  const attrMatch = attrs.match(/\b(?:title|aria-label)=["']([^"']+)["']/i);
-  if (attrMatch) {
-    const a = cleanMovieTitle(attrMatch[1]);
-    if (a && !isBlockedTitle(a)) return a;
+  if (/\b(?:today|tonight|now\s+streaming|currently\s+streaming)\b/i.test(clean)) {
+    return { dateIso: refIst.iso, label: formatIsoToReadable(refIst.iso) };
   }
+  if (/\btomorrow\b/i.test(clean)) {
+    const tmr = addDaysIso(refIst.iso, 1);
+    return { dateIso: tmr, label: formatIsoToReadable(tmr) };
+  }
+  return { dateIso: "", label: "" };
+}
 
-  const text = cleanMovieTitle(innerHtml);
-  if (text) return text;
-
-  const altMatch = innerHtml.match(/<img[^>]+alt=["']([^"']+)["']/i);
-  if (altMatch) return cleanMovieTitle(altMatch[1]);
-
-  return "";
+function getReleaseStatus(dateIso, weekWindow) {
+  if (!dateIso) return "This Week";
+  if (dateIso > weekWindow.weekEnd) return "Upcoming";
+  if (dateIso >= weekWindow.weekStart && dateIso <= weekWindow.todayIso) return "Streaming Now";
+  if (dateIso > weekWindow.todayIso && dateIso <= weekWindow.weekEnd) return "Releases This Week";
+  return "Now Streaming";
 }
 
 function detectPlatform(text = "") {
-  const clean = decodeEntities(text);
-  for (const p of PLATFORMS) {
-    const esc = p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const rx = new RegExp(`(?<![a-z0-9])${esc}(?![a-z0-9])`, "i");
-    if (rx.test(clean)) return p;
+  const clean = String(text || "");
+  for (const rule of PLATFORM_RULES) {
+    if (rule.rx.test(clean)) return rule.canonical;
   }
   return "";
 }
 
-function detectDate(text = "") {
-  const clean = decodeEntities(text);
-  const m =
-    clean.match(/\b(\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s*,?\s*20\d{2})?)\b/i) ||
-    clean.match(/\b((?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:\s*,?\s*20\d{2})?)\b/i);
-  return m ? m[1].replace(/\s+/g, " ").trim() : "";
-}
-
-function shortenDescription(text = "", maxLen = 220) {
-  const clean = decodeEntities(text);
-  if (!clean) return "";
-  if (clean.length <= maxLen) return clean;
-  const sliced = clean.slice(0, maxLen);
-  const lastSpace = sliced.lastIndexOf(" ");
-  return (lastSpace > 80 ? sliced.slice(0, lastSpace) : sliced).trim() + "...";
-}
-
-function isLanguageMismatch(ldLang = "", category = "") {
-  if (!ldLang) return false;
-  const target = CATEGORY_META[category]?.language.toLowerCase();
-  if (!target) return false;
-  const text = String(Array.isArray(ldLang) ? ldLang.join(" ") : ldLang).toLowerCase();
-  if (text.includes(target)) return false;
-  return ALL_LANGUAGE_NAMES.some((lang) => lang !== target && text.includes(lang));
-}
-
-function extractMainHtml(rawHtml = "") {
-  const base = rawHtml
-    .replace(/<!--[\s\S]*?-->/g, " ")
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
-    .replace(/<svg[\s\S]*?<\/svg>/gi, " ");
-
-  const noChrome = base
-    .replace(/<header\b[\s\S]*?<\/header>/gi, " ")
-    .replace(/<nav\b[\s\S]*?<\/nav>/gi, " ")
-    .replace(/<footer\b[\s\S]*?<\/footer>/gi, " ")
-    .replace(/<aside\b[\s\S]*?<\/aside>/gi, " ");
-
-  const working = /\/movies\//i.test(noChrome) ? noChrome : base;
-
-  const mainBlocks = [
-    ...working.matchAll(/<(?:main|article)\b[\s\S]*?<\/(?:main|article)>/gi)
-  ].map((m) => m[0]);
-
-  if (mainBlocks.length) {
-    const combined = mainBlocks.join("\n");
-    const linkCount = (combined.match(/\/movies\/[a-z0-9_-]+\.html/gi) || []).length;
-    if (linkCount >= 2) return combined;
+function isPlatformName(text = "") {
+  const clean = String(text || "").trim();
+  if (!clean) return false;
+  for (const rule of PLATFORM_RULES) {
+    if (new RegExp(`^(?:${rule.rx.source})$`, "i").test(clean)) return true;
   }
-
-  return working;
+  return false;
 }
 
-function findEnclosingTag(html, start, end, tagName) {
-  const winStart = Math.max(0, start - 1500);
-  const before = html.slice(winStart, start);
-  const openRx = new RegExp(`<${tagName}(?:\\s[^>]*)?>`, "gi");
-  const closeRx = new RegExp(`</${tagName}>`, "gi");
+function extractGenres(text = "") {
+  const clean = String(text || "");
+  const found = [];
+  for (const g of GENRE_RULES) {
+    if (g.rx.test(clean)) {
+      for (const part of g.label.split(",").map((s) => s.trim())) {
+        if (!found.includes(part)) found.push(part);
+      }
+    }
+    if (found.length >= 3) break;
+  }
+  return found.slice(0, 3).join(", ");
+}
 
-  let lastOpen = -1;
-  let lastClose = -1;
-  let m;
-  while ((m = openRx.exec(before)) !== null) lastOpen = m.index;
-  while ((m = closeRx.exec(before)) !== null) lastClose = m.index;
+function normalizeTitleKey(title = "") {
+  return String(title || "")
+    .replace(/\s*\((?:19|20)\d{2}[^)]*\)\s*$/i, "")
+    .replace(/\s*\((?:malayalam|tamil|hindi|telugu|kannada|english|indian)?\s*film\)\s*$/i, "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/^the\s+/i, "")
+    .replace(/[^a-z0-9\u0d00-\u0d7f]+/g, "");
+}
 
-  if (lastOpen !== -1 && lastOpen > lastClose) {
-    const after = html.slice(end, Math.min(html.length, end + 2000));
-    const closeMatch = after.match(new RegExp(`</${tagName}>`, "i"));
-    if (closeMatch) {
-      const slice = html.slice(winStart + lastOpen, end + closeMatch.index + closeMatch[0].length);
-      if (slice.length <= 3500) return slice;
+function tokenizeTitle(title = "") {
+  return String(title || "")
+    .replace(/\s*\([^)]*\)\s*$/g, "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9\u0d00-\u0d7f\s]+/g, " ")
+    .split(/\s+/)
+    .filter((w) => w && w !== "the");
+}
+
+function titleSimilarity(a = "", b = "") {
+  const keyA = normalizeTitleKey(a);
+  const keyB = normalizeTitleKey(b);
+  if (!keyA || !keyB) return 0;
+  if (keyA === keyB) return 1;
+  const tokA = new Set(tokenizeTitle(a));
+  const tokB = new Set(tokenizeTitle(b));
+  if (!tokA.size || !tokB.size) return 0;
+  let inter = 0;
+  for (const t of tokA) if (tokB.has(t)) inter++;
+  const union = new Set([...tokA, ...tokB]).size;
+  return inter / union;
+}
+
+function cleanCandidateTitle(raw = "") {
+  return String(raw || "")
+    .replace(/^(?:exclusive|breaking|official|confirmed|update|report|watch|review|ott|new)\s*:\s*/i, "")
+    .replace(/^['"“‘`(\[]+|['"”’`)\]]+$/g, "")
+    .replace(/['’]s$/i, "")
+    .replace(/\s+(?:movie|film|starrer)$/i, "")
+    .replace(/[\s,:;|\-–—]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isBadTitle(raw = "") {
+  const t = cleanCandidateTitle(raw);
+  if (!t || t.length < 2 || t.length > 60) return true;
+  if (t.split(/\s+/).length > 7) return true;
+  if (!/[a-z\u0d00-\u0d7f]/i.test(t)) return true;
+  if (/^\d{4}$/.test(t)) return true;
+  if (/[%₹$#@]|https?:\/\//i.test(t)) return true;
+  if (isPlatformName(t)) return true;
+  if (BLOCKED_EXACT.test(t)) return true;
+  if (BLOCKED_CONTAINS.test(t)) return true;
+  return false;
+}
+
+function extractYear(text = "") {
+  const m = String(text || "").match(/\b((?:19|20)\d{2})\b/);
+  return m ? Number(m[1]) : 0;
+}
+
+async function fetchText(url, headers = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { headers, signal: ctrl.signal });
+    if (!res.ok) return { ok: false, status: res.status, text: "" };
+    return { ok: true, status: res.status, text: await res.text() };
+  } catch (err) {
+    return { ok: false, status: err?.name === "AbortError" ? "TIMEOUT" : "ERR", text: "" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function fetchJson(url, headers = {}, timeoutMs = REQUEST_TIMEOUT_MS) {
+  const r = await fetchText(url, headers, timeoutMs);
+  if (!r.ok || !r.text) return { ok: false, status: r.status, data: null };
+  try {
+    return { ok: true, status: r.status, data: JSON.parse(r.text) };
+  } catch {
+    return { ok: false, status: "JSON_ERR", data: null };
+  }
+}
+
+function extractBingRealUrl(bingUrl = "") {
+  try {
+    const u = new URL(bingUrl);
+    if (!/bing\.com$/i.test(u.hostname)) return bingUrl;
+    const real = u.searchParams.get("url");
+    return real ? decodeURIComponent(real) : bingUrl;
+  } catch {
+    return bingUrl;
+  }
+}
+
+function parseRssItems(xml = "") {
+  const items = [];
+  for (const m of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
+    const block = m[1];
+    const titleRaw = (block.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || "";
+    const linkRaw = (block.match(/<link[^>]*>([\s\S]*?)<\/link>/i) || [])[1] || "";
+    const descRaw = (block.match(/<description[^>]*>([\s\S]*?)<\/description>/i) || [])[1] || "";
+    const pubRaw = (block.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i) || [])[1] || "";
+    const srcMatch = block.match(/<source(?:\s+url=["']([^"']+)["'])?[^>]*>([\s\S]*?)<\/source>/i);
+
+    const sourceUrl = srcMatch && srcMatch[1] ? unescapeXml(srcMatch[1]).trim() : "";
+    const sourceName = srcMatch && srcMatch[2] ? stripTagsToText(srcMatch[2]) : "";
+    let link = unescapeXml(linkRaw).trim();
+    if (/bing\.com/i.test(link)) link = extractBingRealUrl(link);
+
+    const title = stripTagsToText(titleRaw);
+    const description = stripTagsToText(descRaw);
+    if (isFilmibeat(sourceUrl) || isFilmibeat(sourceName) || isFilmibeat(link) || isFilmibeat(title)) continue;
+
+    const parsedPub = pubRaw ? new Date(stripTagsToText(pubRaw)) : null;
+    const pubDateObj = parsedPub && !Number.isNaN(parsedPub.getTime()) ? parsedPub : new Date();
+    const pubDateIso = getIstParts(pubDateObj).iso;
+
+    items.push({ title, link: normalizeUrl(link), description, sourceName, sourceUrl: normalizeUrl(sourceUrl), pubDateObj, pubDateIso });
+  }
+  return items;
+}
+
+function stripPublisherSuffix(title = "", sourceName = "") {
+  let out = String(title || "").trim();
+  if (sourceName) {
+    const esc = sourceName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp(`\\s*[-|–—]\\s*${esc}$`, "i"), "").trim();
+  }
+  const lastDash = out.lastIndexOf(" - ");
+  if (lastDash > 18 && out.length - lastDash <= 36) out = out.slice(0, lastDash).trim();
+  return out;
+}
+
+function extractCandidatesFromRssItem(item, categoryMeta, weekWindow) {
+  const headline = stripPublisherSuffix(item.title, item.sourceName);
+  const fullContext = `${headline}. ${item.description}`;
+  if (BAD_HEADLINE_RX.test(headline)) return [];
+  if (!OTT_SIGNAL_RX.test(fullContext)) return [];
+  if (item.pubDateIso && item.pubDateIso < weekWindow.newsCutoff) return [];
+
+  const headlineLower = headline.toLowerCase();
+  const mentionsTarget = categoryMeta.langTokens.some((tok) => headlineLower.includes(tok));
+  const mentionsOther = ALL_INDIAN_LANGS
+    .filter((l) => !categoryMeta.langTokens.includes(l))
+    .some((l) => new RegExp(`\\b${l}\\b`, "i").test(headlineLower));
+  if (mentionsOther && !mentionsTarget) return [];
+
+  const found = [];
+  const roundupMatch = headline.match(/(?:ott\s+releases?|new\s+ott|streaming\s+this\s+week|releasing\s+this\s+week)[^:]{0,55}:\s*(.+)$/i);
+  if (roundupMatch) {
+    const listPart = roundupMatch[1]
+      .replace(/\s+(?:streaming\s+on|releasing\s+on|to\s+stream\s+on|watch\s+on|on\s+(?:netflix|prime|amazon|jiohotstar|hotstar|sonyliv|zee5|manoramamax|sun\s*nxt|aha|apple\s*tv)).*$/i, "")
+      .replace(/\s+(?:and\s+more|&?\s*more|and\s+others|full\s+list|details\s+inside|check\s+full\s+list).*$/i, "")
+      .replace(/\([^)]*\)/g, " ");
+    for (const raw of listPart.split(/\s*(?:,|;|\band\b|&)\s*/i)) {
+      const cleaned = cleanCandidateTitle(raw);
+      if (!isBadTitle(cleaned)) {
+        found.push({
+          title: cleaned, platform: "", dateIso: "", dateLabel: "", genres: "", snippet: "",
+          sourceUrl: item.link, sourceName: item.sourceName, pubDateIso: item.pubDateIso, fromRoundup: true
+        });
+      }
     }
   }
-  return "";
+
+  const singlePatterns = [
+    /^['"“‘]?(.+?)['"”’]?\s+(?:ott\s+release(?:\s+date)?|digital\s+release|digital\s+debut|digital\s+premiere|ott\s+debut|ott\s+premiere|ott\s+date|ott\s+streaming|arrives?\s+on\s+ott|hits?\s+ott|releases?\s+on\s+ott|to\s+stream\s+on|now\s+streaming|is\s+streaming|streaming\s+(?:now|on|from|soon))\b/i,
+    /^where\s+to\s+watch\s+['"“‘]?(.+?)['"”’]?\s+(?:online|on\s+ott|movie|film|streaming)\b/i,
+    /^['"“‘]([^'"”’]{2,50})['"”’]\s+(?:on\s+(?:netflix|prime|amazon|jio\s*hotstar|hotstar|sony\s*liv|zee\s*5|manorama\s*max|sun\s*nxt|aha|apple\s*tv\+)|ott)\b/i,
+    /^['"“‘]?(.+?)['"”’]?\s+review\b.*?\bott\b/i
+  ];
+  for (const rx of singlePatterns) {
+    const m = headline.match(rx);
+    if (!m) continue;
+    const cleaned = cleanCandidateTitle(m[1]);
+    if (!isBadTitle(cleaned)) {
+      const platform = detectPlatform(headline) || detectPlatform(item.description);
+      const parsedDate = parseDateFromText(headline, item.pubDateObj);
+      const fallbackDate = parsedDate.dateIso ? parsedDate : parseDateFromText(item.description, item.pubDateObj);
+      found.push({
+        title: cleaned, platform, dateIso: fallbackDate.dateIso, dateLabel: fallbackDate.label,
+        genres: extractGenres(`${headline} ${item.description}`),
+        snippet: item.description && item.description !== headline ? shortenText(item.description, 190) : "",
+        sourceUrl: item.link, sourceName: item.sourceName, pubDateIso: item.pubDateIso, fromRoundup: false
+      });
+      break;
+    }
+  }
+  return found;
 }
 
-function getCardSnippet(html, matchIndex, matchLength) {
-  const card =
-    findEnclosingTag(html, matchIndex, matchIndex + matchLength, "article") ||
-    findEnclosingTag(html, matchIndex, matchIndex + matchLength, "li");
-  if (card) return card;
+async function discoverFromRss(categoryKey, categoryMeta, weekWindow) {
+  const lang = categoryMeta.language;
+  const googleQueries = [
+    `${lang} "OTT releases this week" -site:filmibeat.com when:10d`,
+    `${lang} movie "OTT release date" -site:filmibeat.com when:10d`,
+    `${lang} movie streaming Netflix OR "Prime Video" OR JioHotstar OR SonyLIV OR ZEE5 OR ${categoryMeta.extraPlatforms} -site:filmibeat.com when:10d`
+  ];
 
-  const before = html.slice(Math.max(0, matchIndex - 180), matchIndex);
-  const afterRaw = html.slice(matchIndex, Math.min(html.length, matchIndex + matchLength + 420));
-  const afterRest = afterRaw.slice(matchLength);
-  const nextLinkIdx = afterRest.search(/<a\b[^>]+href=["'][^"']*\/movies\//i);
-  const afterTrimmed = nextLinkIdx > -1 ? afterRaw.slice(0, matchLength + nextLinkIdx) : afterRaw;
-  return before + afterTrimmed;
-}
+  const allItems = [];
+  for (const q of googleQueries) {
+    const url = `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=en-IN&gl=IN&ceid=IN:en`;
+    const res = await fetchText(url, { "User-Agent": RSS_USER_AGENT, "Accept": "application/rss+xml, application/xml, text/xml" });
+    if (res.ok && res.text) allItems.push(...parseRssItems(res.text));
+    else console.warn(`  [${categoryKey}] Google News RSS status=${res.status}`);
+    await sleep(220);
+  }
 
-function parseMovieJsonLd(html = "") {
-  const blocks = [...html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)];
-  for (const b of blocks) {
-    try {
-      const parsed = JSON.parse(b[1].trim());
-      const items = Array.isArray(parsed)
-        ? parsed
-        : (Array.isArray(parsed?.["@graph"]) ? parsed["@graph"] : [parsed]);
+  const bingUrl = `https://www.bing.com/news/search?q=${encodeURIComponent(`${lang} OTT releases this week -filmibeat`)}&format=rss&setlang=en-in&cc=IN`;
+  const bingRes = await fetchText(bingUrl, { "User-Agent": RSS_USER_AGENT, "Accept": "application/rss+xml, application/xml, text/xml" });
+  if (bingRes.ok && bingRes.text) allItems.push(...parseRssItems(bingRes.text));
 
-      for (const obj of items) {
-        if (!obj || typeof obj !== "object") continue;
-        const rawType = Array.isArray(obj["@type"]) ? obj["@type"].join(" ") : String(obj["@type"] || "");
-        if (!/\bMovie\b/i.test(rawType)) continue;
-
-        const name = obj.name ? cleanMovieTitle(obj.name) : "";
-        const posterCandidate = typeof obj.image === "string"
-          ? obj.image
-          : (Array.isArray(obj.image) ? obj.image[0] : obj.image?.url || "");
-        const poster = isValidImageUrl(posterCandidate) ? normalizeUrl(posterCandidate) : "";
-
-        let director = "";
-        if (Array.isArray(obj.director)) {
-          director = obj.director.map((d) => (typeof d === "string" ? d : d?.name || "")).filter(Boolean).join(", ");
-        } else if (obj.director) {
-          director = typeof obj.director === "string" ? obj.director : (obj.director.name || "");
+  const candidateMap = new Map();
+  for (const item of allItems) {
+    for (const cand of extractCandidatesFromRssItem(item, categoryMeta, weekWindow)) {
+      const key = normalizeTitleKey(cand.title);
+      if (!key) continue;
+      const prev = candidateMap.get(key);
+      if (!prev) {
+        candidateMap.set(key, {
+          title: cand.title, platform: cand.platform, dateIso: cand.dateIso, dateLabel: cand.dateLabel,
+          genres: cand.genres, snippet: cand.snippet, sourceUrl: cand.sourceUrl, sourceName: cand.sourceName,
+          mentions: 1, sources: new Set([cand.sourceName || cand.sourceUrl].filter(Boolean))
+        });
+      } else {
+        prev.mentions += 1;
+        if (cand.sourceName || cand.sourceUrl) prev.sources.add(cand.sourceName || cand.sourceUrl);
+        if (!prev.platform && cand.platform) prev.platform = cand.platform;
+        if (!prev.dateIso && cand.dateIso) { prev.dateIso = cand.dateIso; prev.dateLabel = cand.dateLabel; }
+        if (!prev.genres && cand.genres) prev.genres = cand.genres;
+        if (!prev.snippet && cand.snippet) prev.snippet = cand.snippet;
+        if (prev.sourceUrl.includes("news.google.com") && cand.sourceUrl && !cand.sourceUrl.includes("news.google.com")) {
+          prev.sourceUrl = cand.sourceUrl;
         }
-
-        let cast = "";
-        if (Array.isArray(obj.actor)) {
-          cast = obj.actor.slice(0, 6).map((a) => (typeof a === "string" ? a : a?.name || "")).filter(Boolean).join(", ");
-        } else if (obj.actor) {
-          cast = typeof obj.actor === "string" ? obj.actor : (obj.actor.name || "");
-        }
-
-        const description = obj.description ? shortenDescription(obj.description) : "";
-        const releaseDate = obj.datePublished ? String(obj.datePublished).trim() : "";
-        const inLanguage = obj.inLanguage || "";
-
-        return { isMovie: true, name, poster, director: decodeEntities(director), cast: decodeEntities(cast), description, releaseDate, inLanguage };
       }
-    } catch {}
+    }
   }
-  return { isMovie: false };
+
+  console.log(`[${categoryKey}] RSS items=${allItems.length}, extracted unique candidates=${candidateMap.size}`);
+  return [...candidateMap.values()].sort((a, b) => b.mentions - a.mentions).slice(0, 30);
 }
 
-async function fetchCategory(category, url) {
-  const { html, status, ok } = await fetchTextWithTimeout(url);
-  if (!ok || !html) {
-    console.warn(`${category}: failed to fetch source (HTTP ${status}) -> ${url}`);
-    return [];
+function extractInfoboxFilm(wikitext = "") {
+  const startMatch = wikitext.match(/\{\{\s*Infobox\s+(?:film|movie)\b/i);
+  if (!startMatch) return null;
+  let i = startMatch.index + 2, braceDepth = 1;
+  while (i < wikitext.length && braceDepth > 0) {
+    if (wikitext[i] === "{" && wikitext[i + 1] === "{") { braceDepth++; i += 2; }
+    else if (wikitext[i] === "}" && wikitext[i + 1] === "}") { braceDepth--; i += 2; }
+    else i++;
+  }
+  const block = wikitext.slice(startMatch.index + startMatch[0].length, Math.max(startMatch.index, i - 2));
+  const fields = {};
+  let current = "", bDepth = 0, lkDepth = 0;
+  const flush = (chunk) => {
+    const eq = chunk.indexOf("=");
+    if (eq === -1) return;
+    const k = chunk.slice(0, eq).trim().toLowerCase();
+    const v = chunk.slice(eq + 1).trim();
+    if (k && v) fields[k] = v;
+  };
+  for (let p = 0; p < block.length; p++) {
+    const two = block.slice(p, p + 2);
+    if (two === "{{") { bDepth++; current += two; p++; continue; }
+    if (two === "}}") { bDepth = Math.max(0, bDepth - 1); current += two; p++; continue; }
+    if (two === "[[") { lkDepth++; current += two; p++; continue; }
+    if (two === "]]") { lkDepth = Math.max(0, lkDepth - 1); current += two; p++; continue; }
+    if (block[p] === "|" && bDepth === 0 && lkDepth === 0) { flush(current); current = ""; }
+    else current += block[p];
+  }
+  flush(current);
+  return fields;
+}
+
+function parseTemplateDate(inner = "") {
+  const parts = inner.split("|").map((s) => s.trim());
+  const nums = [];
+  for (let idx = 1; idx < parts.length; idx++) {
+    if (parts[idx].includes("=")) continue;
+    if (/^\d{1,4}$/.test(parts[idx])) nums.push(Number(parts[idx]));
+    if (nums.length >= 3) break;
+  }
+  if (!nums.length) return "";
+  const y = nums[0];
+  if (y < 1900 || y > 2100) return "";
+  const m = nums[1] || 0, d = nums[2] || 0;
+  if (m >= 1 && m <= 12 && d >= 1 && d <= 31 && isValidCalendarDate(y, m, d)) return `${d} ${MONTH_SHORT[m - 1]} ${y}`;
+  if (m >= 1 && m <= 12) return `${MONTH_SHORT[m - 1]} ${y}`;
+  return String(y);
+}
+
+function cleanWikiValue(raw = "") {
+  if (!raw) return "";
+  let s = String(raw)
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, " ")
+    .replace(/<ref[^/>]*\/>/gi, " ")
+    .replace(/<br\s*\/?>/gi, ", ")
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2")
+    .replace(/\[\[([^\]]+)\]\]/g, "$1");
+
+  for (let pass = 0; pass < 6; pass++) {
+    const next = s.replace(/\{\{([^{}]+)\}\}/g, (_, inner) => {
+      const parts = inner.split("|");
+      const name = parts[0].trim().toLowerCase();
+      if (/^(?:film\s*date|start\s*date(?:\s+and\s+age)?|release\s*date)$/.test(name)) return parseTemplateDate(inner);
+      if (/^(?:plainlist|unbulleted\s*list|ubl|flatlist|hlist|indented\s*plainlist|csv|small|nowrap)$/.test(name)) {
+        return parts.slice(1).filter((p) => !/^\s*(?:class|style|liststyle|itemstyle)\s*=/i.test(p)).join(", ").replace(/^\s*\*+\s*/gm, ", ");
+      }
+      if (/^(?:lang|transliteration|nihongo|ipa)/i.test(name)) return parts[1] || "";
+      return "";
+    });
+    if (next === s) break;
+    s = next;
   }
 
-  const contentHtml = extractMainHtml(html);
-  const seen = new Set();
-  const seenTitles = new Set();
-  const movies = [];
-  const linkRegex = /<a\b([^>]+href=["']([^"']*\/movies\/[^"']+)["'][^>]*)>([\s\S]*?)<\/a>/gi;
-  let match;
+  return decodeHtmlEntities(
+    s.replace(/<[^>]+>/g, " ").replace(/'{2,}/g, "").replace(/^\s*\*+\s*/gm, ", ")
+      .replace(/(?:\s*,\s*)+/g, ", ").replace(/^[,;\s]+|[,;\s]+$/g, "").replace(/\s+/g, " ")
+  );
+}
 
-  while ((match = linkRegex.exec(contentHtml)) !== null) {
-    const attrs = match[1];
-    const href = match[2];
-    const innerHtml = match[3];
+async function fetchWikiPosterUrl(rawImageField = "") {
+  let filename = cleanWikiValue(rawImageField).split(",")[0].trim();
+  if (!filename || BAD_POSTER_RX.test(filename)) return "";
+  filename = filename.replace(/^(?:file|image)\s*:/i, "").trim().replace(/\s+/g, "_");
+  if (!filename || BAD_POSTER_RX.test(filename)) return "";
+  const apiUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent("File:" + filename)}&prop=imageinfo&iiprop=url&iiurlwidth=342&format=json`;
+  const res = await fetchJson(apiUrl, { "User-Agent": WIKI_USER_AGENT });
+  if (!res.ok || !res.data?.query?.pages) return "";
+  const info = Object.values(res.data.query.pages)[0]?.imageinfo?.[0];
+  const candidate = info?.thumburl || info?.url || "";
+  return isValidPosterUrl(candidate) ? normalizeUrl(candidate) : "";
+}
 
-    const parsedUrl = parseMovieUrl(href, category);
-    if (!parsedUrl || seen.has(parsedUrl.cleanUrl)) continue;
+async function lookupWikipedia(candidateTitle, categoryMeta, currentYear) {
+  const cacheKey = `${categoryMeta.tmdbLang}:${normalizeTitleKey(candidateTitle)}`;
+  if (wikiCache.has(cacheKey)) return wikiCache.get(cacheKey);
 
-    const rawTitle = extractLinkTitle(attrs, innerHtml);
-    if (isBlockedTitle(rawTitle)) continue;
+  let searchHits = [];
+  for (const q of [`"${candidateTitle}" ${categoryMeta.language} film ${currentYear}`, `"${candidateTitle}" ${categoryMeta.language} film`]) {
+    const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&srlimit=5&format=json`;
+    const res = await fetchJson(searchUrl, { "User-Agent": WIKI_USER_AGENT });
+    if (res.ok && Array.isArray(res.data?.query?.search) && res.data.query.search.length) {
+      searchHits = res.data.query.search.map((h) => h.title);
+      break;
+    }
+    await sleep(180);
+  }
+  if (!searchHits.length) { wikiCache.set(cacheKey, null); return null; }
 
-    const titleKey = rawTitle.toLowerCase();
-    if (seenTitles.has(titleKey)) continue;
+  const detailUrl = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(searchHits.slice(0, 5).join("|"))}&prop=revisions|extracts|categories&rvprop=content&rvslots=main&rvsection=0&exintro=1&explaintext=1&exsentences=4&cllimit=25&redirects=1&format=json`;
+  const detailRes = await fetchJson(detailUrl, { "User-Agent": WIKI_USER_AGENT });
+  if (!detailRes.ok || !detailRes.data?.query?.pages) { wikiCache.set(cacheKey, null); return null; }
 
-    const snippetHtml = getCardSnippet(contentHtml, match.index, match[0].length);
-    const snippetText = decodeEntities(snippetHtml);
+  let best = null, bestScore = 0;
+  for (const page of Object.values(detailRes.data.query.pages)) {
+    if (!page || page.missing !== undefined || !page.title) continue;
+    const cleanPageTitle = page.title.replace(/\s*\([^)]*\)\s*$/g, "").trim();
+    const sim = titleSimilarity(candidateTitle, cleanPageTitle);
+    if (sim < 0.8) continue;
 
-    const cardImgMatch = snippetHtml.match(/<img[^>]+(?:data-src|data-lazy-src|src)=["']([^"']+)["']/i);
-    const listPoster = cardImgMatch && isValidImageUrl(cardImgMatch[1])
-      ? normalizeUrl(cardImgMatch[1])
-      : "";
+    const extract = String(page.extract || "").trim();
+    const cats = (page.categories || []).map((c) => String(c.title || "").toLowerCase()).join(" ");
+    if (/disambiguation/.test(cats) || /may refer to:/i.test(extract)) continue;
 
-    seen.add(parsedUrl.cleanUrl);
-    seenTitles.add(titleKey);
+    const wikitext = page.revisions?.[0]?.slots?.main?.["*"] || page.revisions?.[0]?.["*"] || "";
+    const infobox = extractInfoboxFilm(wikitext);
+    const looksLikeFilm = Boolean(infobox) || /\bfilms?\b/i.test(cats) || /\bis\s+an?\s+(?:upcoming\s+)?\d{4}\s+.*?\bfilm\b/i.test(extract);
+    if (!looksLikeFilm) continue;
 
-    movies.push({
-      title: rawTitle,
-      detailUrl: parsedUrl.cleanUrl,
-      category,
-      listPlatform: detectPlatform(snippetText),
-      listDate: detectDate(snippetText),
-      listPoster
+    const rawLang = infobox?.language ? cleanWikiValue(infobox.language).toLowerCase() : "";
+    const checkText = `${rawLang} ${extract.toLowerCase()} ${cats}`;
+    const targetMatch = categoryMeta.langTokens.some((tok) => new RegExp(`\\b${tok}\\b`, "i").test(rawLang || extract.toLowerCase()));
+    const otherLangConflict = rawLang
+      ? !categoryMeta.langTokens.some((tok) => rawLang.includes(tok)) &&
+        ALL_INDIAN_LANGS.some((l) => !categoryMeta.langTokens.includes(l) && rawLang.includes(l))
+      : !targetMatch &&
+        ALL_INDIAN_LANGS.some((l) => !categoryMeta.langTokens.includes(l) && new RegExp(`\\b${l}-language\\b`, "i").test(checkText));
+    if (otherLangConflict || (!targetMatch && categoryMeta.language !== "English")) continue;
+
+    const releasedStr = infobox?.released ? cleanWikiValue(infobox.released) : "";
+    const year = extractYear(releasedStr) || extractYear(page.title) || extractYear(extract);
+    if (year && (year < currentYear - 2 || year > currentYear + 1)) continue;
+
+    const score = sim + (infobox ? 0.3 : 0) + (targetMatch ? 0.2 : 0) + (year === currentYear ? 0.2 : 0);
+    if (score > bestScore) { bestScore = score; best = { page, cleanPageTitle, extract, infobox, cats, releasedStr }; }
+  }
+
+  if (!best) { wikiCache.set(cacheKey, null); return null; }
+
+  const poster = best.infobox?.image ? await fetchWikiPosterUrl(best.infobox.image) : "";
+  const director = best.infobox?.director ? cleanWikiValue(best.infobox.director).slice(0, 120) : "";
+  const cast = best.infobox?.starring ? cleanWikiValue(best.infobox.starring).split(",").map((s) => s.trim()).filter(Boolean).slice(0, 6).join(", ") : "";
+  const genre = (best.infobox?.genre ? cleanWikiValue(best.infobox.genre) : "") || extractGenres(`${best.extract} ${best.cats}`);
+  const result = {
+    title: best.cleanPageTitle,
+    detailUrl: `https://en.wikipedia.org/wiki/${encodeURIComponent(best.page.title.replace(/\s+/g, "_"))}`,
+    poster, director, cast, genre, description: shortenText(best.extract, 200), theatricalDate: best.releasedStr
+  };
+  wikiCache.set(cacheKey, result);
+  return result;
+}
+
+function buildTmdbRequest(endpoint, params = {}) {
+  const url = new URL(`https://api.themoviedb.org/3${endpoint}`);
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
+  }
+  const headers = { Accept: "application/json" };
+  if (TMDB_READ_TOKEN) headers.Authorization = `Bearer ${TMDB_READ_TOKEN}`;
+  else if (TMDB_API_KEY) url.searchParams.set("api_key", TMDB_API_KEY);
+  return { url: url.toString(), headers };
+}
+
+function normalizeProviderName(name = "") {
+  const n = String(name || "").trim();
+  if (/^disney\s*(?:\+|plus)\s*hotstar$/i.test(n)) return "Disney+ Hotstar";
+  if (/^jio\s*hotstar$/i.test(n)) return "JioHotstar";
+  if (/^amazon\s*prime\s*video$/i.test(n)) return "Amazon Prime Video";
+  return n;
+}
+
+async function getTmdbMovieDetail(movieId) {
+  if (tmdbDetailCache.has(movieId)) return tmdbDetailCache.get(movieId);
+  const req = buildTmdbRequest(`/movie/${movieId}`, { language: "en-US", append_to_response: "credits,watch/providers,release_dates" });
+  const res = await fetchJson(req.url, req.headers);
+  if (!res.ok || !res.data) return null;
+  const d = res.data;
+  const inProv = d["watch/providers"]?.results?.IN || {};
+  const streamList = [...(inProv.flatrate || []), ...(inProv.free || []), ...(inProv.ads || [])];
+  const rentList = inProv.rent || [];
+  let platform = "";
+  if (streamList.length) platform = normalizeProviderName(streamList[0].provider_name);
+  else if (rentList.length) platform = `${normalizeProviderName(rentList[0].provider_name)} (Rent)`;
+
+  const rdResults = d.release_dates?.results || [];
+  const inReleases = rdResults.find((r) => r.iso_3166_1 === "IN")?.release_dates || [];
+  const digitalIn = inReleases.find((x) => x.type === 4 && x.release_date);
+  let digitalDateIso = digitalIn ? String(digitalIn.release_date).slice(0, 10) : "";
+  if (!digitalDateIso) {
+    for (const country of rdResults) {
+      const dig = (country.release_dates || []).find((x) => x.type === 4 && x.release_date);
+      if (dig) { digitalDateIso = String(dig.release_date).slice(0, 10); break; }
+    }
+  }
+
+  const result = {
+    id: d.id, title: String(d.title || "").trim(), originalLanguage: String(d.original_language || "").toLowerCase(),
+    detailUrl: `https://www.themoviedb.org/movie/${d.id}`,
+    poster: d.poster_path ? `https://image.tmdb.org/t/p/w342${d.poster_path}` : "",
+    platform, digitalDateIso,
+    director: (d.credits?.crew || []).filter((c) => c.job === "Director").map((c) => c.name).slice(0, 2).join(", "),
+    cast: (d.credits?.cast || []).map((c) => c.name).filter(Boolean).slice(0, 6).join(", "),
+    genre: (d.genres || []).map((g) => g.name).filter(Boolean).slice(0, 3).join(", "),
+    description: shortenText(d.overview || "", 200)
+  };
+  tmdbDetailCache.set(movieId, result);
+  return result;
+}
+
+async function discoverTmdbForCategory(categoryKey, categoryMeta, weekWindow) {
+  if (!HAS_TMDB) return [];
+  const ids = new Set();
+  const req1 = buildTmdbRequest("/discover/movie", {
+    with_original_language: categoryMeta.tmdbLang, region: "IN", with_release_type: 4,
+    "release_date.gte": weekWindow.weekStart, "release_date.lte": weekWindow.weekEnd, sort_by: "popularity.desc", page: 1
+  });
+  const res1 = await fetchJson(req1.url, req1.headers);
+  if (res1.ok && Array.isArray(res1.data?.results)) for (const m of res1.data.results.slice(0, 15)) ids.add(m.id);
+
+  const req2 = buildTmdbRequest("/discover/movie", {
+    with_original_language: categoryMeta.tmdbLang, watch_region: "IN", with_watch_monetization_types: "flatrate|free|ads",
+    "primary_release_date.gte": weekWindow.recentTmdbCutoff, "primary_release_date.lte": weekWindow.weekEnd, sort_by: "primary_release_date.desc", page: 1
+  });
+  const res2 = await fetchJson(req2.url, req2.headers);
+  if (res2.ok && Array.isArray(res2.data?.results)) for (const m of res2.data.results.slice(0, 15)) ids.add(m.id);
+
+  const out = [];
+  for (const id of [...ids].slice(0, 18)) {
+    const det = await getTmdbMovieDetail(id);
+    if (!det || det.originalLanguage !== categoryMeta.tmdbLang) continue;
+    const inThisWeek = det.digitalDateIso >= weekWindow.weekStart && det.digitalDateIso <= weekWindow.weekEnd;
+    if (!det.platform && !inThisWeek) continue;
+    out.push(det);
+    await sleep(100);
+  }
+  console.log(`[${categoryKey}] TMDB discovered=${out.length}`);
+  return out;
+}
+
+async function searchTmdbMovie(title, categoryMeta, currentYear) {
+  if (!HAS_TMDB) return null;
+  let res = await fetchJson(...Object.values(buildTmdbRequest("/search/movie", { query: title, language: "en-US", include_adult: false, year: currentYear })));
+  let results = res.ok && Array.isArray(res.data?.results) ? res.data.results : [];
+  if (!results.length) {
+    res = await fetchJson(...Object.values(buildTmdbRequest("/search/movie", { query: title, language: "en-US", include_adult: false })));
+    results = res.ok && Array.isArray(res.data?.results) ? res.data.results : [];
+  }
+  let best = null, bestScore = 0;
+  for (const item of results) {
+    if (String(item.original_language || "").toLowerCase() !== categoryMeta.tmdbLang) continue;
+    const sim = titleSimilarity(title, item.title || item.original_title || "");
+    if (sim < 0.8) continue;
+    const yr = extractYear(item.release_date || "");
+    if (yr && (yr < currentYear - 2 || yr > currentYear + 1)) continue;
+    const score = sim + (yr === currentYear ? 0.2 : 0) + (item.poster_path ? 0.1 : 0);
+    if (score > bestScore) { bestScore = score; best = item; }
+  }
+  return best ? getTmdbMovieDetail(best.id) : null;
+}
+
+function isCleanCachedItem(item) {
+  if (!item || typeof item !== "object") return false;
+  if (isFilmibeat(item.detailUrl) || isFilmibeat(item.source) || isFilmibeat(item.title)) return false;
+  if (isBadTitle(item.title)) return false;
+  return true;
+}
+
+async function buildCategory(categoryKey, categoryMeta, weekWindow, prevCategoryList, prevWeekStart) {
+  const merged = new Map();
+  const upsert = (record) => {
+    if (!record || isBadTitle(record.title)) return;
+    const key = normalizeTitleKey(record.title);
+    if (!key) return;
+    const existing = merged.get(key);
+    if (!existing) { merged.set(key, record); return; }
+    if (!existing.poster && record.poster) existing.poster = record.poster;
+    if ((!existing.platform || existing.platform === "TBA") && record.platform && record.platform !== "TBA") existing.platform = record.platform;
+    if (!existing.releaseDateIso && record.releaseDateIso) {
+      existing.releaseDateIso = record.releaseDateIso; existing.releaseDate = record.releaseDate; existing.releaseStatus = record.releaseStatus;
+    }
+    if ((!existing.director || existing.director === "TBA") && record.director && record.director !== "TBA") existing.director = record.director;
+    if ((!existing.cast || existing.cast === "TBA") && record.cast && record.cast !== "TBA") existing.cast = record.cast;
+    if ((!existing.genre || existing.genre === "TBA") && record.genre && record.genre !== "TBA") existing.genre = record.genre;
+    if ((!existing.description || existing.description.length < 25) && record.description) existing.description = record.description;
+    if (record.verified) existing.verified = true;
+    if (existing.detailUrl.includes("news.google.com") && record.detailUrl && !record.detailUrl.includes("news.google.com")) existing.detailUrl = record.detailUrl;
+    existing.source = [...new Set([...String(existing.source).split(", "), ...String(record.source).split(", ")].filter(Boolean))].join(", ");
+  };
+
+  for (const t of await discoverTmdbForCategory(categoryKey, categoryMeta, weekWindow)) {
+    const dateIso = t.digitalDateIso || "";
+    upsert({
+      title: t.title, detailUrl: t.detailUrl, category: categoryKey, poster: t.poster,
+      platform: t.platform || "TBA", releaseDate: dateIso ? formatIsoToReadable(dateIso) : "This Week",
+      releaseDateIso: dateIso, releaseStatus: getReleaseStatus(dateIso, weekWindow),
+      director: t.director || "TBA", cast: t.cast || "TBA", genre: t.genre || "TBA",
+      description: t.description || "Weekly OTT release update.", source: "TMDB", verified: true
     });
   }
 
-  return movies.slice(0, 25);
-}
+  for (const cand of await discoverFromRss(categoryKey, categoryMeta, weekWindow)) {
+    const tmdb = await searchTmdbMovie(cand.title, categoryMeta, weekWindow.currentYear);
+    const wiki = (!tmdb || !tmdb.poster || !tmdb.director || !tmdb.genre) ? await lookupWikipedia(cand.title, categoryMeta, weekWindow.currentYear) : null;
+    if (wiki) await sleep(200);
+    const strongRss = Boolean(cand.platform && cand.dateIso) || cand.mentions >= 2;
+    if (!tmdb && !wiki && !strongRss) continue;
 
-function provideFallback(movie, existing = null) {
-  const cleanTitle = cleanMovieTitle(existing?.title || movie.title);
-  if (isBlockedTitle(cleanTitle)) return null;
+    const dateIso = cand.dateIso || tmdb?.digitalDateIso || "";
+    const sources = [];
+    if (tmdb) sources.push("TMDB");
+    if (wiki) sources.push("Wikipedia");
+    sources.push(cand.sourceName && !isFilmibeat(cand.sourceName) ? cand.sourceName : "Web News");
 
-  const poster = isValidImageUrl(movie.listPoster)
-    ? movie.listPoster
-    : (isValidImageUrl(existing?.poster) ? normalizeUrl(existing.poster) : "");
-
-  return {
-    title: cleanTitle,
-    detailUrl: movie.detailUrl,
-    category: movie.category,
-    poster,
-    platform: movie.listPlatform || existing?.platform || "TBA",
-    releaseDate: movie.listDate || existing?.releaseDate || "This Week",
-    director: existing?.director || "TBA",
-    cast: existing?.cast || "TBA",
-    description: existing?.description ? shortenDescription(existing.description) : "Weekly OTT release update."
-  };
-}
-
-async function enrichMovie(movie, prevList) {
-  const existing = prevList.find(
-    (p) =>
-      p.detailUrl === movie.detailUrl ||
-      cleanMovieTitle(p.title).toLowerCase() === movie.title.toLowerCase()
-  );
-
-  if (
-    existing &&
-    isValidImageUrl(existing.poster) &&
-    existing.platform &&
-    existing.platform !== "TBA" &&
-    existing.director &&
-    existing.director !== "TBA" &&
-    existing.cast &&
-    existing.cast !== "TBA" &&
-    existing.description &&
-    existing.description !== "Weekly OTT release update."
-  ) {
-    return {
-      title: cleanMovieTitle(existing.title),
-      detailUrl: movie.detailUrl,
-      category: movie.category,
-      poster: normalizeUrl(existing.poster),
-      platform: movie.listPlatform || existing.platform,
-      releaseDate: movie.listDate || existing.releaseDate || "This Week",
-      director: decodeEntities(existing.director),
-      cast: decodeEntities(existing.cast),
-      description: shortenDescription(existing.description)
-    };
+    upsert({
+      title: tmdb?.title || wiki?.title || cand.title,
+      detailUrl: tmdb?.detailUrl || wiki?.detailUrl || normalizeUrl(cand.sourceUrl),
+      category: categoryKey, poster: tmdb?.poster || wiki?.poster || "",
+      platform: cand.platform || tmdb?.platform || "TBA",
+      releaseDate: dateIso ? formatIsoToReadable(dateIso) : (cand.dateLabel || "This Week"),
+      releaseDateIso: dateIso, releaseStatus: getReleaseStatus(dateIso, weekWindow),
+      director: tmdb?.director || wiki?.director || "TBA",
+      cast: tmdb?.cast || wiki?.cast || "TBA",
+      genre: tmdb?.genre || wiki?.genre || cand.genres || "TBA",
+      description: shortenText(tmdb?.description || wiki?.description || cand.snippet || "OTT release update for this week.", 200),
+      source: [...new Set(sources)].join(", "),
+      verified: Boolean(tmdb || wiki)
+    });
   }
 
-  const { html, status, ok } = await fetchTextWithTimeout(movie.detailUrl);
-  if (!ok || !html) {
-    console.warn(`  skip/fallback ${movie.title} (HTTP ${status})`);
-    return provideFallback(movie, existing);
+  let list = [...merged.values()].sort((a, b) => {
+    const aThis = a.releaseDateIso >= weekWindow.weekStart && a.releaseDateIso <= weekWindow.weekEnd ? 1 : 0;
+    const bThis = b.releaseDateIso >= weekWindow.weekStart && b.releaseDateIso <= weekWindow.weekEnd ? 1 : 0;
+    if (aThis !== bThis) return bThis - aThis;
+    const aScore = (a.verified ? 4 : 0) + (a.poster ? 3 : 0) + (a.platform !== "TBA" ? 2 : 0) + (a.genre !== "TBA" ? 1 : 0);
+    const bScore = (b.verified ? 4 : 0) + (b.poster ? 3 : 0) + (b.platform !== "TBA" ? 2 : 0) + (b.genre !== "TBA" ? 1 : 0);
+    if (aScore !== bScore) return bScore - aScore;
+    return a.title.localeCompare(b.title);
+  });
+
+  if (!list.length && prevWeekStart === weekWindow.weekStart && prevCategoryList.length) {
+    console.warn(`[${categoryKey}] 0 live items; retaining ${prevCategoryList.length} clean same-week cached items.`);
+    list = prevCategoryList;
   }
 
-  const ld = parseMovieJsonLd(html);
-
-  const pageTitleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-  const pageTitle = pageTitleMatch ? decodeEntities(pageTitleMatch[1]) : "";
-  if (!ld.isMovie && pageTitle && /\b(?:box\s*office|top\s+listing|upcoming\s+movies|new\s+ott\s+release)\b/i.test(pageTitle)) {
-    return null;
-  }
-
-  if (isLanguageMismatch(ld.inLanguage, movie.category)) {
-    console.log(`  filtered wrong language (${ld.inLanguage}): ${movie.title}`);
-    return null;
-  }
-
-  const finalTitle = (ld.name && !isBlockedTitle(ld.name)) ? ld.name : cleanMovieTitle(movie.title);
-  if (isBlockedTitle(finalTitle)) return null;
-
-  const ogImgMatch = html.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
-  const posterImgMatch = html.match(/<img[^>]+class=["'][^"']*poster[^"']*["'][^>]+(?:data-src|src)=["']([^"']+)["']/i);
-  const poster =
-    (posterImgMatch && isValidImageUrl(posterImgMatch[1]) ? normalizeUrl(posterImgMatch[1]) : "") ||
-    (ogImgMatch && isValidImageUrl(ogImgMatch[1]) ? normalizeUrl(ogImgMatch[1]) : "") ||
-    ld.poster ||
-    movie.listPoster ||
-    (isValidImageUrl(existing?.poster) ? normalizeUrl(existing.poster) : "");
-
-  const ottMatch =
-    html.match(/(?:OTT Platform|Watch Movie Online|Streaming On|Available On)\s*:?\s*<\/(?:strong|b|span|td|div|th)>\s*(?:<[^>]+>)*\s*([^<\n]+)/i) ||
-    html.match(/(?:OTT Platform|Streaming On|Available On)\s*:\s*([^\n<]+)/i);
-  const rawOtt = ottMatch ? decodeEntities(ottMatch[1]) : "";
-
-  const descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
-  const rawMetaDesc = descMatch ? decodeEntities(descMatch[1]) : "";
-
-  const platform =
-    detectPlatform(rawOtt) ||
-    movie.listPlatform ||
-    detectPlatform(rawMetaDesc) ||
-    detectPlatform(ld.description || "") ||
-    (existing?.platform && existing.platform !== "TBA" ? existing.platform : "") ||
-    "TBA";
-
-  const dateMatch =
-    html.match(/(?:OTT Release Date|Streaming Date)\s*:?\s*<\/(?:strong|b|span|td|div|th)>\s*(?:<[^>]+>)*\s*([^<\n]+)/i) ||
-    html.match(/(?:OTT Release Date|Streaming Date)\s*:\s*([^\n<]+)/i) ||
-    html.match(/Release Date\s*:?\s*<\/(?:strong|b|span|td|div|th)>\s*(?:<[^>]+>)*\s*([^<\n]+)/i) ||
-    html.match(/Release Date\s*:\s*([^\n<]+)/i);
-  const detailDate = dateMatch ? decodeEntities(dateMatch[1]) : "";
-  const releaseDate = detailDate || movie.listDate || ld.releaseDate || existing?.releaseDate || "This Week";
-
-  const dirMatch =
-    html.match(/Director\s*:?\s*<\/(?:strong|b|span|td|div|th)>\s*(?:<[^>]+>)*\s*([^<\n]+)/i) ||
-    html.match(/Director\s*:\s*([^\n<]+)/i);
-  const director = ld.director || (dirMatch ? decodeEntities(dirMatch[1]) : "") || existing?.director || "TBA";
-
-  const castMatch =
-    html.match(/(?:Star Cast|Cast)\s*:?\s*<\/(?:strong|b|span|td|div|th)>\s*(?:<[^>]+>)*\s*([\s\S]*?)<\/(?:p|div|li|td|span)>/i) ||
-    html.match(/(?:Star Cast|Cast)\s*:\s*([^\n<]+)/i);
-  const htmlCast = castMatch ? decodeEntities(castMatch[1]).slice(0, 140) : "";
-  const cast = ld.cast || htmlCast || existing?.cast || "TBA";
-
-  const description = shortenDescription(rawMetaDesc || ld.description || existing?.description || "") || "Weekly OTT release update.";
-
-  return {
-    title: finalTitle,
-    detailUrl: movie.detailUrl,
-    category: movie.category,
-    poster,
-    platform,
-    releaseDate,
-    director,
-    cast,
-    description
-  };
+  console.log(`[${categoryKey}] SAVED=${list.length} (verified=${list.filter((x) => x.verified).length}, posters=${list.filter((x) => x.poster).length})`);
+  return list.slice(0, MAX_MOVIES_PER_CATEGORY);
 }
 
 async function main() {
-  let previous = { categories: {} };
+  const weekWindow = getWeekWindow();
+  console.log(`OTT Sync Window (IST): ${weekWindow.weekStart} to ${weekWindow.weekEnd} | Today=${weekWindow.todayIso}`);
+  console.log(`TMDB Mode: ${HAS_TMDB ? "ENABLED" : "DISABLED (using RSS + Wikipedia verification)"}`);
+
+  let previous = { weekStart: "", categories: {} };
   try {
-    previous = JSON.parse(fs.readFileSync(OUT_FILE, "utf8"));
+    const parsed = JSON.parse(fs.readFileSync(OUT_FILE, "utf8"));
+    if (parsed && typeof parsed === "object") previous = parsed;
   } catch {}
 
   const nextCategories = {};
-
-  for (const [cat, url] of Object.entries(SOURCES)) {
-    const rawPrev = Array.isArray(previous.categories?.[cat]) ? previous.categories[cat] : [];
-    const prevList = rawPrev.filter((item) => isValidCachedEntry(item, cat));
-
-    const scrapedList = await fetchCategory(cat, url);
-    console.log(`${cat}: found ${scrapedList.length} valid movie candidates (cached clean: ${prevList.length})`);
-
-    if (!scrapedList.length) {
-      nextCategories[cat] = prevList;
-      continue;
-    }
-
-    const enrichedList = [];
-    const seenFinalTitles = new Set();
-
-    for (const movie of scrapedList) {
-      const record = await enrichMovie(movie, prevList);
-      if (record) {
-        const key = record.title.toLowerCase();
-        if (!seenFinalTitles.has(key)) {
-          seenFinalTitles.add(key);
-          enrichedList.push(record);
-        }
-      }
-      await sleep(180);
-    }
-
-    nextCategories[cat] = enrichedList;
-    console.log(`${cat}: saved ${enrichedList.length} movies`);
+  for (const [key, meta] of Object.entries(CATEGORIES)) {
+    const rawPrev = Array.isArray(previous.categories?.[key]) ? previous.categories[key] : [];
+    nextCategories[key] = await buildCategory(key, meta, weekWindow, rawPrev.filter(isCleanCachedItem), previous.weekStart || "");
   }
 
   const output = {
     updatedAt: new Date().toISOString(),
-    source: "Filmibeat Weekly OTT Releases",
+    weekStart: weekWindow.weekStart,
+    weekEnd: weekWindow.weekEnd,
+    source: HAS_TMDB ? "Multi-Source Web News + TMDB + Wikipedia" : "Multi-Source Web News + Wikipedia",
     categories: nextCategories
   };
 
+  fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
   fs.writeFileSync(OUT_FILE, JSON.stringify(output, null, 2) + "\n", "utf8");
-  console.log("Saved ott-releases.json successfully.");
+  console.log("Saved ott-releases.json successfully (Filmibeat-free).");
 }
 
 main().catch((err) => {

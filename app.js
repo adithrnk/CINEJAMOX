@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.3.8";
+  const APP_BUILD_VERSION = "4.4.0";
   const SYNC_SUPPRESS_MS = 85;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -50,7 +50,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.3.8 Pro is Live! First 15 stickers load instantaneously on startup and the remaining 130 burst-preload in the background with scroll-priority acceleration.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.4.0 Pro is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -4819,6 +4819,97 @@
     `;
   }
 
+
+  // ---------- New OTT Releases Hub Engine (v4.4.0 Pro — Auto-Updated via ott-releases.json) ----------
+  const ottState = {
+    activeCat: "mollywood",
+    data: null,
+    loading: false
+  };
+
+  async function fetchOttReleases(forceRefresh = false) {
+    if (ottState.loading) return;
+    if (ottState.data && !forceRefresh) {
+      renderOttMovies();
+      return;
+    }
+    ottState.loading = true;
+    const grid = $("ottMoviesGrid");
+    const lbl = $("ottUpdatedLabel");
+    if (lbl) lbl.textContent = "Loading latest OTT releases...";
+    if (grid && !ottState.data) {
+      grid.innerHTML = `<div class="ott-empty-state">Fetching latest weekly OTT releases...</div>`;
+    }
+
+    try {
+      const res = await fetch(`ott-releases.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const json = await res.json();
+      ottState.data = json;
+      renderOttMovies();
+    } catch (err) {
+      if (lbl) lbl.textContent = "Could not load ott-releases.json";
+      if (grid) {
+        grid.innerHTML = `<div class="ott-empty-state">OTT feed is not loaded yet. Run the <strong>Update OTT Releases</strong> workflow once in GitHub Actions to populate live Filmibeat data.</div>`;
+      }
+    } finally {
+      ottState.loading = false;
+    }
+  }
+
+  function renderOttMovies() {
+    const grid = $("ottMoviesGrid");
+    const lbl = $("ottUpdatedLabel");
+    if (!grid) return;
+
+    const payload = ottState.data || {};
+    const cats = payload.categories || {};
+    const list = Array.isArray(cats[ottState.activeCat]) ? cats[ottState.activeCat] : [];
+
+    if (lbl) {
+      const updated = payload.updatedAt ? new Date(payload.updatedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Ready";
+      lbl.textContent = `Updated: ${updated} • ${list.length} release(s)`;
+    }
+
+    if (!list.length) {
+      grid.innerHTML = `<div class="ott-empty-state">No OTT releases listed in <strong>${escapeHtml(ottState.activeCat.toUpperCase())}</strong> right now. Tap <strong>Refresh</strong> or check back after the next automatic update.</div>`;
+      return;
+    }
+
+    grid.innerHTML = "";
+    const frag = document.createDocumentFragment();
+    list.forEach((m) => {
+      const card = document.createElement("article");
+      card.className = "ott-movie-card";
+      const poster = m.poster || "assets/icon.svg";
+      const platform = m.platform || "OTT";
+      const releaseDate = m.releaseDate || "This Week";
+      const director = m.director || "TBA";
+      const cast = m.cast || "TBA";
+      const desc = m.description || "Weekly OTT release update.";
+
+      card.innerHTML = `
+        <div class="ott-poster-wrap">
+          <img src="${escapeHtml(poster)}" alt="${escapeHtml(m.title || "Movie Poster")}" class="ott-poster-img" loading="lazy" referrerpolicy="no-referrer" onerror="this.src='assets/icon.svg'" />
+        </div>
+        <div class="ott-movie-info">
+          <div class="ott-movie-title">${escapeHtml(m.title || "Untitled Movie")}</div>
+          <div class="ott-badges-row">
+            <span class="ott-platform-pill">${escapeHtml(platform)}</span>
+            <span class="ott-date-pill">${escapeHtml(releaseDate)}</span>
+          </div>
+          <p class="ott-movie-desc">${escapeHtml(desc)}</p>
+          <div class="ott-credits-box">
+            <div><strong>Director:</strong> ${escapeHtml(director)}</div>
+            <div><strong>Cast:</strong> ${escapeHtml(cast)}</div>
+          </div>
+        </div>
+      `;
+      frag.appendChild(card);
+    });
+    grid.appendChild(frag);
+  }
+
   // ---------- Notifications Bell ----------
   function pushNotification(text) {
     state.notifications.unshift({
@@ -6091,6 +6182,30 @@
       $("aiChatInput").value = "";
       askAiAssistant(q);
     };
+
+    // New OTT Releases Modal
+    if ($("newOttBtn")) $("newOttBtn").onclick = () => {
+      $("newOttModal")?.classList.remove("hidden");
+      fetchOttReleases(false);
+    };
+
+    if ($("newOttModal")) $("newOttModal").onclick = (e) => {
+      if (e.target === $("newOttModal")) $("newOttModal").classList.add("hidden");
+    };
+
+    if ($("ottRefreshBtn")) $("ottRefreshBtn").onclick = () => {
+      fetchOttReleases(true);
+      showToast("Refreshing latest OTT releases...");
+    };
+
+    document.querySelectorAll(".ott-cat-tab").forEach((tab) => {
+      tab.onclick = () => {
+        document.querySelectorAll(".ott-cat-tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        ottState.activeCat = tab.dataset.ottCat || "mollywood";
+        renderOttMovies();
+      };
+    });
 
     // Notifications Modal
     if ($("allowBrowserNotifBtn")) $("allowBrowserNotifBtn").onclick = () => requestBrowserNotificationPermission();

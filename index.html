@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4.3.8" />
+  <link rel="stylesheet" href="styles.css?v=4.4.0" />
 
   <!-- Instant Pre-Paint Maintenance Gate (Prevents App/Splash Flash on Refresh) -->
   <script>
@@ -179,6 +179,13 @@
           </span>
           <span class="nav-tool-label">Updates</span>
           <span id="notifBadge" class="notif-badge">1</span>
+        </button>
+
+        <button id="newOttBtn" class="nav-tool-btn" title="New OTT Releases (Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood, Hollywood)" aria-label="New OTT Releases">
+          <span class="nav-tool-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><polygon points="10 7.5 15 10 10 12.5 10 7.5" fill="currentColor" stroke="none"/></svg>
+          </span>
+          <span class="nav-tool-label">New OTT</span>
         </button>
 
         <button id="settingsModalBtn" class="nav-tool-btn" title="Settings, Contact BOSS & Logout" aria-label="Settings">
@@ -653,6 +660,38 @@
     </div>
   </div>
 
+  <!-- New OTT Releases Modal (6 Industries — Auto-Updated via ott-releases.json) -->
+  <div id="newOttModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="New OTT Releases">
+    <div class="modal-card ott-modal-card">
+      <div class="modal-header">
+        <div>
+          <span class="brand-mini">WEEKLY OTT TRACKER</span>
+          <h2>New OTT Releases</h2>
+        </div>
+        <button type="button" class="icon-btn close-modal" data-close="newOttModal" aria-label="Close">
+          <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="ott-toolbar">
+        <div id="ottCategoryTabs" class="ott-cat-tabs" role="tablist">
+          <button type="button" class="ott-cat-tab active" data-ott-cat="mollywood">Mollywood</button>
+          <button type="button" class="ott-cat-tab" data-ott-cat="kollywood">Kollywood</button>
+          <button type="button" class="ott-cat-tab" data-ott-cat="bollywood">Bollywood</button>
+          <button type="button" class="ott-cat-tab" data-ott-cat="tollywood">Tollywood</button>
+          <button type="button" class="ott-cat-tab" data-ott-cat="sandalwood">Sandalwood</button>
+          <button type="button" class="ott-cat-tab" data-ott-cat="hollywood">Hollywood</button>
+        </div>
+        <div class="ott-meta-row">
+          <span id="ottUpdatedLabel" class="muted-text">Loading latest OTT updates...</span>
+          <button type="button" id="ottRefreshBtn" class="btn btn-ghost btn-xs">Refresh</button>
+        </div>
+      </div>
+
+      <div id="ottMoviesGrid" class="ott-movies-grid"></div>
+    </div>
+  </div>
+
   <!-- Notifications Bell Modal -->
   <div id="notifModal" class="modal-overlay hidden">
     <div class="modal-card">
@@ -810,7 +849,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span id="appInfoVersionBadge" class="count-badge">v4.3.8 Pro</span>
+            <span id="appInfoVersionBadge" class="count-badge">v4.4.0 Pro</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -860,8 +899,8 @@
     <div class="modal-card update-popup-card">
       <div class="modal-header">
         <div>
-          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.3.8</span>
-          <h2 id="updatePopupTitle">CINEJAMOX v4.3.8 Pro is Live!</h2>
+          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.4.0</span>
+          <h2 id="updatePopupTitle">CINEJAMOX v4.4.0 Pro is Live!</h2>
         </div>
         <button type="button" class="icon-btn close-modal" data-close="newUpdatePopupModal" aria-label="Close">
           <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -886,7 +925,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
-  <script src="config.js?v=4.3.8" defer></script>
-  <script src="app.js?v=4.3.8" defer></script>
+  <script src="config.js?v=4.4.0" defer></script>
+  <script src="app.js?v=4.4.0" defer></script>
 </body>
 </html>

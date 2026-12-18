@@ -5099,3 +5099,200 @@ body.is-tablet.is-landscape .source-tabs {
   max-width: 100% !important;
   min-width: 0 !important;
 }
+
+
+/* =========================================================
+   v4.4.0 PRO — NEW OTT RELEASES HUB (6 INDUSTRIES)
+   ========================================================= */
+.ott-modal-card {
+  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  max-height: 88vh;
+}
+
+.ott-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ott-cat-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  padding-bottom: 2px;
+}
+
+.ott-cat-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ott-cat-tab {
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-muted);
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.ott-cat-tab:hover {
+  color: #ffffff;
+  border-color: var(--border-strong);
+}
+
+.ott-cat-tab.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.ott-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ott-movies-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 12px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
+.ott-movie-card {
+  display: flex;
+  gap: 11px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.ott-movie-card:hover {
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.075);
+}
+
+.ott-poster-wrap {
+  width: 92px;
+  min-width: 92px;
+  height: 134px;
+  border-radius: 9px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.ott-poster-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ott-movie-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ott-movie-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.25;
+}
+
+.ott-badges-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ott-platform-pill {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #ffffff;
+  background: var(--accent);
+  padding: 2px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.03em;
+}
+
+.ott-date-pill {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #fde047;
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.ott-movie-desc {
+  font-size: 0.75rem;
+  color: #d1d5db;
+  line-height: 1.38;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ott-credits-box {
+  margin-top: auto;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.71rem;
+  color: var(--text-muted);
+}
+
+.ott-credits-box strong {
+  color: #e5e7eb;
+}
+
+.ott-empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 28px 14px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+  .ott-movies-grid {
+    grid-template-columns: 1fr;
+  }
+  .ott-poster-wrap {
+    width: 82px;
+    min-width: 82px;
+    height: 120px;
+  }
+}

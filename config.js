@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.3.8 Pro)
+ * CINEJAMOX Configuration File (v4.4.0 Pro)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -8,19 +8,19 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.3.8",
+  version: "4.4.0",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.3.8",
-    title: "Two-Stage Priority Sticker Turbo Engine (Instant First 15 + Zero-Delay Scroll Burst)",
-    highlights: "Upgraded the 145 Bubu Dudu animated sticker engine: the first 15 stickers preload with highest priority for instant 0ms opening, followed immediately by an accelerated 10-worker background burst + scroll-viewport priority boost for stickers 16–145 so scrolling never stalls.",
+    version: "4.4.0",
+    title: "New OTT Releases Hub (6 Industries) + Auto-Updating GitHub Actions Engine",
+    highlights: "Added a dedicated 'New OTT' button in the top bar for all users to browse weekly OTT movie releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood, and Hollywood—complete with posters, OTT platforms, release dates, director, cast, and short descriptions.",
     details: [
-      "Instant First 15 Stickers (Phase 1): stickers/1.webp–15.webp preload immediately on startup with high priority so the sticker tray opens with zero wait.",
-      "Zero-Delay Scroll Burst (Phase 2): Remaining 130 stickers (16.webp–145.webp) preload automatically in a 10-worker background pool into persistent Cache-First storage (cinejamox-stickers-v1), and scrolling boosts visible + upcoming tiles to the front of the queue.",
-      "Zero Connection Choking & Zero Missing Tiles: Eliminated the 145-simultaneous-request bottleneck on mobile networks; tiles never delete on hiccups and auto-retry cleanly."
+      "New OTT Panel for All Viewers: Clean in-app OTT tracker with 6 industry tabs (Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood, Hollywood)—opens directly inside CINEJAMOX without redirecting to external sites.",
+      "100% Automatic Weekly/Daily Updates: Powered by GitHub Actions (.github/workflows/update-ott.yml + scripts/fetch-ott.mjs) that automatically refreshes ott-releases.json with safe fallback protection.",
+      "Zero-Latency Stickers & Sync Retained: Keeps the v4.3.8 two-stage 145 Bubu Dudu sticker engine, 0ms Drive pause sync, iPad zero-scroll lock, and Android Anti-Lag Lite Mode."
     ]
   },
 

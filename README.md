@@ -4,7 +4,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.3.8_Pro-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.4.0_Pro-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -32,7 +32,10 @@
 
 ---
 
-## 🛠️ Latest Fixes in v4.3.8 Pro
+## 🛠️ Latest Fixes in v4.4.0 Pro
+
+- **New OTT Releases Hub (All Users — 6 Industries):** Added a dedicated **New OTT** button in the top bar for all users featuring **Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood, and Hollywood** tabs with movie posters, OTT platform badges, release dates, director, cast, and short descriptions—all rendered natively inside CINEJAMOX.
+- **100% Automatic GitHub Actions OTT Updater:** Included `.github/workflows/update-ott.yml` and zero-dependency `scripts/fetch-ott.mjs` that automatically refreshes `ott-releases.json` daily from Filmibeat with safe fallback protection (no manual uploads required).
 
 - **Two-Stage Priority + Scroll-Burst 145 Stickers Engine (`1.webp`–`145.webp`):** Preloads the first 15 stickers immediately on startup with high priority for instant `0ms` opening, then automatically burst-preloads the remaining 130 stickers (`16.webp`–`145.webp`) via a 10–12 worker pool into persistent Cache-First storage (`cinejamox-stickers-v1`). Scrolling dynamically boosts visible & upcoming tiles to the front of the queue with zero connection choking and zero missing tiles.
 - **Smooth 60fps Sticker Container (`content-visibility: auto`):** Optimized rendering efficiency for all 145 animated `.webp` tiles across iPhone, iPad, Android, and Desktop without UI lag.
@@ -44,7 +47,7 @@
 
 ---
 
-## 🚀 What's New in v4.3.8 Pro
+## 🚀 What's New in v4.4.0 Pro
 
 ### ⚡ Ultra-Low-Latency Sync Engine
 - **120 ms Polling & 180 ms Drift Tolerance:** Play, Pause, Forward, Backward, and Seek actions reflect cleanly across all room viewers with Firebase server-clock offset compensation.

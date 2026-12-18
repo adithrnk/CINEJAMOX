@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.1";
+  const APP_BUILD_VERSION = "4.5.2";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -51,7 +51,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.1 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.2 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -1550,6 +1550,7 @@
       if (hasNew) {
         renderNotifications();
       checkAutoReleaseBroadcast();
+      showSplashUpdateBanner(APP_BUILD_VERSION, "Fixed splash enter click, banner alignment, and update popup.");
       }
     };
 
@@ -3810,7 +3811,7 @@
     });
   }
 
-  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.5.1) ----------
+  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.5.2) ----------
   const STICKER_PRIORITY_COUNT = 10;
   const stickerState = {
     urls: [],
@@ -4839,7 +4840,7 @@
   }
 
 
-  // ---------- New OTT Releases Hub Engine (v4.5.1 — Live TMDB + ott-releases.json) ----------
+  // ---------- New OTT Releases Hub Engine (v4.5.2 — Live TMDB + ott-releases.json) ----------
   const ottState = {
     activeCat: "mollywood",
     data: null,
@@ -5419,12 +5420,7 @@
       }
       unlockRemoteAudioPlayback();
       playCinematicIntroSound();
-      `;
-          if ($("updatePopupTitle")) $("updatePopupTitle").textContent = pr.title;
-          if ($("updatePopupDesc")) $("updatePopupDesc").textContent = pr.highlights;
-          setTimeout(() => upModal.classList.remove("hidden"), 450);
-        }
-      }
+
       // Trigger Notification & Mic permission directly inside user click gesture (required by Chrome/Android/Desktop)
       // Non-blocking so splash screen never stalls, and asks ONLY ONCE until logout/clear data.
       requestEntryPermissionsOnGesture();
@@ -7202,14 +7198,14 @@
 
   // ---------- JAMOX AI Auto-Broadcast on GitHub Deploy ----------
   
-  function ensureSplashUpdateBannerStyles() {
+    function ensureSplashUpdateBannerStyles() {
     if (document.getElementById("cjxSplashUpdateStyle")) return;
     const style = document.createElement("style");
     style.id = "cjxSplashUpdateStyle";
     style.textContent = `
       .splash-update-banner {
         position: fixed;
-        top: 14px;
+        top: max(12px, env(safe-area-inset-top));
         left: 50%;
         transform: translateX(-50%);
         width: min(94vw, 760px);
@@ -7217,14 +7213,14 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
-        padding: 10px 16px;
+        gap: 10px;
+        padding: 9px 14px;
         border-radius: 999px;
-        background: rgba(18, 18, 28, 0.94);
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+        background: rgba(16, 18, 28, 0.96);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
         color: #f9fafb;
-        font-size: 0.84rem;
+        font-size: 0.82rem;
         font-weight: 600;
         backdrop-filter: blur(10px);
       }
@@ -7240,7 +7236,7 @@
         border: none;
         background: var(--accent, #e50914);
         color: #fff;
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 700;
         cursor: pointer;
       }
@@ -7265,8 +7261,10 @@
         e.stopPropagation();
         const sp = $("splashScreen");
         if (sp) {
+          sp.style.pointerEvents = "none";
           sp.classList.add("fade-out");
-          setTimeout(() => sp.classList.add("hidden"), 250);
+          bar.remove();
+          setTimeout(() => sp.classList.add("hidden"), 200);
         }
         $("notifModal")?.classList.remove("hidden");
         renderNotifications();

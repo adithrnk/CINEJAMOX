@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.1)
+ * CINEJAMOX Configuration File (v4.5.2)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,13 +10,13 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.1",
+  version: "4.5.2",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.1",
+    version: "4.5.2",
     title: "Merry Christmas Banner Fix",
     highlights: "Removed the Santa sleigh SVG from Merry Christmas banner and moved update notice to splash screen.",
     details: [

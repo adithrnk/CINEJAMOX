@@ -4,7 +4,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.4.4_Pro-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.4.6_Pro-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -32,7 +32,18 @@
 
 ---
 
-## 🛠️ Latest Fixes in v4.4.4 Pro
+## 🛠️ Latest Fixes in v4.4.6 Pro
+
+- **Synced Room Tab Switching (All Viewers):** When any member in a room clicks a source tab (`YouTube`, `Google Drive`, `Local`, `Terabox`, `JioHotstar`, or `MX Player`), every other member in the room automatically switches to that exact tab in real time (respecting **Host Lock** if enabled by BOSS). Background playback heartbeats remain isolated so they never hijack tabs unexpectedly.
+
+## 🛠️ Previous Fixes in v4.4.5 Pro
+
+- **YouTube Tab Lock (No Jump to Google Drive):** Background playback heartbeats no longer force-switch the active tab from YouTube to Google Drive. Remote Drive media is cached quietly until you explicitly open the Drive tab or receive an explicit `load` command.
+- **Tighter Instant Sync Latency:** Lowered native HTML5 pause/seek snap thresholds (`0.12s` on pause, `0.22s` on play/seek) for faster Pause, Forward, and Backward reflection across all room devices.
+- **Google Drive Native Stream Stability:** Sped up automatic failover across Drive API v3 (`alt=media`), `acknowledgeAbuse=true`, and `drive.usercontent.google.com` direct streams (`5.5s` watchdog).
+- **Enhanced Voice Clarity & Echo Reduction:** Added a `2.8 kHz` vocal presence boost, `120 Hz` high-pass rumble cut, and `6.5 kHz` hiss cut on Web Audio DSP alongside native hardware AEC/NS/AGC.
+
+## 🛠️ Previous Fixes in v4.4.4 Pro
 
 - **Strict Native HTML5 Google Drive Player (No `/preview` Iframe):** Removed all automatic `/preview` embed iframe fallbacks so shared ("Anyone with the link") Google Drive MP4 videos play strictly inside the native HTML5 `<video>` player via Drive API v3 (`alt=media`) with `drive.usercontent.google.com` direct stream fallback.
 - **WebRTC Microphone, Active Noise & Echo Cancellation Fix:** Cleaned up `getUserMedia` constraints (`echoCancellation`, `noiseSuppression`, `autoGainControl`), bypassed Web Audio `createMediaStreamDestination` routing on Apple devices (iOS/iPadOS/Mac Safari) for clean native hardware AEC/NS, and enforced `sendrecv` transceiver renegotiation so room audio connects reliably across all devices.

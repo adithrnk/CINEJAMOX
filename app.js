@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.4.4";
+  const APP_BUILD_VERSION = "4.4.6";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -376,6 +376,7 @@
     lastClockText: "",
     renderedChatIds: [],
     lastForceReloadAt: 0,
+    lastActiveSourceAt: 0,
     complaints: loadLS("cjx_complaints", []),
     seenBroadcastIds: loadLS("cjx_seen_broadcasts", []),
     complaintScreenshotData: "", 
@@ -2063,6 +2064,15 @@
         state.messages = [];
         renderChat();
       }
+      if (ctrl.activeSource && ctrl.activeSourceAt && ctrl.activeSourceAt > (state.lastActiveSourceAt || 0)) {
+        state.lastActiveSourceAt = ctrl.activeSourceAt;
+        if (ctrl.activeSourceBy !== state.clientId && Date.now() - Number(ctrl.activeSourceAt) < 15000) {
+          if (state.activeSource !== ctrl.activeSource) {
+            activateSourceTabUI(ctrl.activeSource);
+            showToast(`Switched room to ${String(ctrl.activeSource).toUpperCase()}`);
+          }
+        }
+      }
       if (ctrl.forceReloadAt && ctrl.forceReloadAt > (state.lastForceReloadAt || 0)) {
         state.lastForceReloadAt = ctrl.forceReloadAt;
         if (!state.user.isBoss && Date.now() - ctrl.forceReloadAt < 15000) {
@@ -2166,6 +2176,13 @@
       }
       if (packet.data.muteAll && state.micActive && !state.user.isBoss) toggleMic(false);
       if (packet.data.clearChat) { state.messages = []; renderChat(); }
+      if (packet.data.activeSource && packet.data.activeSourceAt && packet.data.activeSourceAt > (state.lastActiveSourceAt || 0)) {
+        state.lastActiveSourceAt = packet.data.activeSourceAt;
+        if (packet.data.activeSource !== state.activeSource) {
+          activateSourceTabUI(packet.data.activeSource);
+          showToast(`Switched room to ${String(packet.data.activeSource).toUpperCase()}`);
+        }
+      }
     } else if (packet.type === "roomDisbanded") {
       detachFirebaseRoomListeners();
       resetLocalRoomStageAndData();
@@ -2897,12 +2914,12 @@
                 localVid.src = gdriveUrls[idx + 1];
                 localVid.load();
                 startHtml5Playback();
-                state.gdriveWatchdogTimer = setTimeout(retryNextDirectStream, 9000);
+                state.gdriveWatchdogTimer = setTimeout(retryNextDirectStream, 5500);
               } else {
                 showToast("Drive native stream failed. Ensure file is MP4, 'Anyone with the link', & Drive API restrictions are 'None'.");
               }
             };
-            state.gdriveWatchdogTimer = setTimeout(retryNextDirectStream, 9000);
+            state.gdriveWatchdogTimer = setTimeout(retryNextDirectStream, 5500);
           }
         }
       }
@@ -3269,8 +3286,27 @@
       state.currentMedia.source !== incomingMedia.source
     );
 
+    // NEVER let background heartbeat packets hijack the user's active tab (e.g. jumping YouTube -> Google Drive)
+    if (packet.isHeartbeat && mediaMismatch) {
+      if (incomingMedia && incomingMedia.source) {
+        state.tabMediaStates[incomingMedia.source] = {
+          media: { ...incomingMedia, time: targetTime, playing: isPlayingState },
+          embedSyncState: { ...state.embedSyncState, baseTime: targetTime, playing: isPlayingState }
+        };
+      }
+      return;
+    }
+
     if (packet.action === "load" || mediaMismatch) {
       if (incomingMedia) {
+        // Keep YouTube as the default opening tab; only auto-switch on explicit "load" action
+        if (packet.action !== "load" && state.activeSource !== incomingMedia.source) {
+          state.tabMediaStates[incomingMedia.source] = {
+            media: { ...incomingMedia, time: targetTime, playing: isPlayingState },
+            embedSyncState: { ...state.embedSyncState, baseTime: targetTime, playing: isPlayingState }
+          };
+          return;
+        }
         if (incomingMedia.source === "local" && !state.localObjectUrl) {
           state.pendingLocalSync = {
             title: incomingMedia.title,
@@ -3376,23 +3412,23 @@
       const v = $("localVideoPlayer");
       if (!v) return false;
       if (!play) {
-        // Pause IMMEDIATELY first (0ms delay) before any timestamp adjustment
+        // Pause IMMEDIATELY (0ms delay) and snap timestamp tightly
         v.pause();
         if (typeof time === "number" && time >= 0) {
           const diff = Math.abs(time - (v.currentTime || 0));
-          if (forceSeek || diff > 0.35) {
+          if (forceSeek || diff > 0.12) {
             try { v.currentTime = time; } catch {}
           }
         }
       } else {
         if (typeof time === "number" && time >= 0) {
           const diff = time - (v.currentTime || 0);
-          if (forceSeek || Math.abs(diff) > 0.45) {
+          if (forceSeek || Math.abs(diff) > 0.22) {
             v.playbackRate = 1.0;
             try { v.currentTime = time; } catch {}
-          } else if (Math.abs(diff) > 0.14) {
-            v.playbackRate = diff > 0 ? 1.08 : 0.92;
-            setTimeout(() => { try { v.playbackRate = 1.0; } catch {} }, 850);
+          } else if (Math.abs(diff) > 0.1) {
+            v.playbackRate = diff > 0 ? 1.12 : 0.88;
+            setTimeout(() => { try { v.playbackRate = 1.0; } catch {} }, 600);
           }
         }
         v.play().catch(() => {
@@ -4347,24 +4383,31 @@
               const source = ctx.createMediaStreamSource(rawStream);
               const highpass = ctx.createBiquadFilter();
               highpass.type = "highpass";
-              highpass.frequency.value = 100;
+              highpass.frequency.value = 120;
               highpass.Q.value = 0.7;
+
+              const presence = ctx.createBiquadFilter();
+              presence.type = "peaking";
+              presence.frequency.value = 2800;
+              presence.gain.value = 3.5;
+              presence.Q.value = 1.0;
 
               const lowpass = ctx.createBiquadFilter();
               lowpass.type = "lowpass";
-              lowpass.frequency.value = 7000;
+              lowpass.frequency.value = 6500;
               lowpass.Q.value = 0.7;
 
               const compressor = ctx.createDynamicsCompressor();
-              compressor.threshold.value = -24;
-              compressor.knee.value = 20;
-              compressor.ratio.value = 4;
-              compressor.attack.value = 0.005;
-              compressor.release.value = 0.15;
+              compressor.threshold.value = -22;
+              compressor.knee.value = 18;
+              compressor.ratio.value = 4.5;
+              compressor.attack.value = 0.004;
+              compressor.release.value = 0.14;
 
               const dest = ctx.createMediaStreamDestination();
               source.connect(highpass);
-              highpass.connect(lowpass);
+              highpass.connect(presence);
+              presence.connect(lowpass);
               lowpass.connect(compressor);
               compressor.connect(dest);
 
@@ -5593,10 +5636,22 @@
       showToast("Shareable room link copied!");
     };
 
-    // Source Tabs (Isolated per-tab input drafts + NetMirror portal support)
+    // Source Tabs (Synced across all room members — respecting Host Lock)
     document.querySelectorAll(".source-tab").forEach((tab) => {
       tab.onclick = () => {
-        activateSourceTabUI(tab.dataset.source);
+        const targetSrc = tab.dataset.source;
+        if (!targetSrc) return;
+        activateSourceTabUI(targetSrc);
+        if (canControlPlayback()) {
+          broadcastEvent({
+            type: "control",
+            data: {
+              activeSource: targetSrc,
+              activeSourceAt: Date.now(),
+              activeSourceBy: state.clientId
+            }
+          });
+        }
       };
     });
 

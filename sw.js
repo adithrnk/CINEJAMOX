@@ -1,11 +1,11 @@
 /* =========================================================
-   CINEJAMOX — Ultra-Fast 2G / Low-Network Service Worker (v4.4.5.1)
+   CINEJAMOX — Ultra-Fast 2G / Low-Network Service Worker (v4.5.1)
    - Core Shell: Stale-While-Revalidate (0ms instant open on 2G / 90% data used)
    - All 145 Stickers: Persistent Cache-First (cinejamox-stickers-v1)
    - OTT Releases JSON: Fast Network-First (1.8s timeout) + Cache fallback
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.4.5.1";
+const CACHE_NAME = "cinejamox-cache-v4.5.1";
 const STICKER_CACHE_NAME = "cinejamox-stickers-v1";
 const CORE_ASSETS = [
   "./",

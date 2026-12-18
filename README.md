@@ -53,9 +53,7 @@
 
 | Version | Fixed Issues |
 | :--- | :--- |
-| **v
-
-v4.5.1** | Removed Google Drive & Terabox tabs; renamed Local (3GB) to **Cinema Room**; restored clean splash screen (no broken image) and original **Merry Christmas** banner; kept YouTube API & New OTT intact. |
+| **v4.5.1** | Removed Google Drive & Terabox tabs; renamed Local (3GB) to **Cinema Room**; restored clean splash screen (no broken image) and original **Merry Christmas** banner; kept YouTube API & New OTT intact. |
 
 ## 🛠️ Tech Stack
 

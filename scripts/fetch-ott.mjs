@@ -40,8 +40,8 @@ function normalizeUrl(url = "") {
 function detectPlatformText(t = "") {
   const platforms = [
     "Netflix", "Amazon Prime Video", "JioCinema", "Disney+ Hotstar", "Hotstar",
-    "MX Player", "SonyLIV", "ZEE5", "Aha", "Sun NXT", "JioCinema", "Apple TV+", "Lionsgate",
-    "MX Player", "Paisa Vasuli", "Simply South", "HR OTT", "CTV Win", "Mubi", "BookMyShow Stream"
+    "MX Player", "SonyLIV", "ZEE5", "Aha", "Sun NXT", "Apple TV+", "Lionsgate",
+    "Paisa Vasuli", "Simply South", "HR OTT", "CTV Win", "Mubi", "BookMyShow Stream"
   ];
   for (const p of platforms) {
     if (new RegExp(p, "i").test(t)) return p;
@@ -53,6 +53,7 @@ async function fetchCategory(category, url) {
     const res = await fetch(url, { headers: HEADERS });
     if (!res.ok) return [];
     const html = await res.text();
+    // Improved regex to capture Filmibeat list items accurately
     const matches = [...html.matchAll(/<li[^>]*class="m-l-10"[^>]*>[\s\S]*?<\/li>/gi)];
     return matches.map(m => {
       const card = m[0];
@@ -62,6 +63,7 @@ async function fetchCategory(category, url) {
       return { title, detailUrl, category };
     });
   } catch (err) {
+    console.error(`Error fetching ${category}:`, err);
     return [];
   }
 }
@@ -83,22 +85,30 @@ async function enrichMovie(movie, prevList) {
     const cast = castMatch ? decodeEntities(castMatch[1]).replace(/<[^>]+>/g, "").trim() : "TBA";
     const descMatch = html.match(/<meta[^>]+name="description"[^>]+content="([^"]+)"/i);
     const desc = descMatch ? decodeEntities(descMatch[1]) : "Newly released OTT Movie Details.";
-    return { ...movie, poster, ott, director, cast, desc };
+    return { ...movie, poster, ott, director, cast, desc, lastSync: Date.now() };
   } catch (err) {
     return { ...movie, poster: "", ott: [], director: "TBA", cast: "TBA", desc: "TBA", lastSync: Date.now() };
   }
 }
 
 async function main() {
-  let previous = [];
+  let previous = { categories: {} };
   try {
-    previous = JSON.parse(fs.readFileSync(OUT_FILE, "utf8"));
-  } catch (err) {}
+    const content = fs.readFileSync(OUT_FILE, "utf8");
+    previous = JSON.parse(content);
+  } catch (err) {
+    console.log("No previous data found, starting fresh.");
+  }
 
   const nextCategories = {};
   for (const [cat, url] of Object.entries(SOURCES)) {
     const prevList = Array.isArray(previous.categories?.[cat]) ? previous.categories[cat] : [];
-    nextCategories[cat] = await fetchCategory(cat, url, prevList);
+    const scrapedList = await fetchCategory(cat, url);
+    const enrichedList = [];
+    for (const movie of scrapedList) {
+      enrichedList.push(await enrichMovie(movie, prevList));
+    }
+    nextCategories[cat] = enrichedList;
   }
 
   const output = {
@@ -107,8 +117,13 @@ async function main() {
     categories: nextCategories
   };
 
-  fs.writeFileSync(OUT_FILE, JSON.stringify(output, null, 2) + "\n", "utf8");
-  console.log("Saved ott-releases.json successfully.");
+  try {
+    fs.writeFileSync(OUT_FILE, JSON.stringify(output, null, 2) + "\n", "utf8");
+    console.log("Saved ott-releases.json successfully.");
+  } catch (err) {
+    console.error("Failed to write output:", err);
+    process.exit(1);
+  }
 }
 
 main().catch((err) => {

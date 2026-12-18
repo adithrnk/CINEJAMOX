@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.2";
+  const APP_BUILD_VERSION = "4.5.3";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -51,7 +51,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.2 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.3 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -1550,7 +1550,6 @@
       if (hasNew) {
         renderNotifications();
       checkAutoReleaseBroadcast();
-      showSplashUpdateBanner(APP_BUILD_VERSION, "Fixed splash enter click, banner alignment, and update popup.");
       }
     };
 
@@ -3811,7 +3810,7 @@
     });
   }
 
-  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.5.2) ----------
+  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.5.3) ----------
   const STICKER_PRIORITY_COUNT = 10;
   const stickerState = {
     urls: [],
@@ -4840,7 +4839,7 @@
   }
 
 
-  // ---------- New OTT Releases Hub Engine (v4.5.2 — Live TMDB + ott-releases.json) ----------
+  // ---------- New OTT Releases Hub Engine (v4.5.3 — Live TMDB + ott-releases.json) ----------
   const ottState = {
     activeCat: "mollywood",
     data: null,
@@ -7198,84 +7197,79 @@
 
   // ---------- JAMOX AI Auto-Broadcast on GitHub Deploy ----------
   
-    function ensureSplashUpdateBannerStyles() {
+      function ensureSplashUpdateBannerStyles() {
     if (document.getElementById("cjxSplashUpdateStyle")) return;
     const style = document.createElement("style");
     style.id = "cjxSplashUpdateStyle";
     style.textContent = `
       .splash-update-banner {
         position: fixed;
-        top: max(12px, env(safe-area-inset-top));
+        top: max(14px, env(safe-area-inset-top));
         left: 50%;
         transform: translateX(-50%);
-        width: min(94vw, 760px);
+        max-width: min(92vw, 460px);
         z-index: 10001;
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 9px 14px;
+        justify-content: center;
+        padding: 8px 18px;
         border-radius: 999px;
-        background: rgba(16, 18, 28, 0.96);
-        border: 1px solid rgba(255, 255, 255, 0.22);
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+        background: rgba(16, 18, 28, 0.94);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
         color: #f9fafb;
-        font-size: 0.82rem;
+        font-size: 0.84rem;
         font-weight: 600;
+        letter-spacing: 0.01em;
         backdrop-filter: blur(10px);
+        pointer-events: none;
       }
       .splash-update-banner-text {
+        white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .splash-update-banner-btn {
-        flex-shrink: 0;
-        padding: 5px 12px;
-        border-radius: 999px;
-        border: none;
-        background: var(--accent, #e50914);
-        color: #fff;
-        font-size: 0.76rem;
-        font-weight: 700;
-        cursor: pointer;
       }
     `;
     document.head.appendChild(style);
   }
 
-  function showSplashUpdateBanner(version, highlights) {
+  function hasSeenVersionBanner(version) {
+    try {
+      const seenVer = localStorage.getItem("cjx_seen_splash_ver");
+      if (seenVer === String(version)) return true;
+      const ipKey = state.clientIp && state.clientIp !== "Detecting..." ? `cjx_seen_ver_${version}_ip_${state.clientIp}` : null;
+      if (ipKey && localStorage.getItem(ipKey) === "1") return true;
+    } catch {}
+    return false;
+  }
+
+  function markVersionBannerSeen(version) {
+    try {
+      localStorage.setItem("cjx_seen_splash_ver", String(version));
+      if (state.clientIp && state.clientIp !== "Detecting...") {
+        localStorage.setItem(`cjx_seen_ver_${version}_ip_${state.clientIp}`, "1");
+      }
+    } catch {}
+  }
+
+  function showSplashUpdateBanner(version) {
     const splash = $("splashScreen");
     if (!splash || splash.classList.contains("hidden")) return;
+    if (hasSeenVersionBanner(version)) return;
+    markVersionBannerSeen(version);
     ensureSplashUpdateBannerStyles();
     let bar = document.getElementById("cjxSplashUpdateBanner");
     if (!bar) {
       bar = document.createElement("div");
       bar.id = "cjxSplashUpdateBanner";
       bar.className = "splash-update-banner";
-      bar.innerHTML = `
-        <span class="splash-update-banner-text"></span>
-        <button type="button" class="splash-update-banner-btn">Check Bell</button>
-      `;
-      bar.querySelector("button").onclick = (e) => {
-        e.stopPropagation();
-        const sp = $("splashScreen");
-        if (sp) {
-          sp.style.pointerEvents = "none";
-          sp.classList.add("fade-out");
-          bar.remove();
-          setTimeout(() => sp.classList.add("hidden"), 200);
-        }
-        $("notifModal")?.classList.remove("hidden");
-        renderNotifications();
-      };
+      bar.innerHTML = `<span class="splash-update-banner-text"></span>`;
       splash.appendChild(bar);
     }
-    const shortDesc = highlights ? ` — ${highlights}` : "";
-    bar.querySelector(".splash-update-banner-text").textContent = `New version v${version} is available${shortDesc} • Check Updates Bell`;
+    bar.querySelector(".splash-update-banner-text").textContent = `New version v${version} is available`;
   }
 
-  function checkAutoReleaseBroadcast() {
+    function checkAutoReleaseBroadcast() {
     try {
       const rel = CFG.releaseUpdate;
       if (!rel || !rel.version) return;
@@ -7296,9 +7290,9 @@
           saveLS("cjx_notifs", state.notifications);
           renderNotifications();
         }
+        // Show minimal one-time banner ONLY on first visit after a new update release
+        showSplashUpdateBanner(rel.version);
       }
-      // Show minimal top bar banner ONLY on the splash screen
-      showSplashUpdateBanner(rel.version, rel.highlights || "Removed Christmas sleigh SVG from Merry Christmas banner.");
     } catch {}
   }
 

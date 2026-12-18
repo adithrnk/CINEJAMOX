@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.3)
+ * CINEJAMOX Configuration File (v4.5.4)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,17 +10,18 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.3",
+  version: "4.5.4",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.3",
-    title: "One-Time Update Banner Fix",
-    highlights: "Minimal one-time update banner on first visit after release; hidden on subsequent refreshes.",
+    version: "4.5.4",
+    title: "Cinema Room Live P2P Movie Streaming",
+    highlights: "Stream local movies directly to everyone in the room (no file needed on their device) with shared Play, Pause, Seek, -10s & +10s controls.",
     details: [
-      "Removed the Santa sleigh SVG beside Merry Christmas and aligned the banner text."
+      "Direct WebRTC P2P local movie streaming in Cinema Room — everyone watches live without needing the file on their phone.",
+      "Shared remote playback controls: everyone in the room can Play, Pause, Forward (+10s), Backward (-10s), and Seek."
     ]
   },
 
@@ -62,7 +63,9 @@ window.CINEJAMOX_CONFIG = {
   rtcConfig: {
     iceServers: [
       { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:stun1.l.google.com:19302" }
+      { urls: "stun:stun1.l.google.com:19302" },
+      { urls: "stun:stun2.l.google.com:19302" },
+      { urls: "stun:stun3.l.google.com:19302" }
     ]
   }
 };

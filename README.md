@@ -4,7 +4,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.3.7_Pro-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.3.8_Pro-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -32,9 +32,9 @@
 
 ---
 
-## 🛠️ Latest Fixes in v4.3.7 Pro
+## 🛠️ Latest Fixes in v4.3.8 Pro
 
-- **Exact `1.webp`–`145.webp` Zero-Latency Stickers Engine:** Directly loads `stickers/1.webp` through `stickers/145.webp` in exact order with zero prefix probing, zero tile deletion on slow networks, automatic retry, an 8-worker unified startup preloader (no GitHub Pages throttling), and a persistent Cache-First Service Worker store (`cinejamox-stickers-v1`).
+- **Two-Stage Priority + Scroll-Burst 145 Stickers Engine (`1.webp`–`145.webp`):** Preloads the first 15 stickers immediately on startup with high priority for instant `0ms` opening, then automatically burst-preloads the remaining 130 stickers (`16.webp`–`145.webp`) via a 10–12 worker pool into persistent Cache-First storage (`cinejamox-stickers-v1`). Scrolling dynamically boosts visible & upcoming tiles to the front of the queue with zero connection choking and zero missing tiles.
 - **Smooth 60fps Sticker Container (`content-visibility: auto`):** Optimized rendering efficiency for all 145 animated `.webp` tiles across iPhone, iPad, Android, and Desktop without UI lag.
 - **Professional Sticker Emblem & Compact Fullscreen Stickers:** Replaced the emoji-face icon with a neutral peeled-corner SVG sticker emblem (matching the mic button) in both Live Chat and Fullscreen, and added unobtrusive `30px × 30px` floating animated stickers during Fullscreen playback.
 - **Clean YouTube Startup on Refresh:** Locked the opening screen to YouTube on page load/refresh so stale remote Google Drive states never hijack the home tab or trigger unwanted startup popups.
@@ -44,7 +44,7 @@
 
 ---
 
-## 🚀 What's New in v4.3.7 Pro
+## 🚀 What's New in v4.3.8 Pro
 
 ### ⚡ Ultra-Low-Latency Sync Engine
 - **120 ms Polling & 180 ms Drift Tolerance:** Play, Pause, Forward, Backward, and Seek actions reflect cleanly across all room viewers with Firebase server-clock offset compensation.

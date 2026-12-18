@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.3.7 Pro)
+ * CINEJAMOX Configuration File (v4.3.8 Pro)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -8,19 +8,19 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.3.7",
+  version: "4.3.8",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.3.7",
-    title: "Exact 1.webp–145.webp Instant Sticker Engine (Zero Missing / Zero Delay)",
-    highlights: "Locked sticker loading directly to stickers/1.webp through stickers/145.webp (removed v1 probing and auto-deletion on slow networks) with an 8-worker unified preload queue and persistent Cache-First storage so all 145 stickers open immediately.",
+    version: "4.3.8",
+    title: "Two-Stage Priority Sticker Turbo Engine (Instant First 15 + Zero-Delay Scroll Burst)",
+    highlights: "Upgraded the 145 Bubu Dudu animated sticker engine: the first 15 stickers preload with highest priority for instant 0ms opening, followed immediately by an accelerated 10-worker background burst + scroll-viewport priority boost for stickers 16–145 so scrolling never stalls.",
     details: [
-      "Exact 1.webp–145.webp Direct Loading: Eliminated prefix probing (no v1/gif guessing) — loads stickers/1.webp to stickers/145.webp directly in exact order.",
-      "Zero Deleted or Missing Stickers: Removed aggressive tile deletion on network hiccups; added automatic retry so all 145 stickers always stay intact.",
-      "Unified Startup Preloader + Persistent Cache: 8-worker background queue warms the persistent Service Worker cache (cinejamox-stickers-v1) without triggering GitHub Pages throttling, delivering 0ms instant open in Chat & Fullscreen."
+      "Instant First 15 Stickers (Phase 1): stickers/1.webp–15.webp preload immediately on startup with high priority so the sticker tray opens with zero wait.",
+      "Zero-Delay Scroll Burst (Phase 2): Remaining 130 stickers (16.webp–145.webp) preload automatically in a 10-worker background pool into persistent Cache-First storage (cinejamox-stickers-v1), and scrolling boosts visible + upcoming tiles to the front of the queue.",
+      "Zero Connection Choking & Zero Missing Tiles: Eliminated the 145-simultaneous-request bottleneck on mobile networks; tiles never delete on hiccups and auto-retry cleanly."
     ]
   },
 

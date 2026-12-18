@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.3.7";
+  const APP_BUILD_VERSION = "4.3.8";
   const SYNC_SUPPRESS_MS = 85;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -50,7 +50,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.3.7 Pro is Live! All 145 animated Bubu Dudu stickers (1.webp–145.webp) preload immediately with zero missing tiles and instant opening.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.3.8 Pro is Live! First 15 stickers load instantaneously on startup and the remaining 130 burst-preload in the background with scroll-priority acceleration.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -3842,11 +3842,17 @@
     });
   }
 
-  // ---------- Exact 1.webp–145.webp Zero-Latency Sticker Engine (v4.3.7 Pro) ----------
+  // ---------- Two-Stage Priority + Scroll-Burst 145 Sticker Turbo Engine (v4.3.8 Pro) ----------
+  const STICKER_PRIORITY_COUNT = 15;
   const stickerState = {
     urls: [],
     loadedSet: new Set(),
-    preloadStarted: false
+    inFlightSet: new Set(),
+    priorityQueue: [],
+    queuedSet: new Set(),
+    workersRunning: false,
+    preloadStarted: false,
+    scrollBurstTriggered: false
   };
 
   function getExactStickerUrls() {
@@ -3868,9 +3874,11 @@
     return list;
   }
 
-  function warmSingleStickerUrl(url, attempt = 0) {
+  function warmSingleStickerUrl(url, attempt = 0, highPriority = false) {
     if (stickerState.loadedSet.has(url)) return Promise.resolve(true);
-    return fetch(url, { cache: "force-cache" })
+    const fetchOpts = { cache: "force-cache" };
+    if (highPriority) fetchOpts.priority = "high";
+    return fetch(url, fetchOpts)
       .then((res) => {
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.arrayBuffer();
@@ -3881,8 +3889,8 @@
       })
       .catch(() => {
         if (attempt < 3) {
-          return new Promise((r) => setTimeout(r, 300 * (attempt + 1))).then(() =>
-            warmSingleStickerUrl(url, attempt + 1)
+          return new Promise((r) => setTimeout(r, 250 * (attempt + 1))).then(() =>
+            warmSingleStickerUrl(url, attempt + 1, highPriority)
           );
         }
         return false;
@@ -3898,6 +3906,7 @@
     img.onload = () => {
       stickerState.loadedSet.add(url);
       img.classList.add("is-loaded");
+      btn.classList.add("is-ready");
     };
     img.onerror = () => {
       // NEVER delete the sticker tile on temporary network error; retry cleanly
@@ -3905,14 +3914,100 @@
         retries += 1;
         setTimeout(() => {
           img.src = url + "?retry=" + retries;
-        }, 400 * retries);
+        }, 350 * retries);
       }
     };
     img.src = url;
     if (img.complete && img.naturalWidth > 0) {
       stickerState.loadedSet.add(url);
       img.classList.add("is-loaded");
+      btn.classList.add("is-ready");
     }
+  }
+
+  function revealStickerIndexInAllGrids(idx, url) {
+    document.querySelectorAll(`button.sticker-tile-btn[data-sticker-idx="${idx}"]`).forEach((btn) => {
+      attachTileImage(btn, url);
+    });
+  }
+
+  function enqueueStickerIndices(indices, front = false) {
+    const urls = getExactStickerUrls();
+    const list = front ? [...indices].reverse() : indices;
+    list.forEach((idx) => {
+      if (idx < 0 || idx >= urls.length) return;
+      const url = urls[idx];
+      if (stickerState.loadedSet.has(url) || stickerState.inFlightSet.has(idx)) return;
+      if (front) {
+        const existingPos = stickerState.priorityQueue.indexOf(idx);
+        if (existingPos !== -1) stickerState.priorityQueue.splice(existingPos, 1);
+        stickerState.priorityQueue.unshift(idx);
+        stickerState.queuedSet.add(idx);
+      } else if (!stickerState.queuedSet.has(idx)) {
+        stickerState.priorityQueue.push(idx);
+        stickerState.queuedSet.add(idx);
+      }
+    });
+    pumpStickerWorkers();
+  }
+
+  function pumpStickerWorkers() {
+    if (stickerState.workersRunning) return;
+    stickerState.workersRunning = true;
+    const urls = getExactStickerUrls();
+    const concurrency = stickerState.scrollBurstTriggered ? 12 : 10;
+
+    const runWorker = async () => {
+      while (stickerState.priorityQueue.length > 0) {
+        const idx = stickerState.priorityQueue.shift();
+        stickerState.queuedSet.delete(idx);
+        const url = urls[idx];
+        if (!url || stickerState.loadedSet.has(url) || stickerState.inFlightSet.has(idx)) continue;
+        stickerState.inFlightSet.add(idx);
+        const ok = await warmSingleStickerUrl(url, 0, idx < STICKER_PRIORITY_COUNT);
+        stickerState.inFlightSet.delete(idx);
+        if (ok) {
+          revealStickerIndexInAllGrids(idx, url);
+        }
+      }
+    };
+
+    Promise.all(Array.from({ length: concurrency }, runWorker)).finally(() => {
+      stickerState.workersRunning = false;
+      if (stickerState.priorityQueue.length > 0) {
+        pumpStickerWorkers();
+      }
+    });
+  }
+
+  function boostVisibleStickersOnScroll(grid) {
+    if (!grid) return;
+    stickerState.scrollBurstTriggered = true;
+    const urls = getExactStickerUrls();
+    const gridRect = grid.getBoundingClientRect();
+    const visibleSoon = [];
+    const remaining = [];
+
+    grid.querySelectorAll("button.sticker-tile-btn").forEach((btn) => {
+      const idx = Number(btn.dataset.stickerIdx);
+      const url = urls[idx];
+      if (!url) return;
+      if (stickerState.loadedSet.has(url)) {
+        const img = btn.querySelector("img");
+        if (img && !img.classList.contains("is-loaded")) attachTileImage(btn, url);
+        return;
+      }
+      const r = btn.getBoundingClientRect();
+      // Prioritize stickers currently in view or within 420px below the scroll viewport
+      if (r.bottom >= gridRect.top - 120 && r.top <= gridRect.bottom + 420) {
+        visibleSoon.push(idx);
+      } else {
+        remaining.push(idx);
+      }
+    });
+
+    if (visibleSoon.length) enqueueStickerIndices(visibleSoon, true);
+    if (remaining.length) enqueueStickerIndices(remaining, false);
   }
 
   function buildStickerGridDOM(gridId, onPickCloseId) {
@@ -3921,12 +4016,13 @@
     const urls = getExactStickerUrls();
 
     if (grid.dataset.loaded === "1") {
-      // Retry any tile that hasn't finished displaying yet when picker is reopened
+      // Attach any newly cached tiles immediately when reopening
       grid.querySelectorAll("button.sticker-tile-btn").forEach((btn) => {
         const idx = Number(btn.dataset.stickerIdx);
+        const url = urls[idx];
         const img = btn.querySelector("img");
-        if (img && !img.classList.contains("is-loaded") && urls[idx]) {
-          attachTileImage(btn, urls[idx]);
+        if (url && stickerState.loadedSet.has(url) && img && !img.classList.contains("is-loaded")) {
+          attachTileImage(btn, url);
         }
       });
       return;
@@ -3947,8 +4043,8 @@
       img.decoding = "async";
       btn.appendChild(img);
 
-      // If already warmed in cache, attach immediately so it paints in 0ms
-      if (stickerState.loadedSet.has(url)) {
+      // Paint immediately if already in cache or inside the first 15 priority set
+      if (stickerState.loadedSet.has(url) || idx < STICKER_PRIORITY_COUNT) {
         attachTileImage(btn, url);
       }
 
@@ -3962,6 +4058,16 @@
 
     grid.appendChild(frag);
     grid.dataset.loaded = "1";
+
+    // On scroll: immediately promote visible/upcoming stickers to front & burst-load all remaining 130
+    let scrollRaf = 0;
+    grid.addEventListener("scroll", () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        boostVisibleStickersOnScroll(grid);
+      });
+    }, { passive: true });
   }
 
   async function preloadAllStickersInBackground() {
@@ -3969,39 +4075,36 @@
     stickerState.preloadStarted = true;
 
     const urls = getExactStickerUrls();
-    // Mount all 145 tiles in DOM immediately (0ms structure) without flooding 145 unthrottled requests
     buildStickerGridDOM("stickerGrid", "stickerPickerPopover");
 
-    // Unified 8-worker queue: warms Cache-First Service Worker + browser HTTP cache smoothly
-    // with ZERO GitHub Pages throttling and ZERO duplicate requests, then reveals each tile instantly
-    let cursor = 0;
-    const concurrency = 8;
-    const workers = Array.from({ length: concurrency }, async () => {
-      while (cursor < urls.length) {
-        const idx = cursor++;
-        const url = urls[idx];
-        await warmSingleStickerUrl(url);
-        document.querySelectorAll(`button.sticker-tile-btn[data-sticker-idx="${idx}"]`).forEach((btn) => {
-          attachTileImage(btn, url);
-        });
-      }
-    });
-    await Promise.all(workers);
+    // PHASE 1: Load first 15 stickers IMMEDIATELY at highest priority so opening the tray is 0ms instant
+    const firstBatch = [];
+    for (let i = 0; i < Math.min(STICKER_PRIORITY_COUNT, urls.length); i++) {
+      firstBatch.push(i);
+    }
+    await Promise.all(
+      firstBatch.map(async (idx) => {
+        const u = urls[idx];
+        const ok = await warmSingleStickerUrl(u, 0, true);
+        if (ok) revealStickerIndexInAllGrids(idx, u);
+      })
+    );
+
+    // PHASE 2: Immediately burst-preload all remaining 130 stickers (16..145) in background into Cache-First SW
+    const restIndices = [];
+    for (let i = STICKER_PRIORITY_COUNT; i < urls.length; i++) {
+      restIndices.push(i);
+    }
+    enqueueStickerIndices(restIndices, false);
   }
 
   function populateStickerGrid(gridId, onPickCloseId) {
     buildStickerGridDOM(gridId, onPickCloseId);
-    const urls = getExactStickerUrls();
     const grid = $(gridId);
     if (!grid) return;
-    // Ensure any tiles still waiting in the background queue also attach immediately if user opens early
-    grid.querySelectorAll("button.sticker-tile-btn").forEach((btn) => {
-      const idx = Number(btn.dataset.stickerIdx);
-      const img = btn.querySelector("img");
-      if (img && !img.getAttribute("src") && urls[idx]) {
-        attachTileImage(btn, urls[idx]);
-      }
-    });
+    // Promote currently visible + next viewport stickers immediately on open,
+    // without flooding all 130 off-screen <img> tags simultaneously
+    boostVisibleStickersOnScroll(grid);
   }
 
   function toggleChatStickerPicker(forceOpen) {

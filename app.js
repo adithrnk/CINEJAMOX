@@ -297,7 +297,7 @@
     xmasTree: `<svg class="festive-svg tree-svg" viewBox="0 0 36 36" aria-hidden="true"><polygon points="18,3 20,8 25,8 21,11 22.5,16 18,13 13.5,16 15,11 11,8 16,8" fill="#fbbf24"/><polygon points="18,9 9,20 27,20" fill="#16a34a"/><polygon points="18,15 7,27 29,27" fill="#15803d"/><rect x="15.5" y="27" width="5" height="5" rx="1" fill="#92400e"/><circle cx="15" cy="18" r="1.2" fill="#ef4444"/><circle cx="21" cy="22" r="1.2" fill="#fbbf24"/><circle cx="13" cy="24" r="1.2" fill="#38bdf8"/></svg>`,
     bossCrown: `<svg class="boss-crown-svg" viewBox="0 0 32 22" aria-hidden="true"><defs><linearGradient id="cjxGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><path d="M3 18L1 6l7.5 5L16 2l7.5 9L31 6l-2 12H3z" fill="url(#cjxGoldGrad)" stroke="#fef9c3" stroke-width="1.1" stroke-linejoin="round"/><rect x="3" y="18" width="26" height="3" rx="1.5" fill="#fbbf24"/></svg>`,
     santaCap: `<svg class="santa-cap-svg" viewBox="0 0 32 24" aria-hidden="true"><path d="M4 17 C6 6, 20 2, 28 9 L24 16 L4 18 Z" fill="#e50914"/><circle cx="28.5" cy="9.5" r="2.7" fill="#ffffff"/><rect x="3" y="15.5" width="22" height="4.2" rx="2.1" fill="#ffffff"/></svg>`,
-    santaSleigh: `<svg class="festive-svg sleigh-svg" viewBox="0 0 88 28" width="64" height="20" aria-hidden="true"><rect x="14" y="6" width="8" height="8" rx="1.2" fill="#fbbf24"/><line x1="18" y1="6" x2="18" y2="14" stroke="#e50914" stroke-width="1.3"/><rect x="23" y="8" width="6.5" height="6" rx="1" fill="#38bdf8"/><circle cx="32" cy="8.5" r="2.8" fill="#ffd7ba"/><path d="M28.5 7 L35.5 7 L32 1.5 Z" fill="#e50914"/><circle cx="32" cy="1.5" r="1" fill="#ffffff"/><path d="M8 14.5 L42 14.5 C45.5 14.5 49 11.5 50.5 9 L48 8.2 C46.5 10.5 44.5 12.2 42 12.2 L10 12.2 Z" fill="#e50914"/><path d="M6.5 20.5 L45 20.5 C49.5 20.5 52.2 17.5 53 14.8" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round"/><line x1="15" y1="14.5" x2="15" y2="20.5" stroke="#fde047" stroke-width="1.5"/><line x1="35" y1="14.5" x2="35" y2="20.5" stroke="#fde047" stroke-width="1.5"/><path d="M38 11.5 Q56 13.5 68 11.5" fill="none" stroke="#fde68a" stroke-width="1" stroke-dasharray="2,2"/><ellipse cx="75" cy="15" rx="7.5" ry="3.8" fill="#b45309"/><path d="M80 13.5 L84 8.5 L87 8.5 L85.5 12.8 Z" fill="#b45309"/><circle cx="87.3" cy="9.2" r="1" fill="#ef4444"/><path d="M83 8.5 L81.5 4.2 M84 8.5 L85 5" stroke="#fde68a" stroke-width="1.1" stroke-linecap="round"/><line x1="70" y1="17.5" x2="67.5" y2="23.5" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/><line x1="79" y1="17.5" x2="82" y2="23.5" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/></svg>`
+    santaSleigh: `<svg class="festive-svg sleigh-svg" viewBox="0 0 88 28" width="104" height="32" style="width:104px;height:32px;flex-shrink:0;" aria-hidden="true"><rect x="14" y="6" width="8" height="8" rx="1.2" fill="#fbbf24"/><line x1="18" y1="6" x2="18" y2="14" stroke="#e50914" stroke-width="1.3"/><rect x="23" y="8" width="6.5" height="6" rx="1" fill="#38bdf8"/><circle cx="32" cy="8.5" r="2.8" fill="#ffd7ba"/><path d="M28.5 7 L35.5 7 L32 1.5 Z" fill="#e50914"/><circle cx="32" cy="1.5" r="1" fill="#ffffff"/><path d="M8 14.5 L42 14.5 C45.5 14.5 49 11.5 50.5 9 L48 8.2 C46.5 10.5 44.5 12.2 42 12.2 L10 12.2 Z" fill="#e50914"/><path d="M6.5 20.5 L45 20.5 C49.5 20.5 52.2 17.5 53 14.8" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round"/><line x1="15" y1="14.5" x2="15" y2="20.5" stroke="#fde047" stroke-width="1.5"/><line x1="35" y1="14.5" x2="35" y2="20.5" stroke="#fde047" stroke-width="1.5"/><path d="M38 11.5 Q56 13.5 68 11.5" fill="none" stroke="#fde68a" stroke-width="1" stroke-dasharray="2,2"/><ellipse cx="75" cy="15" rx="7.5" ry="3.8" fill="#b45309"/><path d="M80 13.5 L84 8.5 L87 8.5 L85.5 12.8 Z" fill="#b45309"/><circle cx="87.3" cy="9.2" r="1" fill="#ef4444"/><path d="M83 8.5 L81.5 4.2 M84 8.5 L85 5" stroke="#fde68a" stroke-width="1.1" stroke-linecap="round"/><line x1="70" y1="17.5" x2="67.5" y2="23.5" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/><line x1="79" y1="17.5" x2="82" y2="23.5" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/></svg>`
   };
 
   // ---------- Application State ----------
@@ -5418,6 +5418,17 @@
       }
       unlockRemoteAudioPlayback();
       playCinematicIntroSound();
+      if (state.pendingReleasePopup) {
+        const pr = state.pendingReleasePopup;
+        state.pendingReleasePopup = null;
+        const upModal = $("newUpdatePopupModal");
+        if (upModal) {
+          if ($("updatePopupVerBadge")) $("updatePopupVerBadge").textContent = `NEW UPDATE v${pr.version}`;
+          if ($("updatePopupTitle")) $("updatePopupTitle").textContent = pr.title;
+          if ($("updatePopupDesc")) $("updatePopupDesc").textContent = pr.highlights;
+          setTimeout(() => upModal.classList.remove("hidden"), 450);
+        }
+      }
       // Trigger Notification & Mic permission directly inside user click gesture (required by Chrome/Android/Desktop)
       // Non-blocking so splash screen never stalls, and asks ONLY ONCE until logout/clear data.
       requestEntryPermissionsOnGesture();
@@ -6582,13 +6593,13 @@
     const m = now.getMonth(); // 11 = Dec, 0 = Jan
     const d = now.getDate();
 
-    // Dec 1–25: "Merry Christmas" with Santa sleigh & gifts at the end
+    // Dec 1–25: "Merry Christmas" with Santa sleigh & gifts right next to text (no Santa head, no version label)
     if (m === 11 && d <= 25) {
       return {
         mode: "christmas",
         text: "Merry Christmas",
         yearTag: "",
-        iconsHtml: ICONS.santaHead,
+        iconsHtml: "",
         endIconsHtml: ICONS.santaSleigh || ""
       };
     }
@@ -6602,8 +6613,7 @@
         endIconsHtml: ""
       };
     }
-    // Jan 1 (after Dec 31 midnight 12:00 AM until Jan 1 11:59 PM):
-    // 2026 waving "Bye" -> Golden Shimmer "Happy New Year 2027" + 6s Background Fireworks
+    // Jan 1: 2026 waving "Bye" -> Golden Shimmer "Happy New Year 2027" + 6s Fireworks
     if (m === 0 && d === 1) {
       return {
         mode: "happynewyear",
@@ -6613,7 +6623,7 @@
         endIconsHtml: ""
       };
     }
-    // Jan 2 00:00 onwards: Completely remove seasonal banner/tag
+    // Jan 2+: Completely remove seasonal banner
     return null;
   }
 
@@ -6801,9 +6811,7 @@
       else topbar.appendChild(banner);
     }
 
-    const liveVersion = String(CFG.version || APP_BUILD_VERSION || "4.5.0").replace(/^v/i, "");
-    const versionLabel = `v${liveVersion}`;
-    const seasonKey = `${info.mode}|${info.text}|${info.yearTag}|${versionLabel}`;
+    const seasonKey = `${info.mode}|${info.text}|${info.yearTag}`;
     if (state.lastSeasonKey === seasonKey) return;
     state.lastSeasonKey = seasonKey;
 
@@ -6833,13 +6841,10 @@
     }
 
     banner.innerHTML = `
-      <span class="seasonal-icons">${info.iconsHtml || ""}</span>
-      <span class="seasonal-banner-text-stack" style="display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.15;">
-        <span class="seasonal-script-text">${escapeHtml(info.text)}</span>
-        <span class="seasonal-version-sub" style="font-size:0.7rem;font-weight:700;letter-spacing:0.06em;opacity:0.92;color:#fde68a;">${escapeHtml(versionLabel)}</span>
-      </span>
+      ${info.iconsHtml ? `<span class="seasonal-icons">${info.iconsHtml}</span>` : ""}
+      <span class="seasonal-script-text">${escapeHtml(info.text)}</span>
       ${info.yearTag ? `<span class="seasonal-year-pill">${escapeHtml(info.yearTag)}</span>` : ""}
-      ${info.endIconsHtml ? `<span class="seasonal-end-icons" style="display:inline-flex;align-items:center;margin-left:8px;">${info.endIconsHtml}</span>` : ""}
+      ${info.endIconsHtml ? `<span class="seasonal-end-icons" style="display:inline-flex;align-items:center;margin-left:10px;">${info.endIconsHtml}</span>` : ""}
     `;
   }
 
@@ -7227,14 +7232,12 @@
         showToast(`New Update v${rel.version} Live — Check Updates Bell`);
         sendBrowserNotification(`CINEJAMOX v${rel.version} Update`, `${rel.title} — ${rel.highlights}`);
 
-        // Show automatic "What's New" Update Popup Modal
-        const upModal = $("newUpdatePopupModal");
-        if (upModal) {
-          if ($("updatePopupVerBadge")) $("updatePopupVerBadge").textContent = `NEW UPDATE v${rel.version}`;
-          if ($("updatePopupTitle")) $("updatePopupTitle").textContent = rel.title || `CINEJAMOX v${rel.version} is Live!`;
-          if ($("updatePopupDesc")) $("updatePopupDesc").textContent = rel.highlights || "";
-          setTimeout(() => upModal.classList.remove("hidden"), 1100);
-        }
+        // Store pending release popup to show right after Tap to Enter (once per version)
+        state.pendingReleasePopup = {
+          version: rel.version,
+          title: rel.title || `CINEJAMOX v${rel.version} is Live!`,
+          highlights: rel.highlights || ""
+        };
       }
     } catch {}
   }

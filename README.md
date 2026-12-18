@@ -10,7 +10,7 @@
 <table align="center">
   <tr>
     <td align="center">
-      <b>🎄 CHRISTMAS UPDATE • v4.5.0 PRO 🎅</b><br/>
+      <b>🎄 CHRISTMAS UPDATE • v4.5.0 🎅</b><br/>
       <sub>Featuring <b>Cinema Room</b> • <b>YouTube Sync</b> • <b>New OTT Releases</b></sub><br/>
       <sub><i>Warm Holiday Movie Nights Together on CINEJAMOX</i></sub>
     </td>

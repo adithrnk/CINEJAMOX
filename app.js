@@ -10,8 +10,8 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.4.2";
-  const SYNC_SUPPRESS_MS = 85;
+  const APP_BUILD_VERSION = "4.4.4";
+  const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
   const DRIFT_TOLERANCE_SEC = 0.15;
@@ -1016,6 +1016,13 @@
       const audioSender = senders.find((s) => s.track && s.track.kind === "audio");
       if (audioSender) {
         await audioSender.replaceTrack(audioTrack).catch(() => {});
+        try {
+          const trans = pc.getTransceivers().find((t) => t.sender === audioSender);
+          if (trans && trans.direction !== "sendrecv") {
+            trans.direction = "sendrecv";
+            await initiateRtcOffer(peerId);
+          }
+        } catch {}
       } else {
         try {
           pc.addTrack(audioTrack, state.localStream);
@@ -2768,7 +2775,7 @@
       clearTimeout(state.gdriveWatchdogTimer);
       state.gdriveWatchdogTimer = null;
     }
-    const gdriveDirectUrl = (media.source === "gdrive" && !media.forceIframeFallback)
+    const gdriveDirectUrl = (media.source === "gdrive")
       ? getGoogleDriveDirectStreamUrl(media.url)
       : null;
     state.gdriveUseNativeVideo = !!gdriveDirectUrl;
@@ -2892,7 +2899,7 @@
                 startHtml5Playback();
                 state.gdriveWatchdogTimer = setTimeout(retryNextDirectStream, 9000);
               } else {
-                showToast("Drive direct stream failed. Check 'Anyone with the link', MP4 format & API Restrictions.");
+                showToast("Drive native stream failed. Ensure file is MP4, 'Anyone with the link', & Drive API restrictions are 'None'.");
               }
             };
             state.gdriveWatchdogTimer = setTimeout(retryNextDirectStream, 9000);
@@ -4316,43 +4323,44 @@
     if (target) {
       try {
         if (!state.localStream) {
-          const rawStream = await navigator.mediaDevices.getUserMedia({
-            audio: {
-              echoCancellation: { ideal: true },
-              noiseSuppression: { ideal: true },
-              autoGainControl: { ideal: true },
-              channelCount: { ideal: 1 },
-              sampleRate: { ideal: 48000 },
-              googEchoCancellation: true,
-              googNoiseSuppression: true,
-              googAutoGainControl: true,
-              googHighpassFilter: true
-            }
-          });
+          let rawStream;
+          try {
+            rawStream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+                channelCount: 1
+              }
+            });
+          } catch {
+            rawStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          }
           state.rawMicStream = rawStream;
 
-          // Pro Voice DSP Pipeline: 85Hz Highpass (kills fan/wind/room hum) + Dynamics Compressor (crystal-clear voice)
+          // Reliable WebRTC Audio Pipeline with Noise Suppression & Echo Cancellation
           try {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx) {
+            if (AudioCtx && !isAppleDevice()) {
               const ctx = new AudioCtx();
+              if (ctx.state === "suspended") await ctx.resume().catch(() => {});
               const source = ctx.createMediaStreamSource(rawStream);
               const highpass = ctx.createBiquadFilter();
               highpass.type = "highpass";
-              highpass.frequency.value = 85;
+              highpass.frequency.value = 100;
               highpass.Q.value = 0.7;
-
-              const compressor = ctx.createDynamicsCompressor();
-              compressor.threshold.value = -24;
-              compressor.knee.value = 24;
-              compressor.ratio.value = 6;
-              compressor.attack.value = 0.005;
-              compressor.release.value = 0.18;
 
               const lowpass = ctx.createBiquadFilter();
               lowpass.type = "lowpass";
-              lowpass.frequency.value = 7500;
+              lowpass.frequency.value = 7000;
               lowpass.Q.value = 0.7;
+
+              const compressor = ctx.createDynamicsCompressor();
+              compressor.threshold.value = -24;
+              compressor.knee.value = 20;
+              compressor.ratio.value = 4;
+              compressor.attack.value = 0.005;
+              compressor.release.value = 0.15;
 
               const dest = ctx.createMediaStreamDestination();
               source.connect(highpass);
@@ -4360,9 +4368,14 @@
               lowpass.connect(compressor);
               compressor.connect(dest);
 
-              state.voiceAudioCtx = ctx;
-              state.localStream = dest.stream;
+              if (dest.stream && dest.stream.getAudioTracks().length > 0) {
+                state.voiceAudioCtx = ctx;
+                state.localStream = dest.stream;
+              } else {
+                state.localStream = rawStream;
+              }
             } else {
+              // On iOS/iPadOS/Mac Safari, native hardware AEC/NS/AGC is cleaner and never drops WebRTC audio
               state.localStream = rawStream;
             }
           } catch {
@@ -5422,7 +5435,7 @@
 
     async function requestEntryPermissionsOnGesture() {
       // Ask Notification & Mic permissions ONLY ONCE per browser/session until user logs out or clears browser data
-      const notifAsked = localStorage.getItem("cjx_notif_perm_asked") === "1";
+      const notifAsked = ("Notification" in window && Notification.permission !== "default") || localStorage.getItem("cjx_notif_perm_asked") === "1";
       const micAsked = localStorage.getItem("cjx_mic_perm_granted") === "1";
 
       // 1. Browser Notification Permission (one-time prompt for all users)
@@ -5924,7 +5937,7 @@
 
       localVid.addEventListener("error", () => {
         if (!state.currentMedia || !localVid.getAttribute("src")) return;
-        if (state.currentMedia.source === "gdrive" && state.gdriveUseNativeVideo && !state.currentMedia.forceIframeFallback) {
+        if (state.currentMedia.source === "gdrive" && state.gdriveUseNativeVideo) {
           const gdriveUrls = getGoogleDriveDirectStreamUrls(state.currentMedia.url);
           const idx = Number(localVid.dataset.gdriveUrlIndex || "0");
           if (idx + 1 < gdriveUrls.length) {
@@ -5938,7 +5951,7 @@
             clearTimeout(state.gdriveWatchdogTimer);
             state.gdriveWatchdogTimer = null;
           }
-          showToast("Direct Drive stream failed. Ensure file is MP4, 'Anyone with the link', & Drive API is enabled.");
+          showToast("Drive native stream failed. Ensure file is MP4, 'Anyone with the link', & Drive API restrictions are 'None'.");
         }
       });
     }
@@ -7035,7 +7048,8 @@
       const rel = CFG.releaseUpdate;
       if (!rel || !rel.version) return;
       const lastVer = localStorage.getItem("cjx_last_announced_ver");
-      if (lastVer === rel.version) return;
+      const alreadyNotified = lastVer === rel.version;
+      if (alreadyNotified) return;
       localStorage.setItem("cjx_last_announced_ver", rel.version);
 
       const notifId = "auto_rel_" + rel.version;

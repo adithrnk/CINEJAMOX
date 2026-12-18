@@ -4,7 +4,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.4.0_Pro-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.4.4_Pro-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -32,7 +32,15 @@
 
 ---
 
-## 🛠️ Latest Fixes in v4.4.0 Pro
+## 🛠️ Latest Fixes in v4.4.4 Pro
+
+- **Strict Native HTML5 Google Drive Player (No `/preview` Iframe):** Removed all automatic `/preview` embed iframe fallbacks so shared ("Anyone with the link") Google Drive MP4 videos play strictly inside the native HTML5 `<video>` player via Drive API v3 (`alt=media`) with `drive.usercontent.google.com` direct stream fallback.
+- **WebRTC Microphone, Active Noise & Echo Cancellation Fix:** Cleaned up `getUserMedia` constraints (`echoCancellation`, `noiseSuppression`, `autoGainControl`), bypassed Web Audio `createMediaStreamDestination` routing on Apple devices (iOS/iPadOS/Mac Safari) for clean native hardware AEC/NS, and enforced `sendrecv` transceiver renegotiation so room audio connects reliably across all devices.
+- **Ultra-Low Sync Latency (`40ms`):** Reduced `SYNC_SUPPRESS_MS` from `85ms` to `40ms` for faster Play, Pause, and Seek reflection across all room viewers.
+- **One-Time Browser Notification & Mic Permissions + Update Popup:** Restored the automatic **New Update v4.4.4** popup modal, Updates Bell auto-broadcast, and one-time browser notification prompt on site entry.
+- **Live TMDB Integration for New OTT Releases Hub:** Integrated TMDB API for real-time weekly posters, OTT platforms, release dates, genres, directors, and cast across all 6 industries (maintained via GitHub Actions).
+
+## 🛠️ Previous Fixes in v4.4.0 Pro
 
 - **New OTT Releases Hub (All Users — 6 Industries):** Added a dedicated **New OTT** button in the top bar for all users featuring **Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood, and Hollywood** tabs with movie posters, OTT platform badges, release dates, director, cast, and short descriptions—all rendered natively inside CINEJAMOX.
 - **100% Automatic GitHub Actions OTT Updater:** Included `.github/workflows/update-ott.yml` and zero-dependency `scripts/fetch-ott.mjs` that automatically refreshes `ott-releases.json` daily from Filmibeat with safe fallback protection (no manual uploads required).

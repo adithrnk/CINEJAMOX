@@ -5,7 +5,7 @@
    - OTT Releases JSON: Fast Network-First (1.8s timeout) + Cache fallback
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.4.2";
+const CACHE_NAME = "cinejamox-cache-v4.4.4";
 const STICKER_CACHE_NAME = "cinejamox-stickers-v1";
 const CORE_ASSETS = [
   "./",

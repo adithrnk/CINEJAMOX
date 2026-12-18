@@ -8,15 +8,15 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.4.2",
+  version: "4.4.4",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.4.2",
-    title: "New OTT Releases Hub (6 Industries) + Auto-Updating GitHub Actions Engine",
-    highlights: "Fast 2G/low-data startup (0ms cached shell + lazy HLS loader + non-blocking fonts), 10 instant stickers + full 145 scroll loader, and updated OTT Platform, Release Date, Director & Cast mapping across all 6 industries.",
+    version: "4.4.4",
+    title: "Strict Native HTML5 Player for Google Drive (No Preview Iframe) + Mic Fix",
+    highlights: "Google Drive now strictly plays inside the native HTML5 video player without switching to the /preview iframe, alongside fixed WebRTC Mic/ANC/Echo cancellation and faster sync.",
     details: [
       "2G & 90%-Data-Used Fast Open: Core shell switched to Stale-While-Revalidate cache, non-blocking fonts, and lazy-loaded HLS.js (only downloaded when playing .m3u8 links).",
       "All 145 Bubu Dudu Stickers Kept & Optimized: First 10 stickers load immediately even on slow networks, and stickers 11–145 load smoothly on scroll via IntersectionObserver with persistent Cache-First storage.",

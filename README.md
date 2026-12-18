@@ -1,10 +1,27 @@
 <div align="center">
 
-# 🎬 CINEJAMOX
+<!-- CINEJAMOX Header & Christmas Update Banner (Asset-free, GitHub-safe HTML/Badges) -->
+<h1>🎬 CINE<span style="color:#e50914;">JAMOX</span></h1>
+
+<p>
+  <img src="https://img.shields.io/badge/CINEJAMOX-Private_Watch_Party-0b0b12?style=for-the-badge&logo=cinema&logoColor=e50914" alt="CINEJAMOX" />
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center">
+      <b>🎄 CHRISTMAS UPDATE • v4.5.0 PRO 🎅</b><br/>
+      <sub>Featuring <b>Cinema Room</b> • <b>YouTube Sync</b> • <b>New OTT Releases</b></sub><br/>
+      <sub><i>Warm Holiday Movie Nights Together on CINEJAMOX</i></sub>
+    </td>
+  </tr>
+</table>
+
+<br/>
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.4.8_Pro-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.5.0_Pro-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -15,7 +32,7 @@
 
 ## ✨ Overview
 
-**CINEJAMOX** is a lightweight, single-page watch party web platform designed for seamless, synchronized multi-device movie nights. Load videos from YouTube, Google Drive, Local Files (up to 3 GB), Terabox, JioHotstar, or MX Player and enjoy crystal-clear voice chat, floating fullscreen chat, and cinematic **Gradient Motion** liquid-glass themes.
+**CINEJAMOX** is a lightweight, single-page watch party web platform designed for seamless, synchronized multi-device movie nights. Load videos from YouTube, Cinema Room (up to 3 GB MP4/WebM), JioHotstar, or MX Player and enjoy crystal-clear voice chat, floating fullscreen chat, and cinematic **Gradient Motion** liquid-glass themes.
 
 > **🌐 Web-Only Platform Notice:** CINEJAMOX is currently available **exclusively as a Web Application** (no native mobile or desktop app is required). Simply open it in any modern browser—a dedicated native app is planned for future releases.
 
@@ -32,7 +49,13 @@
 
 ---
 
-## 🛠️ Latest Fixes in v4.4.7 Pro
+## 🛠️ Big Update — v4.5.0 Pro (Cinema Room)
+
+- **Removed Google Drive & Terabox Tabs:** Permanently removed both Google Drive and Terabox sources (along with legacy Drive proxy configuration) to keep the interface clean, fast, and free from unreliable confirmation pages or iframe blocks.
+- **Introducing Cinema Room (formerly Local 3GB):** Renamed the native offline movie player to **Cinema Room** — select any remuxed MP4/WebM movie file (up to **3 GB**) directly from your device for smooth, zero-buffer, synchronized HTML5 playback.
+- **Auto-Update Broadcast:** Updated `config.js` (`releaseUpdate`), `index.html`, and `sw.js` cache to `v4.5.0` so all users receive the live **New Update v4.5.0** popup and Updates Bell notification automatically.
+
+## 🛠️ Previous Fixes in v4.4.7 Pro
 
 - **Single Unified Synced Seek Bar:** Removed the duplicate native HTML5 `controls` bar from `<video id="localVideoPlayer">` so only the master synced **Cinema Seek Bar** (`#cinemaSeekDock`) is displayed. Tapping the video itself toggles Play/Pause and syncs instantly across the room.
 - **Google Drive Direct Stream Priority Fix:** Reordered the native Google Drive streaming chain to try `drive.usercontent.google.com/download` **first** (bypassing Google Cloud API key quota/referer blocks), then Drive API v3 (`alt=media`), `acknowledgeAbuse=true`, and finally `drive.google.com/uc?export=download`.

@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.4.8";
+  const APP_BUILD_VERSION = "4.5.0";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -51,7 +51,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.4.2 Pro is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.0 Pro is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -314,25 +314,19 @@
     activeSource: "youtube",
     sourceInputDrafts: {
       youtube: "",
-      gdrive: "",
       local: "",
-      terabox: "",
       jiohotstar: "",
       mxplayer: ""
     },
     tabMediaStates: {
       youtube: null,
-      gdrive: null,
       local: null,
-      terabox: null,
       jiohotstar: null,
       mxplayer: null
     },
     tabQueues: {
       youtube: [],
-      gdrive: [],
       local: [],
-      terabox: [],
       jiohotstar: [],
       mxplayer: []
     },
@@ -781,7 +775,7 @@
     const hasMediaInTab = !!(state.currentMedia && state.currentMedia.source === src);
     const isDirect = hasMediaInTab && (state.gdriveUseNativeVideo || (state.currentMedia.url && isDirectVideoUrl(state.currentMedia.url)));
     const isGdrive = src === "gdrive" && hasMediaInTab && !isDirect;
-    const isExternalEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(src) && hasMediaInTab && !isDirect;
+    const isExternalEmbed = ["jiohotstar", "mxplayer"].includes(src) && hasMediaInTab && !isDirect;
     const stage = $("playerStage");
     const transportBar = document.querySelector(".transport-bar");
     const playBtn = $("syncPlayBtn");
@@ -2506,110 +2500,10 @@
     return match ? match[1] : null;
   }
 
-  function extractGoogleDriveId(url) {
-    const clean = (url || "").trim();
-    const m = clean.match(/\/d\/([a-zA-Z0-9_-]+)/) || clean.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-    return m ? m[1] : null;
-  }
-
-  function getGoogleDriveProxyUrl(rawUrl) {
-    const proxyBase = (
-      (CFG.googleDriveProxyUrl) ||
-      "https://late-fire-17dd.adithrnk.workers.dev/"
-    ).trim();
-    const cleanBase = proxyBase.endsWith("/") ? proxyBase : proxyBase + "/";
-    return `${cleanBase}?url=${encodeURIComponent(rawUrl)}`;
-  }
-
-  function getGoogleDriveDirectStreamUrls(url) {
-    const fileId = extractGoogleDriveId(url);
-    if (!fileId) return [];
-    const apiKey = (
-      (CFG.googleConsole && CFG.googleConsole.driveApiKey) ||
-      (CFG.googleConsole && CFG.googleConsole.youtubeDataApiKey) ||
-      (CFG.firebase && CFG.firebase.apiKey) ||
-      ""
-    ).trim();
-    const rawCandidates = [
-      `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`,
-      `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}&confirm=t`
-    ];
-    if (apiKey) {
-      rawCandidates.splice(
-        1,
-        0,
-        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`
-      );
-      rawCandidates.splice(
-        2,
-        0,
-        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`
-      );
-    }
-    // 1. Primary: Cloudflare Worker proxy wrapping direct Google Drive stream
-    // 2. Fallback: Direct unproxied candidates if proxy is unreachable
-    const proxiedUrls = rawCandidates.map((u) => getGoogleDriveProxyUrl(u));
-    return [...proxiedUrls, ...rawCandidates];
-  }
-
-  function getGoogleDriveDirectStreamUrl(url) {
-    const urls = getGoogleDriveDirectStreamUrls(url);
-    return urls.length ? urls[0] : null;
-  }
-
-  async function probeGoogleDriveFileMeta(url) {
-    const fileId = extractGoogleDriveId(url);
-    const apiKey = (
-      (CFG.googleConsole && CFG.googleConsole.driveApiKey) ||
-      (CFG.googleConsole && CFG.googleConsole.youtubeDataApiKey) ||
-      (CFG.firebase && CFG.firebase.apiKey) ||
-      ""
-    ).trim();
-    if (!fileId || !apiKey) return null;
-    try {
-      const metaUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`;
-      const res = await fetch(metaUrl);
-      const data = await res.json();
-      if (!res.ok || data.error) {
-        const reason = data?.error?.errors?.[0]?.reason || "";
-        const msg = data?.error?.message || `HTTP ${res.status}`;
-        return { error: true, status: res.status, reason, message: msg };
-      }
-      return { error: false, ...data };
-    } catch (err) {
-      return { error: true, status: 0, reason: "network", message: err?.message || "Network error" };
-    }
-  }
-
-  function parseGoogleDriveEmbed(url, startSeconds = 0, autoplay = false) {
-    const clean = (url || "").trim();
-    const fileId = extractGoogleDriveId(clean);
-    const sec = Math.max(0, Math.floor(Number(startSeconds) || 0));
-    if (fileId) {
-      const qp = [];
-      if (sec > 0) qp.push(`t=${sec}`);
-      if (autoplay) qp.push("autoplay=1");
-      return `https://drive.google.com/file/d/${fileId}/preview` + (qp.length ? `?${qp.join("&")}` : "");
-    }
-    return clean;
-  }
-
-  function parseTeraboxEmbed(url) {
-    const clean = (url || "").trim();
-    if (/\/sharing\/embed/i.test(clean)) return clean;
-    const mSurl = clean.match(/[?&]surl=([a-zA-Z0-9_-]+)/i);
-    if (mSurl) return `https://www.terabox.com/sharing/embed?surl=${mSurl[1]}`;
-    const mPath = clean.match(/\/s\/1?([a-zA-Z0-9_-]+)/i);
-    if (mPath) return `https://www.terabox.com/sharing/embed?surl=${mPath[1]}`;
-    return clean;
-  }
-
   function detectMediaSourceFromUrl(input, fallbackSource = "youtube") {
     const val = (input || "").trim();
     if (!val) return fallbackSource;
     if (extractYouTubeId(val) || /(?:youtube\.com|youtu\.be)/i.test(val)) return "youtube";
-    if (/(?:drive\.google\.com|docs\.google\.com)/i.test(val)) return "gdrive";
-    if (/(?:terabox\.com|1024terabox\.com|teraboxapp\.com|freeterabox\.com|momerybox\.com|nephobox\.com)/i.test(val)) return "terabox";
     if (/(?:jiohotstar\.com|hotstar\.com)/i.test(val)) return "jiohotstar";
     if (/mxplayer\.in/i.test(val)) return "mxplayer";
     return fallbackSource;
@@ -2669,9 +2563,7 @@
 
     const labels = {
       youtube: { badge: "YOUTUBE", desc: "Search YouTube or paste a YouTube video link above to watch together in sync.", showDemo: true },
-      gdrive: { badge: "GOOGLE DRIVE", desc: "Paste a shared Google Drive movie link above and tap Load.", showDemo: false },
-      local: { badge: "LOCAL (3GB)", desc: "Choose an MP4/WebM file (up to 3 GB) above to watch in sync.", showDemo: false },
-      terabox: { badge: "TERABOX", desc: "Paste a Terabox video link above and tap Load.", showDemo: false },
+      local: { badge: "CINEMA ROOM", desc: "Open an MP4/WebM movie (up to 3 GB) from your device in Cinema Room to watch in sync.", showDemo: false },
       jiohotstar: { badge: "JIOHOTSTAR", desc: "Paste a JioHotstar watch URL above and tap Load.", showDemo: false },
       mxplayer: { badge: "MX PLAYER", desc: "Paste an MX Player video URL above and tap Load.", showDemo: false }
     };
@@ -2744,8 +2636,6 @@
 
     const placeholders = {
       youtube: isRegisteredUser() ? "Search YouTube or paste video link..." : "Paste YouTube link (or Login with YouTube to search)...",
-      gdrive: "Paste Google Drive movie link (drive.google.com/file/d/...)",
-      terabox: "Paste Terabox share or stream URL...",
       jiohotstar: "Paste JioHotstar watch URL...",
       mxplayer: "Paste MX Player video or episode URL..."
     };
@@ -2792,7 +2682,7 @@
     suppressSyncFor(LOAD_SUPPRESS_MS);
 
     $("emptyStage")?.classList.add("hidden");
-    if ($("nowPlayingSource")) $("nowPlayingSource").textContent = (media.source || "VIDEO").toUpperCase();
+    if ($("nowPlayingSource")) $("nowPlayingSource").textContent = (media.source === "local" ? "CINEMA ROOM" : (media.source || "VIDEO").toUpperCase());
     if ($("nowPlayingTitle")) $("nowPlayingTitle").textContent = media.title || media.url || "Untitled Video";
 
     $("youtubePlayerWrap")?.classList.add("hidden");
@@ -2811,9 +2701,7 @@
       clearTimeout(state.gdriveWatchdogTimer);
       state.gdriveWatchdogTimer = null;
     }
-    const gdriveDirectUrl = (media.source === "gdrive")
-      ? getGoogleDriveDirectStreamUrl(media.url)
-      : null;
+    const gdriveDirectUrl = null;
     state.gdriveUseNativeVideo = !!gdriveDirectUrl;
     const useHtml5Video = media.source === "local" || isDirectVideoUrl(media.url) || !!gdriveDirectUrl;
 
@@ -2956,13 +2844,7 @@
         updatedAt: Date.now(),
         duration: durSelVal > 0 ? durSelVal : 9000
       };
-
-      if (media.source === "gdrive") {
-        embedUrl = parseGoogleDriveEmbed(embedUrl, startTime, shouldPlay);
-      } else if (media.source === "terabox") {
-        embedUrl = parseTeraboxEmbed(embedUrl);
-        needsOttBanner = true;
-      } else if (["jiohotstar", "mxplayer"].includes(media.source)) {
+      if (["jiohotstar", "mxplayer"].includes(media.source)) {
         needsOttBanner = true;
       }
 
@@ -3334,7 +3216,7 @@
             ts: Date.now()
           };
           activateSourceTabUI("local");
-          showToast(`Room loaded local file "${incomingMedia.title}". Select the same file in Local (3GB) to sync!`);
+          showToast(`Room loaded local file "${incomingMedia.title}". Select the same file in Cinema Room to sync!`);
         } else {
           state.pendingLocalSync = null;
           activateSourceTabUI(incomingMedia.source, { skipStageReset: true });
@@ -3479,11 +3361,6 @@
     const extFrame = $("externalIframe");
     if (extFrame) {
       let nextUrl = (state.currentMedia.url || "").trim().replace(/^http:\/\//i, "https://");
-      if (state.currentMedia.source === "gdrive") {
-        nextUrl = parseGoogleDriveEmbed(nextUrl, safeTime, !!play);
-      } else if (state.currentMedia.source === "terabox") {
-        nextUrl = parseTeraboxEmbed(nextUrl);
-      }
       if (extFrame.src !== nextUrl) {
         extFrame.src = nextUrl;
       }
@@ -3932,7 +3809,7 @@
     });
   }
 
-  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.4.2 Pro) ----------
+  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.5.0 Pro) ----------
   const STICKER_PRIORITY_COUNT = 10;
   const stickerState = {
     urls: [],
@@ -4961,7 +4838,7 @@
   }
 
 
-  // ---------- New OTT Releases Hub Engine (v4.4.2 Pro — Live TMDB + ott-releases.json) ----------
+  // ---------- New OTT Releases Hub Engine (v4.5.0 Pro — Live TMDB + ott-releases.json) ----------
   const ottState = {
     activeCat: "mollywood",
     data: null,
@@ -5424,7 +5301,7 @@
     }
 
     const q = prompt.toLowerCase();
-    let reply = "I'm JAMOX AI! Ask me about CINEJAMOX watch-party sync, YouTube/Drive/Local playback, voice mic, fullscreen chat, or reporting an issue to BOSS.";
+    let reply = "I'm JAMOX AI! Ask me about CINEJAMOX watch-party sync, YouTube/Cinema Room playback, voice mic, fullscreen chat, or reporting an issue to BOSS.";
     if (q.includes("bug") || q.includes("error") || q.includes("issue") || q.includes("problem") || q.includes("complaint") || q.includes("not working") || q.includes("report") || q.includes("contact") || q.includes("boss")) {
       reply = "To report an issue or message BOSS directly: tap the Settings (⚙️) icon in the top bar → open 'Contact BOSS' → enter your subject, message, and attach a screenshot, then tap Send to BOSS.";
     } else if (q.includes("mic") || q.includes("voice") || q.includes("audio") || q.includes("speak")) {
@@ -5436,7 +5313,7 @@
     } else if (q.includes("photo") || q.includes("profile") || q.includes("avatar") || q.includes("gallery")) {
       reply = "Tap your profile chip in the top bar → tap 'Choose Photo from Gallery' to upload any photo from your phone storage, add your bio, and save.";
     } else if (q.includes("local") || q.includes("3gb") || q.includes("upload") || q.includes("drive")) {
-      reply = "Select the 'Local (3GB)' tab for MP4/WebM files up to 3 GB, or use the 'Google Drive' tab with a shared Drive link for smooth cross-device streaming.";
+      reply = "Select the 'Cinema Room' tab to open MP4/WebM movie files (up to 3 GB) directly from your device for smooth synced playback.";
     } else if (q.includes("room") || q.includes("join") || q.includes("invite")) {
       reply = "Tap the live Room Code pill at the top to copy your code, or tap 'Join / Share' to copy a direct invite link for up to 4 viewers.";
     }
@@ -5787,7 +5664,7 @@
         searchYouTubeInRoom();
         return;
       }
-      loadMedia({ source: detectedSrc, url: val, title: val, playing: detectedSrc === "gdrive" }, true);
+      loadMedia({ source: detectedSrc, url: val, title: val, playing: false }, true);
     };
 
     if ($("addQueueBtn")) $("addQueueBtn").onclick = () => {
@@ -6027,22 +5904,7 @@
 
       localVid.addEventListener("error", () => {
         if (!state.currentMedia || !localVid.getAttribute("src")) return;
-        if (state.currentMedia.source === "gdrive" && state.gdriveUseNativeVideo) {
-          const gdriveUrls = getGoogleDriveDirectStreamUrls(state.currentMedia.url);
-          const idx = Number(localVid.dataset.gdriveUrlIndex || "0");
-          if (idx + 1 < gdriveUrls.length) {
-            localVid.dataset.gdriveUrlIndex = String(idx + 1);
-            localVid.src = gdriveUrls[idx + 1];
-            localVid.load();
-            if (state.currentMedia.playing) localVid.play().catch(() => {});
-            return;
-          }
-          if (state.gdriveWatchdogTimer) {
-            clearTimeout(state.gdriveWatchdogTimer);
-            state.gdriveWatchdogTimer = null;
-          }
-          showToast("Drive native stream failed. Ensure file is MP4, 'Anyone with the link', & Drive API restrictions are 'None'.");
-        }
+        
       });
     }
 
@@ -6092,7 +5954,7 @@
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("No active video to sync.");
       const isDirect = state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url);
-      const isEmbed = ["gdrive", "terabox", "jiohotstar", "mxplayer"].includes(state.currentMedia.source) && !isDirect;
+      const isEmbed = ["jiohotstar", "mxplayer"].includes(state.currentMedia.source) && !isDirect;
       if (isEmbed) {
         const curT = getCurrentPlaybackTime();
         const isPlay = !!(state.embedSyncState && state.embedSyncState.playing);
@@ -6106,7 +5968,7 @@
           playing: isPlay,
           duration: getCurrentMediaDuration()
         });
-        showToast(`Synced Drive/Embed viewers to ${formatTime(curT)}`);
+        showToast(`Synced Embed viewers to ${formatTime(curT)}`);
         return;
       }
       const t = getCurrentPlaybackTime();
@@ -6764,14 +6626,24 @@
       else topbar.appendChild(banner);
     }
 
-    const seasonKey = `${info.mode}|${info.text}|${info.yearTag}`;
+    // AUTO-SYNC VERSION NAME ON CHRISTMAS / SEASONAL BANNER:
+    // Automatically reads the live version from config.js (CFG.version) or APP_BUILD_VERSION.
+    // Whenever you update `version` in config.js or `APP_BUILD_VERSION` in app.js,
+    // the version label under/beside "Happy Christmas" updates automatically!
+    const liveVersion = String(CFG.version || APP_BUILD_VERSION || "4.5.0").replace(/^v/i, "");
+    const versionBadgeText = `v${liveVersion} Pro`;
+
+    const seasonKey = `${info.mode}|${info.text}|${info.yearTag}|${versionBadgeText}`;
     if (state.lastSeasonKey === seasonKey) return;
     state.lastSeasonKey = seasonKey;
 
     banner.className = `seasonal-festive-banner mode-${info.mode}`;
     banner.innerHTML = `
       <span class="seasonal-icons">${info.iconsHtml}</span>
-      <span class="seasonal-script-text">${escapeHtml(info.text)}</span>
+      <span class="seasonal-banner-text-stack" style="display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.15;">
+        <span class="seasonal-script-text">${escapeHtml(info.text)}</span>
+        <span class="seasonal-version-sub" style="font-size:0.7rem;font-weight:700;letter-spacing:0.06em;opacity:0.92;color:#fde68a;">${escapeHtml(versionBadgeText)}</span>
+      </span>
       ${info.yearTag ? `<span class="seasonal-year-pill">${escapeHtml(info.yearTag)}</span>` : ""}
     `;
   }

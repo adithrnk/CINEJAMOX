@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="styles.css?v=4.4.8" />
+  <link rel="stylesheet" href="styles.css?v=4.5.0" />
 
   <!-- Instant Pre-Paint Maintenance Gate (Prevents App/Splash Flash on Refresh) -->
   <script>
@@ -71,7 +71,8 @@
   <!-- Cinematic Splash Screen -->
   <div id="splashScreen" class="splash-screen">
     <div class="splash-content">
-      <div class="splash-logo">CINEJAMOX</div>
+      <img src="assets/cinejamox-logo.svg" alt="CINEJAMOX" class="splash-logo-svg" style="max-width:340px;width:86%;height:auto;margin:0 auto 10px;display:block;border-radius:14px;" />
+      <div class="splash-logo" style="display:none;">CINEJAMOX</div>
       <p class="splash-tagline">PRIVATE CINEMA • SYNCED EVERYWHERE</p>
       <button id="enterAppBtn" class="btn btn-primary btn-glow">
         <svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v14l11-7-11-7z"/></svg>
@@ -218,9 +219,7 @@
         <div class="source-bar">
           <div class="source-tabs" role="tablist">
             <button class="source-tab active" data-source="youtube">YouTube</button>
-            <button class="source-tab" data-source="gdrive">Google Drive</button>
-            <button class="source-tab" data-source="local">Local (3GB)</button>
-            <button class="source-tab" data-source="terabox">Terabox</button>
+            <button class="source-tab" data-source="local">Cinema Room</button>
             <button class="source-tab" data-source="jiohotstar">JioHotstar</button>
             <button class="source-tab" data-source="mxplayer">MX Player</button>
           </div>
@@ -233,7 +232,7 @@
         <div class="source-input-panel" id="sourceInputPanel">
           <div id="urlSourceControls" class="input-row">
             <div class="search-input-wrap">
-              <input type="text" id="mediaUrlInput" placeholder="Search YouTube or paste URL / Google Drive link..." autocomplete="off" />
+              <input type="text" id="mediaUrlInput" placeholder="Search YouTube or paste JioHotstar / MX Player URL..." autocomplete="off" />
               <button type="button" id="clearMediaInputBtn" class="input-clear-btn hidden" title="Clear input" aria-label="Clear input">✕</button>
               <div id="ytSuggestions" class="yt-suggestions hidden" role="listbox"></div>
             </div>
@@ -245,7 +244,7 @@
           <div id="localSourceControls" class="input-row hidden">
             <label class="file-upload-label">
               <input type="file" id="localFileInput" accept="video/*,.mp4,.webm,.mov,.mkv" hidden />
-              <span class="btn btn-primary">Choose Video File (Max 3 GB)</span>
+              <span class="btn btn-primary">Open Movie in Cinema Room (Max 3 GB)</span>
             </label>
             <span id="localFileMeta" class="file-meta">No file selected • Best with MP4/WebM for instant playback</span>
           </div>
@@ -287,7 +286,7 @@
 
           <div id="emptyStage" class="empty-stage">
             <div class="empty-glow">CINEJAMOX</div>
-            <p>Load from YouTube, Google Drive, Terabox, JioHotstar, MX Player, or a Local 3GB File to watch together in sync.</p>
+            <p>Load from YouTube, Cinema Room (up to 3 GB), JioHotstar, or MX Player to watch together in sync.</p>
             <div class="quick-demo-btns">
               <button class="btn btn-primary btn-sm" id="quickDemoYtBtn">Play Sample Trailer</button>
             </div>
@@ -303,7 +302,7 @@
           </div>
           <span id="seekTotalTime" class="seek-time-label">00:00</span>
           <button type="button" id="seekFwd10Btn" class="btn btn-ghost btn-xs seek-step-btn" title="Forward 10s">+10s</button>
-          <select id="embedDurationSelect" class="select-input embed-duration-select hidden" title="Movie Length for Drive/Embed Slider">
+          <select id="embedDurationSelect" class="select-input embed-duration-select hidden" title="Movie Length for Embed Slider">
             <option value="3600">1h 00m</option>
             <option value="5400">1h 30m</option>
             <option value="7200">2h 00m</option>
@@ -852,13 +851,13 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span id="appInfoVersionBadge" class="count-badge">v4.4.8 Pro</span>
+            <span id="appInfoVersionBadge" class="count-badge">v4.5.0 Pro</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
             <li><strong>Ultra-Low-Latency Sync:</strong> Server-clock compensated Play, Pause &amp; Seek across all devices.</li>
             <li><strong>End-to-End Encrypted Rooms:</strong> Cryptographic Room IDs with AES-256-GCM encryption and 10-minute auto-wipe.</li>
-            <li><strong>Multi-Source Support:</strong> YouTube, Google Drive, Local files (up to 3 GB), Terabox, JioHotstar &amp; MX Player.</li>
+            <li><strong>Multi-Source Support:</strong> YouTube, Cinema Room (MP4/WebM up to 3 GB), JioHotstar &amp; MX Player.</li>
           </ul>
         </div>
       </div>
@@ -902,8 +901,8 @@
     <div class="modal-card update-popup-card">
       <div class="modal-header">
         <div>
-          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.4.8</span>
-          <h2 id="updatePopupTitle">CINEJAMOX v4.4.8 Pro is Live!</h2>
+          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.5.0</span>
+          <h2 id="updatePopupTitle">CINEJAMOX v4.5.0 Pro is Live!</h2>
         </div>
         <button type="button" class="icon-btn close-modal" data-close="newUpdatePopupModal" aria-label="Close">
           <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -927,7 +926,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
-  <script src="config.js?v=4.4.8" defer></script>
-  <script src="app.js?v=4.4.8" defer></script>
+  <script src="config.js?v=4.5.0" defer></script>
+  <script src="app.js?v=4.5.0" defer></script>
 </body>
 </html>

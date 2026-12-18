@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.3.4 Pro)
+ * CINEJAMOX Configuration File (v4.3.5 Pro)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -8,15 +8,15 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.3.4",
+  version: "4.3.5",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.3.4",
-    title: "145 Bubu Dudu Stickers + Instant Drive Sync + Clean YouTube Start",
-    highlights: "All 145 Bubu Dudu animated stickers restored with a professional neutral sticker SVG icon (Chat + Fullscreen), instant zero-delay Google Drive Play/Pause sync, opening screen locked to YouTube on refresh, and one-time Chrome/Android/Desktop Notification & Mic permissions.",
+    version: "4.3.5",
+    title: "Instant 145 Animated Stickers Preload & Cache-First Engine",
+    highlights: "All 145 animated Bubu Dudu stickers now preload in the background on startup with Service Worker Cache-First storage, eager decoding, and automatic retry—so tapping the sticker icon opens all 145 stickers instantly with zero delay.",
     details: [
       "Direct Auto-Play on Load: Pasting a Google Drive link and tapping Load immediately starts playback in the native player (zero black overlay).",
       "Live Drive API v3 Diagnostics: Automatically loads the real movie filename and alerts if the file is private, MKV on iOS, or blocked by API domain restrictions.",

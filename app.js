@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.3.4";
+  const APP_BUILD_VERSION = "4.3.5";
   const SYNC_SUPPRESS_MS = 85;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -3909,11 +3909,38 @@
     return stickerState.urls;
   }
 
+  let stickerPreloadStarted = false;
+
+  async function preloadAllStickersInBackground() {
+    if (stickerPreloadStarted) return;
+    stickerPreloadStarted = true;
+    const urls = await discoverStickerPack();
+    if (!urls.length) return;
+
+    // Pre-build main chat sticker grid immediately so opening it takes 0ms
+    populateStickerGrid("stickerGrid", "stickerPickerPopover");
+
+    // Warm browser & Service Worker cache in smooth parallel batches of 15
+    // so GitHub Pages never drops connections and all 145 stickers are ready
+    for (let i = 0; i < urls.length; i += 15) {
+      const batch = urls.slice(i, i + 15);
+      await Promise.allSettled(
+        batch.map((u) => new Promise((resolve) => {
+          const im = new Image();
+          im.decoding = "async";
+          im.onload = resolve;
+          im.onerror = resolve;
+          im.src = u;
+        }))
+      );
+    }
+  }
+
   async function populateStickerGrid(gridId, onPickCloseId) {
     const grid = $(gridId);
     if (!grid) return;
     if (grid.dataset.loaded === "1") return;
-    grid.innerHTML = `<div class="sticker-loading-msg">Loading Bubu Dudu stickers...</div>`;
+    grid.innerHTML = `<div class="sticker-loading-msg">Loading all 145 Bubu Dudu stickers...</div>`;
 
     const urls = await discoverStickerPack();
     grid.innerHTML = "";
@@ -3923,18 +3950,27 @@
       return;
     }
 
-    let validCount = 0;
     const frag = document.createDocumentFragment();
     urls.forEach((url) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "sticker-tile-btn";
       const img = document.createElement("img");
-      img.src = url;
       img.alt = "Bubu Dudu";
-      img.loading = "lazy";
-      img.onload = () => { validCount += 1; };
-      img.onerror = () => { btn.remove(); };
+      img.loading = "eager";
+      img.decoding = "async";
+      let retries = 0;
+      img.onerror = () => {
+        if (retries < 2) {
+          retries += 1;
+          setTimeout(() => {
+            img.src = url + (url.includes("?") ? "&" : "?") + "r=" + retries;
+          }, 350 * retries);
+        } else {
+          btn.remove();
+        }
+      };
+      img.src = url;
       btn.appendChild(img);
       btn.onclick = (e) => {
         e.stopPropagation();
@@ -6639,6 +6675,7 @@
     try { initSyncBackend(); } catch (e) { console.error("initSyncBackend error:", e); }
     try { startTimers(); } catch (e) { console.error("startTimers error:", e); }
     try { startYouTubeSeekWatcher(); } catch (e) { console.error("startYouTubeSeekWatcher error:", e); }
+    setTimeout(() => { try { preloadAllStickersInBackground(); } catch {} }, 600);
     setTimeout(() => { try { detectClientIp(); } catch {} }, 2500);
   }
 

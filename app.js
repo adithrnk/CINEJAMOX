@@ -10,8 +10,8 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.3.3";
-  const SYNC_SUPPRESS_MS = 120;
+  const APP_BUILD_VERSION = "4.3.4";
+  const SYNC_SUPPRESS_MS = 85;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
   const DRIFT_TOLERANCE_SEC = 0.15;
@@ -288,7 +288,7 @@
     micMuted: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
     keyboard: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/></svg>`,
     send: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`,
-    sticker: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>`,
+    sticker: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V8.5L15.5 3z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>`,
     skipForward: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4" fill="currentColor" stroke="none"/><line x1="19" y1="5" x2="19" y2="19"/></svg>`,
     skipAd: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="4 5 12 12 4 19 4 5" fill="currentColor" stroke="none"/><polygon points="12 5 20 12 12 19 12 5" fill="currentColor" stroke="none"/></svg>`,
     settings: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
@@ -1945,14 +1945,27 @@
     });
 
     // End-to-End Encrypted Playback Sync Listener
+    let isFirstPlaybackSnap = true;
     roomRef.child("playback").on("value", async (snap) => {
       if (myEpoch !== state.roomEpoch) return;
+      const firstSnap = isFirstPlaybackSnap;
+      isFirstPlaybackSnap = false;
       const raw = snap.val();
       if (!raw) return;
       const data = await decryptRoomPayload(targetCode, raw);
       if (!data || myEpoch !== state.roomEpoch) return;
       if (data.clientId && data.clientId === state.clientId) return;
       if (!data.clientId && data.sender === state.user.uid) return;
+
+      // Keep opening screen on YouTube on refresh: if initial snapshot is not an active remote YouTube join,
+      // silently cache it in that tab's saved state without auto-switching tabs to Google Drive!
+      if (firstSnap && !state.roomJoinedViaLink && data.media && data.media.source && data.media.source !== "youtube") {
+        state.tabMediaStates[data.media.source] = {
+          media: { ...data.media, time: typeof data.time === "number" ? data.time : 0, playing: false },
+          embedSyncState: { ...state.embedSyncState, baseTime: typeof data.time === "number" ? data.time : 0, playing: false }
+        };
+        return;
+      }
       applyRemotePlayback(data);
     });
 
@@ -2806,7 +2819,7 @@
             localVid.dataset.gdriveUrlIndex = "0";
             localVid.removeAttribute("crossorigin");
             localVid.setAttribute("referrerpolicy", "no-referrer");
-            showToast("Loading Google Drive movie in Native Player...");
+            if (emitSync && state.activeSource === "gdrive") showToast("Loading Google Drive movie...");
 
             const onDriveMetaLoaded = () => {
               if (state.gdriveWatchdogTimer) {
@@ -3262,9 +3275,9 @@
     }
 
     if (packet.action === "play") {
-      seekAndPlay(targetTime, true, false, true);
+      seekAndPlay(targetTime, true, false, false);
     } else if (packet.action === "pause") {
-      seekAndPlay(rawTime, false, false, true);
+      seekAndPlay(rawTime, false, false, false);
     } else if (packet.action === "seek") {
       seekAndPlay(isPlayingState ? targetTime : rawTime, isPlayingState, false, true);
     } else if (packet.action === "reloadEmbed" && state.currentMedia) {
@@ -3327,28 +3340,35 @@
     if (state.currentMedia.source === "local" || state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url)) {
       const v = $("localVideoPlayer");
       if (!v) return false;
-      if (typeof time === "number" && time >= 0) {
-        const diff = time - (v.currentTime || 0);
-        if (forceSeek || Math.abs(diff) > 0.45) {
-          v.playbackRate = 1.0;
-          v.currentTime = time;
-        } else if (play && Math.abs(diff) > 0.15) {
-          v.playbackRate = diff > 0 ? 1.06 : 0.94;
-          setTimeout(() => { try { v.playbackRate = 1.0; } catch {} }, 1000);
+      if (!play) {
+        // Pause IMMEDIATELY first (0ms delay) before any timestamp adjustment
+        v.pause();
+        if (typeof time === "number" && time >= 0) {
+          const diff = Math.abs(time - (v.currentTime || 0));
+          if (forceSeek || diff > 0.35) {
+            try { v.currentTime = time; } catch {}
+          }
         }
-      }
-      if (play) {
+      } else {
+        if (typeof time === "number" && time >= 0) {
+          const diff = time - (v.currentTime || 0);
+          if (forceSeek || Math.abs(diff) > 0.45) {
+            v.playbackRate = 1.0;
+            try { v.currentTime = time; } catch {}
+          } else if (Math.abs(diff) > 0.14) {
+            v.playbackRate = diff > 0 ? 1.08 : 0.92;
+            setTimeout(() => { try { v.playbackRate = 1.0; } catch {} }, 850);
+          }
+        }
         v.play().catch(() => {
           if (!userInitiated) {
-            suppressSyncFor(800);
+            suppressSyncFor(400);
             v.muted = true;
             v.play().then(() => {
               showToast("Synced! Tap speaker on video to unmute.");
             }).catch(() => {});
           }
         });
-      } else {
-        v.pause();
       }
       syncSeekSliderUI();
       return true;
@@ -3840,41 +3860,47 @@
 
   async function discoverStickerPack() {
     if (stickerState.resolved) return stickerState.urls;
-    if (stickerState.resolving) return stickerState.urls;
+    if (stickerState.resolving) {
+      await new Promise((r) => setTimeout(r, 250));
+      return stickerState.urls;
+    }
     stickerState.resolving = true;
 
     const scfg = CFG.stickers || {};
-    const paths = [scfg.basePath || "stickers/", ...(scfg.fallbackPaths || ["assets/stickers/", "stickers/bubu-dudu/", "./"])];
-    const prefixes = scfg.prefixes || ["", "v", "sticker", "bubu"];
+    const paths = [scfg.basePath || "stickers/", ...(scfg.fallbackPaths || ["assets/stickers/", "stickers/bubu-dudu/", "bubu-dudu/", "./"])];
+    const prefixes = scfg.prefixes || ["", "v", "webp", "sticker", "sticker_", "sticker-", "bubu", "bubu_"];
     const exts = [scfg.ext || "webp", ...(scfg.fallbackExts || ["gif", "png"])];
-    const maxCount = Number(scfg.maxCount || 40);
+    const maxCount = Number(scfg.maxCount || 145);
 
-    let matched = null;
+    const candidates = [];
     for (const p of paths) {
       const cleanPath = p === "./" ? "" : (p.endsWith("/") ? p : p + "/");
       for (const pref of prefixes) {
         for (const ext of exts) {
-          const testUrl = `${cleanPath}${pref}1.${ext}`;
-          // eslint-disable-next-line no-await-in-loop
-          const ok = await probeImageExists(testUrl);
-          if (ok) {
-            matched = { cleanPath, pref, ext };
-            break;
-          }
+          candidates.push({ cleanPath, pref, ext, pad: 0, testUrl: `${cleanPath}${pref}1.${ext}` });
+          candidates.push({ cleanPath, pref, ext, pad: 2, testUrl: `${cleanPath}${pref}01.${ext}` });
+          candidates.push({ cleanPath, pref, ext, pad: 3, testUrl: `${cleanPath}${pref}001.${ext}` });
         }
-        if (matched) break;
       }
-      if (matched) break;
+    }
+
+    // Probe in fast parallel batches of 12 so discovery finishes in <150ms
+    let matched = null;
+    for (let i = 0; i < candidates.length && !matched; i += 12) {
+      const batch = candidates.slice(i, i + 12);
+      const results = await Promise.all(batch.map((c) => probeImageExists(c.testUrl)));
+      const hitIdx = results.findIndex(Boolean);
+      if (hitIdx !== -1) matched = batch[hitIdx];
     }
 
     if (matched) {
       const list = [];
       for (let i = 1; i <= maxCount; i++) {
-        list.push(`${matched.cleanPath}${matched.pref}${i}.${matched.ext}`);
+        const numStr = matched.pad > 0 ? String(i).padStart(matched.pad, "0") : String(i);
+        list.push(`${matched.cleanPath}${matched.pref}${numStr}.${matched.ext}`);
       }
       stickerState.urls = list;
     } else {
-      // Default expected path so user sees helpful message if folder not uploaded yet
       stickerState.urls = [];
     }
 
@@ -4975,12 +5001,13 @@
       if (splash) {
         splash.style.pointerEvents = "none";
         splash.classList.add("fade-out");
-        setTimeout(() => splash.classList.add("hidden"), 450);
+        setTimeout(() => splash.classList.add("hidden"), 400);
       }
       unlockRemoteAudioPlayback();
       playCinematicIntroSound();
-      // Defer permission prompt until after splash fades out so iOS/iPadOS never stalls on entry
-      setTimeout(() => { requestEntryPermissionsOnGesture(); }, 750);
+      // Trigger Notification & Mic permission directly inside user click gesture (required by Chrome/Android/Desktop)
+      // Non-blocking so splash screen never stalls, and asks ONLY ONCE until logout/clear data.
+      requestEntryPermissionsOnGesture();
     };
 
     document.querySelectorAll(".close-modal").forEach((btn) => {

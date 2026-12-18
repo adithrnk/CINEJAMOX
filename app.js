@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.4";
+  const APP_BUILD_VERSION = "4.5.5";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -45,15 +45,15 @@
   const RTC_CONFIG = {
     iceServers: [
       { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:stun1.l.google.com:19302" },
-      { urls: "stun:stun2.l.google.com:19302" },
-      { urls: "stun:stun3.l.google.com:19302" },
-      { urls: "stun:stun4.l.google.com:19302" }
-    ]
+      { urls: "stun:stun1.l.google.com:19302" }
+    ],
+    bundlePolicy: "max-bundle",
+    rtcpMuxPolicy: "require",
+    iceCandidatePoolSize: 2
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.4 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.5 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -390,16 +390,21 @@
     rtcPendingIce: {},     // peerClientId -> RTCIceCandidateInit[]
     rtcSignalRef: null,
     voicePeersRef: null,
-    // WebRTC Cinema Room Live Movie Streaming Mesh (v4.5.4)
+    // WebRTC Cinema Room Live Movie Streaming Mesh (v4.5.5 Ultra-Low-Latency)
     cinemaPeers: {},
+    cinemaDataChannels: {},
+    cinemaNegotiating: {},
     cinemaPendingIce: {},
     cinemaKnownViewers: {},
+    cinemaHandledCmdIds: {},
+    cinemaLastCtrlAt: 0,
     cinemaHostClientId: null,
     cinemaHostName: "",
     cinemaStreamEpoch: 0,
     cinemaLocalStream: null,
     cinemaRemoteStream: null,
-    cinemaCanvasTimer: null,
+    cinemaCanvasRaf: 0,
+    cinemaCanvasDrawFn: null,
     cinemaCanvasEl: null,
     cinemaAudioCtx: null,
     cinemaMediaSourceNode: null,
@@ -407,6 +412,7 @@
     cinemaStreamInfoRef: null,
     cinemaViewersRef: null,
     cinemaSignalRef: null,
+    cinemaCmdsRef: null,
     cinemaRemoteMeta: {
       duration: 0,
       baseTime: 0,
@@ -1106,7 +1112,7 @@
   }
 
 
-  // ---------- Cinema Room Live P2P Movie Streaming Engine (v4.5.4) ----------
+  // ---------- Cinema Room Live P2P Movie Streaming Engine (v4.5.5 Instant-Load & Zero-Delay) ----------
   function isLocalCinemaHost() {
     return !!(
       state.currentMedia &&
@@ -1122,6 +1128,40 @@
       state.currentMedia.source === "local" &&
       !isLocalCinemaHost()
     );
+  }
+
+  function setCinemaLoadingOverlay(show, text = "⚡ Connecting live movie stream...") {
+    const wrap = $("localPlayerWrap");
+    if (!wrap) return;
+    let pill = $("cinemaStreamStatusPill");
+    if (!show) {
+      if (pill) pill.classList.add("hidden");
+      return;
+    }
+    if (!pill) {
+      pill = document.createElement("div");
+      pill.id = "cinemaStreamStatusPill";
+      pill.style.cssText = [
+        "position:absolute",
+        "top:50%",
+        "left:50%",
+        "transform:translate(-50%,-50%)",
+        "z-index:22",
+        "padding:10px 18px",
+        "border-radius:999px",
+        "background:rgba(12,14,22,0.88)",
+        "border:1px solid rgba(255,255,255,0.22)",
+        "color:#f9fafb",
+        "font-size:0.86rem",
+        "font-weight:600",
+        "pointer-events:none",
+        "backdrop-filter:blur(8px)",
+        "box-shadow:0 8px 24px rgba(0,0,0,0.5)"
+      ].join(";");
+      wrap.appendChild(pill);
+    }
+    pill.textContent = text;
+    pill.classList.remove("hidden");
   }
 
   function ensureCinemaUnmuteOverlay(show) {
@@ -1169,14 +1209,39 @@
   }
 
   function stopCinemaCanvasCapture() {
-    if (state.cinemaCanvasTimer) {
-      clearInterval(state.cinemaCanvasTimer);
-      state.cinemaCanvasTimer = null;
+    if (state.cinemaCanvasRaf) {
+      cancelAnimationFrame(state.cinemaCanvasRaf);
+      state.cinemaCanvasRaf = 0;
     }
+    state.cinemaCanvasDrawFn = null;
+  }
+
+  function drawCinemaCanvasOnce() {
+    if (typeof state.cinemaCanvasDrawFn === "function") {
+      state.cinemaCanvasDrawFn();
+    }
+  }
+
+  function tuneCinemaSenderBitrate(pc) {
+    if (!pc || typeof pc.getSenders !== "function") return;
+    pc.getSenders().forEach((sender) => {
+      if (!sender.track || sender.track.kind !== "video" || typeof sender.getParameters !== "function") return;
+      try {
+        const params = sender.getParameters() || {};
+        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+        params.encodings[0].maxBitrate = state.isLowNetwork ? 900000 : 2200000;
+        params.encodings[0].maxFramerate = 30;
+        params.degradationPreference = "maintain-framerate";
+        sender.setParameters(params).catch(() => {});
+      } catch {}
+    });
   }
 
   function captureHostCinemaStream(videoEl) {
     if (!videoEl) return null;
+    if (state.cinemaLocalStream && state.cinemaLocalStream.getVideoTracks().some((t) => t.readyState === "live")) {
+      return state.cinemaLocalStream;
+    }
     stopCinemaCanvasCapture();
 
     // Primary path: Chrome / Edge / Android / Windows / Firefox native HTMLMediaElement.captureStream()
@@ -1184,7 +1249,7 @@
       const fn = videoEl.captureStream || videoEl.mozCaptureStream;
       if (typeof fn === "function") {
         const stream = fn.call(videoEl);
-        if (stream) {
+        if (stream && stream.getTracks().length > 0) {
           state.cinemaLocalStream = stream;
           return stream;
         }
@@ -1193,7 +1258,7 @@
       console.warn("captureStream fallback needed:", err);
     }
 
-    // Fallback path (iOS Safari / iPadOS Safari): Canvas Video + WebAudio AudioContext
+    // Fallback path (iOS Safari / iPadOS Safari): Fast 720p Canvas + WebAudio AudioContext
     try {
       const vw = videoEl.videoWidth || 960;
       const vh = videoEl.videoHeight || 540;
@@ -1208,20 +1273,43 @@
       }
       canvas.width = cw;
       canvas.height = ch;
-      const ctx = canvas.getContext("2d");
+      const ctx = canvas.getContext("2d", { alpha: false });
 
       const drawFrame = () => {
-        if (!videoEl || videoEl.readyState < 2) return;
-        try {
-          ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-        } catch {}
+        if (!videoEl) return;
+        if (videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
+          const targetScale = Math.min(1, 960 / videoEl.videoWidth);
+          const tw = Math.max(320, Math.round((videoEl.videoWidth * targetScale) / 2) * 2);
+          const th = Math.max(180, Math.round((videoEl.videoHeight * targetScale) / 2) * 2);
+          if (canvas.width !== tw || canvas.height !== th) {
+            canvas.width = tw;
+            canvas.height = th;
+          }
+        }
+        if (videoEl.readyState >= 2) {
+          try { ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height); } catch {}
+        }
       };
+      state.cinemaCanvasDrawFn = drawFrame;
       drawFrame();
-      state.cinemaCanvasTimer = setInterval(drawFrame, 40); // ~25 fps smooth mobile stream
+
+      let lastDrawTs = 0;
+      const loopDraw = (ts) => {
+        if (!isLocalCinemaHost()) {
+          state.cinemaCanvasRaf = 0;
+          return;
+        }
+        if (ts - lastDrawTs >= 33) {
+          lastDrawTs = ts;
+          drawFrame();
+        }
+        state.cinemaCanvasRaf = requestAnimationFrame(loopDraw);
+      };
+      state.cinemaCanvasRaf = requestAnimationFrame(loopDraw);
 
       const tracks = [];
       if (typeof canvas.captureStream === "function") {
-        const cStream = canvas.captureStream(25);
+        const cStream = canvas.captureStream(30);
         cStream.getVideoTracks().forEach((t) => tracks.push(t));
       }
 
@@ -1266,16 +1354,23 @@
   }
 
   function cleanupCinemaPeer(peerId) {
+    const dc = state.cinemaDataChannels[peerId];
+    if (dc) {
+      try { dc.onopen = null; dc.onmessage = null; dc.onclose = null; dc.close(); } catch {}
+      delete state.cinemaDataChannels[peerId];
+    }
     const pc = state.cinemaPeers[peerId];
     if (pc) {
       try {
         pc.onicecandidate = null;
         pc.ontrack = null;
+        pc.ondatachannel = null;
         pc.onconnectionstatechange = null;
         pc.close();
       } catch {}
       delete state.cinemaPeers[peerId];
     }
+    delete state.cinemaNegotiating[peerId];
     delete state.cinemaPendingIce[peerId];
   }
 
@@ -1302,7 +1397,9 @@
     state.cinemaLocalStream = null;
     state.cinemaRemoteStream = null;
     state.cinemaKnownViewers = {};
+    state.cinemaHandledCmdIds = {};
     ensureCinemaUnmuteOverlay(false);
+    setCinemaLoadingOverlay(false);
 
     if (state.cinemaStreamInfoRef) {
       try { state.cinemaStreamInfoRef.off(); } catch {}
@@ -1321,14 +1418,199 @@
       try { state.cinemaSignalRef.remove(); } catch {}
       state.cinemaSignalRef = null;
     }
+    if (state.cinemaCmdsRef) {
+      try { state.cinemaCmdsRef.off(); } catch {}
+      state.cinemaCmdsRef = null;
+    }
     state.cinemaHostClientId = null;
     state.cinemaHostName = "";
+  }
+
+  // ---------- Zero-Delay P2P Control Channel (DataChannel + Dedicated Firebase Queue Fallback) ----------
+  function sendCinemaControlCommand(action, time, playing, duration) {
+    if (!state.currentMedia || state.currentMedia.source !== "local") return;
+    const cmdId = `${state.clientId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const payload = {
+      type: "cinemaCmd",
+      cmdId,
+      from: state.clientId,
+      senderName: state.user.name || "Viewer",
+      action,
+      time: typeof time === "number" ? time : getCurrentPlaybackTime(),
+      playing: !!playing,
+      duration: typeof duration === "number" && duration > 0 ? duration : getCurrentMediaDuration(),
+      ts: serverNow()
+    };
+
+    state.cinemaLastCtrlAt = Date.now();
+
+    // 1. Primary: Direct WebRTC DataChannel to Host (~15-40ms latency!)
+    let sentOverDc = false;
+    const hostId = state.cinemaHostClientId;
+    if (hostId && state.cinemaDataChannels[hostId] && state.cinemaDataChannels[hostId].readyState === "open") {
+      try {
+        state.cinemaDataChannels[hostId].send(JSON.stringify(payload));
+        sentOverDc = true;
+      } catch {}
+    }
+
+    // 2. Reliable Backup: Dedicated Firebase command queue (never overwritten by heartbeats!)
+    if (!sentOverDc && state.firebaseActive && state.db && state.roomDbKey) {
+      state.db.ref(`rooms/${state.roomDbKey}/cinemaCmds`).push(payload).catch(() => {});
+    }
+  }
+
+  function pushHostStateOverDataChannel(targetPeerId = null) {
+    if (!isLocalCinemaHost()) return;
+    const lv = $("localVideoPlayer");
+    if (!lv) return;
+    const dur = Number.isFinite(lv.duration) && lv.duration > 0 ? lv.duration : (state.cinemaRemoteMeta.duration || 0);
+    const cur = Number.isFinite(lv.currentTime) ? lv.currentTime : 0;
+    const isPlaying = !lv.paused && !lv.ended;
+
+    state.cinemaRemoteMeta = {
+      duration: dur,
+      baseTime: cur,
+      playing: isPlaying,
+      updatedAt: Date.now()
+    };
+
+    const msg = JSON.stringify({
+      type: "cinemaState",
+      playing: isPlaying,
+      time: cur,
+      duration: dur,
+      ts: serverNow()
+    });
+
+    if (targetPeerId) {
+      const dc = state.cinemaDataChannels[targetPeerId];
+      if (dc && dc.readyState === "open") {
+        try { dc.send(msg); } catch {}
+      }
+      return;
+    }
+
+    Object.values(state.cinemaDataChannels).forEach((dc) => {
+      if (dc && dc.readyState === "open") {
+        try { dc.send(msg); } catch {}
+      }
+    });
+  }
+
+  function executeHostCinemaCommand(cmd) {
+    if (!cmd || !isLocalCinemaHost()) return;
+    if (cmd.from === state.clientId) return;
+    if (cmd.cmdId && state.cinemaHandledCmdIds[cmd.cmdId]) return;
+    if (cmd.cmdId) {
+      state.cinemaHandledCmdIds[cmd.cmdId] = Date.now();
+      const keys = Object.keys(state.cinemaHandledCmdIds);
+      if (keys.length > 60) {
+        keys.slice(0, 30).forEach((k) => delete state.cinemaHandledCmdIds[k]);
+      }
+    }
+
+    const lv = $("localVideoPlayer");
+    if (!lv) return;
+
+    suppressSyncFor(350);
+    if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "suspended") {
+      state.cinemaAudioCtx.resume().catch(() => {});
+    }
+
+    if (cmd.action === "play") {
+      const t = typeof cmd.time === "number" && cmd.time >= 0 ? cmd.time : lv.currentTime || 0;
+      if (Math.abs((lv.currentTime || 0) - t) > 0.6) {
+        try { lv.currentTime = t; } catch {}
+      }
+      lv.play().catch(() => {
+        lv.muted = true;
+        lv.play().catch(() => {});
+      });
+    } else if (cmd.action === "pause") {
+      lv.pause();
+      if (typeof cmd.time === "number" && cmd.time >= 0 && Math.abs((lv.currentTime || 0) - cmd.time) > 0.4) {
+        try { lv.currentTime = cmd.time; } catch {}
+      }
+      drawCinemaCanvasOnce();
+    } else if (cmd.action === "seek") {
+      const targetT = Math.max(0, typeof cmd.time === "number" ? cmd.time : 0);
+      try { lv.currentTime = targetT; } catch {}
+      if (cmd.playing) {
+        lv.play().catch(() => {
+          lv.muted = true;
+          lv.play().catch(() => {});
+        });
+      } else {
+        lv.pause();
+        setTimeout(() => drawCinemaCanvasOnce(), 60);
+      }
+    }
+
+    syncSeekSliderUI();
+    pushHostStateOverDataChannel();
+    setTimeout(() => pushHostStateOverDataChannel(), 120);
+  }
+
+  function applyInstantCinemaStateFromHost(msg) {
+    if (!msg || !isLocalCinemaRemoteViewer()) return;
+    // Ignore stale host updates right after viewer clicked Play/Pause/Seek
+    if (Date.now() - (state.cinemaLastCtrlAt || 0) < 450 && msg.isHeartbeat) return;
+
+    const durVal = Number(msg.duration || state.cinemaRemoteMeta.duration || 0);
+    const rawT = typeof msg.time === "number" ? msg.time : 0;
+    const isPlaying = !!msg.playing;
+    const latency = isPlaying && msg.ts ? Math.max(0, Math.min(2, (serverNow() - msg.ts) / 1000)) : 0;
+
+    state.cinemaRemoteMeta = {
+      duration: durVal,
+      baseTime: rawT + latency,
+      playing: isPlaying,
+      updatedAt: Date.now()
+    };
+    if (state.currentMedia) {
+      state.currentMedia.time = state.cinemaRemoteMeta.baseTime;
+      state.currentMedia.playing = isPlaying;
+      if (durVal > 0) state.currentMedia.duration = durVal;
+    }
+    syncSeekSliderUI();
+  }
+
+  function bindCinemaDataChannel(peerId, dc) {
+    if (!dc) return;
+    state.cinemaDataChannels[peerId] = dc;
+    dc.onopen = () => {
+      if (isLocalCinemaHost()) {
+        pushHostStateOverDataChannel(peerId);
+      }
+    };
+    dc.onmessage = (ev) => {
+      try {
+        const msg = JSON.parse(ev.data);
+        if (msg.type === "cinemaCmd") {
+          executeHostCinemaCommand(msg);
+        } else if (msg.type === "cinemaState") {
+          applyInstantCinemaStateFromHost(msg);
+        }
+      } catch {}
+    };
+    dc.onclose = () => {
+      if (state.cinemaDataChannels[peerId] === dc) {
+        delete state.cinemaDataChannels[peerId];
+      }
+    };
   }
 
   function createCinemaHostPeerConnection(viewerId) {
     cleanupCinemaPeer(viewerId);
     const pc = new RTCPeerConnection(RTC_CONFIG);
     state.cinemaPeers[viewerId] = pc;
+
+    // Create ultra-low-latency control DataChannel BEFORE creating offer
+    try {
+      const dc = pc.createDataChannel("cjx-cinema-ctrl", { ordered: true });
+      bindCinemaDataChannel(viewerId, dc);
+    } catch {}
 
     const stream = state.cinemaLocalStream;
     if (stream) {
@@ -1347,7 +1629,11 @@
     };
 
     pc.onconnectionstatechange = () => {
-      if (pc.connectionState === "failed" || pc.connectionState === "closed") {
+      if (pc.connectionState === "connected") {
+        delete state.cinemaNegotiating[viewerId];
+        tuneCinemaSenderBitrate(pc);
+        pushHostStateOverDataChannel(viewerId);
+      } else if (pc.connectionState === "failed" || pc.connectionState === "closed") {
         cleanupCinemaPeer(viewerId);
       }
     };
@@ -1355,15 +1641,28 @@
     return pc;
   }
 
-  async function sendCinemaOfferToViewer(viewerId) {
+  async function sendCinemaOfferToViewer(viewerId, forceNew = false) {
     if (!viewerId || viewerId === state.clientId) return;
     if (!isLocalCinemaHost()) return;
+
+    const existingPc = state.cinemaPeers[viewerId];
+    if (!forceNew && existingPc) {
+      const cs = existingPc.connectionState;
+      if (cs === "connected" || cs === "connecting" || cs === "new") {
+        return; // NEVER tear down an active or negotiating connection!
+      }
+    }
+    if (!forceNew && state.cinemaNegotiating[viewerId] && Date.now() - state.cinemaNegotiating[viewerId] < 6000) {
+      return;
+    }
+
     const lv = $("localVideoPlayer");
     if (!state.cinemaLocalStream || state.cinemaLocalStream.getTracks().length === 0) {
       if (lv) captureHostCinemaStream(lv);
     }
     if (!state.cinemaLocalStream || state.cinemaLocalStream.getTracks().length === 0) return;
 
+    state.cinemaNegotiating[viewerId] = Date.now();
     try {
       const pc = createCinemaHostPeerConnection(viewerId);
       const offer = await pc.createOffer();
@@ -1374,26 +1673,27 @@
         sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : { type: offer.type, sdp: offer.sdp }
       });
     } catch (err) {
+      delete state.cinemaNegotiating[viewerId];
       console.warn("Cinema WebRTC offer error:", err);
     }
   }
 
-  function syncCinemaStreamTracksWithAllViewers() {
+  function refreshCinemaStreamTracksInPlace() {
+    // Non-destructive: ONLY connects viewers who don't have an active peer yet, NEVER tears down connected peers!
     if (!isLocalCinemaHost()) return;
     const lv = $("localVideoPlayer");
     if (!lv) return;
-    const prevCount = state.cinemaLocalStream ? state.cinemaLocalStream.getTracks().length : 0;
-    if (prevCount < 2) {
-      const refreshed = captureHostCinemaStream(lv);
-      if (!refreshed) return;
+    if (!state.cinemaLocalStream || state.cinemaLocalStream.getTracks().length === 0) {
+      captureHostCinemaStream(lv);
     }
+    const stream = state.cinemaLocalStream;
+    if (!stream || stream.getTracks().length === 0) return;
+
     const viewerIds = Object.keys(state.cinemaKnownViewers || {}).filter((id) => id !== state.clientId);
     viewerIds.forEach((vid) => {
       const pc = state.cinemaPeers[vid];
-      const existingSenders = pc ? pc.getSenders().filter((s) => s.track).length : 0;
-      const trackCount = state.cinemaLocalStream ? state.cinemaLocalStream.getTracks().length : 0;
-      if (!pc || pc.connectionState === "failed" || pc.connectionState === "closed" || existingSenders < trackCount) {
-        sendCinemaOfferToViewer(vid);
+      if (!pc || pc.connectionState === "failed" || pc.connectionState === "closed") {
+        sendCinemaOfferToViewer(vid, false);
       }
     });
   }
@@ -1429,7 +1729,7 @@
     }
 
     const viewerIds = Object.keys(state.cinemaKnownViewers || {}).filter((id) => id !== state.clientId);
-    viewerIds.forEach((vid) => sendCinemaOfferToViewer(vid));
+    viewerIds.forEach((vid) => sendCinemaOfferToViewer(vid, true));
   }
 
   function attachRemoteCinemaViewerUI(info) {
@@ -1486,12 +1786,17 @@
     syncSeekSliderUI();
 
     const existingPc = state.cinemaPeers[info.hostClientId];
-    if (!alreadyWatchingSame || !existingPc || existingPc.connectionState === "failed" || existingPc.connectionState === "closed") {
-      showToast(`🎬 Connecting to ${state.cinemaHostName}'s Cinema Room stream...`);
-      sendCinemaSignal(info.hostClientId, {
-        signalType: "requestStream",
-        streamEpoch: state.cinemaStreamEpoch
-      });
+    const isAlive = existingPc && ["connected", "connecting", "new"].includes(existingPc.connectionState);
+    if (!alreadyWatchingSame || !isAlive) {
+      setCinemaLoadingOverlay(true, `⚡ Connecting to ${state.cinemaHostName}'s movie...`);
+      // Only request stream if we haven't requested in the last 3s (Host already pushes offer immediately!)
+      if (!state.cinemaNegotiating[info.hostClientId] || Date.now() - state.cinemaNegotiating[info.hostClientId] > 3000) {
+        state.cinemaNegotiating[info.hostClientId] = Date.now();
+        sendCinemaSignal(info.hostClientId, {
+          signalType: "requestStream",
+          streamEpoch: state.cinemaStreamEpoch
+        });
+      }
     }
   }
 
@@ -1502,7 +1807,8 @@
     try {
       if (sig.signalType === "requestStream") {
         if (isLocalCinemaHost()) {
-          await sendCinemaOfferToViewer(peerId);
+          // Only send offer if not already connected/negotiating for this epoch
+          await sendCinemaOfferToViewer(peerId, false);
         }
         return;
       }
@@ -1513,6 +1819,10 @@
         const pc = new RTCPeerConnection(RTC_CONFIG);
         state.cinemaPeers[peerId] = pc;
         state.cinemaRemoteStream = new MediaStream();
+
+        pc.ondatachannel = (ev) => {
+          if (ev.channel) bindCinemaDataChannel(peerId, ev.channel);
+        };
 
         pc.onicecandidate = (ev) => {
           if (ev.candidate) {
@@ -1541,19 +1851,30 @@
           if (lv) {
             $("emptyStage")?.classList.add("hidden");
             $("localPlayerWrap")?.classList.remove("hidden");
+            lv.autoplay = true;
+            lv.playsInline = true;
+            lv.setAttribute("playsinline", "");
+            lv.setAttribute("webkit-playsinline", "");
             if (lv.getAttribute("src")) {
               lv.removeAttribute("src");
             }
             if (lv.srcObject !== state.cinemaRemoteStream) {
               lv.srcObject = state.cinemaRemoteStream;
             }
+            const hideLoader = () => setCinemaLoadingOverlay(false);
+            lv.addEventListener("loadeddata", hideLoader, { once: true });
+            lv.addEventListener("playing", hideLoader, { once: true });
+            if (lv.readyState >= 2) hideLoader();
+
             lv.muted = false;
             lv.play().then(() => {
               ensureCinemaUnmuteOverlay(false);
+              hideLoader();
             }).catch(() => {
               lv.muted = true;
               lv.play().then(() => {
                 ensureCinemaUnmuteOverlay(true);
+                hideLoader();
               }).catch(() => {
                 ensureCinemaUnmuteOverlay(true);
               });
@@ -1563,7 +1884,9 @@
 
         pc.onconnectionstatechange = () => {
           if (pc.connectionState === "connected") {
-            showToast(`🎬 Connected to ${state.cinemaHostName || "Host"}'s movie stream!`);
+            delete state.cinemaNegotiating[peerId];
+            setCinemaLoadingOverlay(false);
+            showToast(`🎬 Live stream connected!`);
           } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
             setTimeout(() => {
               if (
@@ -1576,7 +1899,7 @@
                   streamEpoch: state.cinemaStreamEpoch
                 });
               }
-            }, 1800);
+            }, 1500);
           }
         };
 
@@ -1599,6 +1922,7 @@
         if (!pc) return;
         if (pc.signalingState === "have-local-offer") {
           await pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+          delete state.cinemaNegotiating[peerId];
           if (state.cinemaPendingIce[peerId]) {
             for (const c of state.cinemaPendingIce[peerId]) {
               await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
@@ -1628,6 +1952,7 @@
     state.cinemaStreamInfoRef = roomRef.child("cinemaStream");
     state.cinemaViewersRef = roomRef.child("cinemaViewers");
     state.cinemaSignalRef = roomRef.child(`cinemaSignals/${state.clientId}`);
+    state.cinemaCmdsRef = roomRef.child("cinemaCmds");
 
     const myViewerRef = state.cinemaViewersRef.child(state.clientId);
     myViewerRef.set({
@@ -1645,6 +1970,18 @@
       handleIncomingCinemaSignal(sig);
     });
 
+    // Dedicated Firebase command queue fallback (never collides with heartbeats!)
+    state.cinemaCmdsRef.on("child_added", (snap) => {
+      const cmd = snap.val();
+      if (!cmd) return;
+      if (isLocalCinemaHost()) {
+        snap.ref.remove().catch(() => {});
+        executeHostCinemaCommand(cmd);
+      } else if (cmd.ts && Date.now() - cmd.ts > 15000) {
+        snap.ref.remove().catch(() => {});
+      }
+    });
+
     state.cinemaViewersRef.on("value", (snap) => {
       const viewers = snap.val() || {};
       state.cinemaKnownViewers = viewers;
@@ -1655,7 +1992,7 @@
         const activeViewerIds = Object.keys(viewers).filter((id) => id !== state.clientId);
         activeViewerIds.forEach((vid) => {
           if (!state.cinemaPeers[vid]) {
-            sendCinemaOfferToViewer(vid);
+            sendCinemaOfferToViewer(vid, false);
           }
         });
       }
@@ -1670,13 +2007,14 @@
           state.cinemaHostClientId = null;
           state.cinemaHostName = "";
           ensureCinemaUnmuteOverlay(false);
+          setCinemaLoadingOverlay(false);
           const lv = $("localVideoPlayer");
           if (lv) {
             lv.srcObject = null;
             lv.removeAttribute("src");
           }
           if ($("localFileMeta")) {
-            $("localFileMeta").textContent = "No file selected • Stream MP4/WebM directly to everyone in the room";
+            $("localFileMeta").textContent = "No file selected • Streams live to everyone in the room (no file needed on their device)";
           }
           showFreshBlankStageForSource("local");
           showToast("Cinema Room stream ended.");
@@ -1686,7 +2024,6 @@
 
       if (info.hostClientId === state.clientId) return;
 
-      // Another viewer in the room started hosting a movie — disconnect our old host state if any
       if (state.cinemaLocalStream) {
         stopCinemaCanvasCapture();
         state.cinemaLocalStream = null;
@@ -1697,17 +2034,12 @@
 
   function broadcastAuthoritativeHostState() {
     if (!isLocalCinemaHost()) return;
+    pushHostStateOverDataChannel();
     const lv = $("localVideoPlayer");
     if (!lv) return;
     const dur = Number.isFinite(lv.duration) && lv.duration > 0 ? lv.duration : (state.cinemaRemoteMeta.duration || 0);
     const cur = Number.isFinite(lv.currentTime) ? lv.currentTime : 0;
     const isPlaying = !lv.paused && !lv.ended;
-    state.cinemaRemoteMeta = {
-      duration: dur,
-      baseTime: cur,
-      playing: isPlaying,
-      updatedAt: Date.now()
-    };
     broadcastEvent({
       type: "playback",
       action: isPlaying ? "play" : "pause",
@@ -3431,10 +3763,16 @@
           startHtml5Playback();
 
           if (media.source === "local" && media.objectUrl) {
+            localVid.preload = "auto";
+            localVid.playsInline = true;
             const onLocalHostMeta = () => {
               if (!state.currentMedia || state.currentMedia.source !== "local" || !state.localObjectUrl) return;
               const realDur = Number.isFinite(localVid.duration) && localVid.duration > 0 ? localVid.duration : 0;
               state.currentMedia.duration = realDur;
+              // Force instant Frame 1 decode on iOS/Android/Chrome even before Play is tapped
+              if (localVid.readyState < 2 && localVid.currentTime === 0 && realDur > 0.1) {
+                try { localVid.currentTime = 0.02; } catch {}
+              }
               startHostingCinemaStream(localVid, media.title, realDur);
               syncSeekSliderUI();
               broadcastAuthoritativeHostState();
@@ -3942,6 +4280,9 @@
 
     if (state.currentMedia?.source === "local") {
       if (isLocalCinemaRemoteViewer()) {
+        if (packet.isHeartbeat && Date.now() - (state.cinemaLastCtrlAt || 0) < 850) {
+          return;
+        }
         const durVal = Number(packet.duration || (incomingMedia && incomingMedia.duration) || state.cinemaRemoteMeta.duration || 0);
         state.cinemaRemoteMeta = {
           duration: durVal,
@@ -3956,21 +4297,16 @@
         return;
       }
 
-      // Host receives a Play / Pause / Seek / -10s / +10s command from a remote viewer!
+      // Host receives a Play / Pause / Seek / -10s / +10s command from a remote viewer
       if (isLocalCinemaHost()) {
         if (packet.isHeartbeat) return;
-        suppressSyncFor(260);
-        if (packet.action === "play") {
-          seekAndPlay(targetTime, true, false, false);
-        } else if (packet.action === "pause") {
-          seekAndPlay(rawTime, false, false, false);
-        } else if (packet.action === "seek") {
-          seekAndPlay(isPlayingState ? targetTime : rawTime, isPlayingState, false, true);
-        }
-        syncCinemaStreamTracksWithAllViewers();
-        setTimeout(() => syncCinemaStreamTracksWithAllViewers(), 250);
-        setTimeout(() => broadcastAuthoritativeHostState(), 180);
-        syncSeekSliderUI();
+        executeHostCinemaCommand({
+          cmdId: packet.cmdId || packetKey,
+          from: packet.clientId || packet.sender,
+          action: packet.action,
+          time: isPlayingState ? targetTime : rawTime,
+          playing: isPlayingState
+        });
         return;
       }
     }
@@ -4570,7 +4906,7 @@
     });
   }
 
-  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.5.4) ----------
+  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.5.5) ----------
   const STICKER_PRIORITY_COUNT = 10;
   const stickerState = {
     urls: [],
@@ -5599,7 +5935,7 @@
   }
 
 
-  // ---------- New OTT Releases Hub Engine (v4.5.4 — Live TMDB + ott-releases.json) ----------
+  // ---------- New OTT Releases Hub Engine (v4.5.5 — Live TMDB + ott-releases.json) ----------
   const ottState = {
     activeCat: "mollywood",
     data: null,
@@ -6356,16 +6692,24 @@
         isPlayingNow = true;
       }
 
-      suppressSyncFor(220);
+      suppressSyncFor(350);
       seekAndPlay(clamped, isPlayingNow, true, true);
-      broadcastEvent({
-        type: "playback",
-        action: "seek",
-        media: sanitizeMediaForSync(state.currentMedia),
-        time: clamped,
-        playing: isPlayingNow,
-        duration: dur
-      });
+      if (isLocalCinemaRemoteViewer()) {
+        sendCinemaControlCommand("seek", clamped, isPlayingNow, dur);
+      } else {
+        if (isLocalCinemaHost()) {
+          drawCinemaCanvasOnce();
+          pushHostStateOverDataChannel();
+        }
+        broadcastEvent({
+          type: "playback",
+          action: "seek",
+          media: sanitizeMediaForSync(state.currentMedia),
+          time: clamped,
+          playing: isPlayingNow,
+          duration: dur
+        });
+      }
       syncSeekSliderUI();
     };
 
@@ -6631,7 +6975,8 @@
           if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "suspended") {
             state.cinemaAudioCtx.resume().catch(() => {});
           }
-          syncCinemaStreamTracksWithAllViewers();
+          refreshCinemaStreamTracksInPlace();
+          pushHostStateOverDataChannel();
         }
         if (isSyncSuppressed()) return;
         if (!canControlPlayback()) {
@@ -6652,6 +6997,10 @@
 
       localVid.addEventListener("pause", () => {
         if (isLocalCinemaRemoteViewer()) return;
+        if (isLocalCinemaHost()) {
+          drawCinemaCanvasOnce();
+          pushHostStateOverDataChannel();
+        }
         if (isSyncSuppressed() || localVid.ended) return;
         if (!canControlPlayback()) return;
         const dur = Number.isFinite(localVid.duration) && localVid.duration > 0 ? localVid.duration : undefined;
@@ -6667,6 +7016,10 @@
 
       localVid.addEventListener("seeked", () => {
         if (isLocalCinemaRemoteViewer()) return;
+        if (isLocalCinemaHost()) {
+          drawCinemaCanvasOnce();
+          pushHostStateOverDataChannel();
+        }
         if (isSyncSuppressed()) return;
         if (!canControlPlayback()) return;
         const dur = Number.isFinite(localVid.duration) && localVid.duration > 0 ? localVid.duration : undefined;
@@ -6680,16 +7033,10 @@
         });
       });
 
-      localVid.addEventListener("playing", () => {
-        if (isLocalCinemaHost()) {
-          syncCinemaStreamTracksWithAllViewers();
-          setTimeout(() => syncCinemaStreamTracksWithAllViewers(), 220);
-        }
-      });
-
       localVid.addEventListener("loadeddata", () => {
         if (isLocalCinemaHost()) {
-          syncCinemaStreamTracksWithAllViewers();
+          drawCinemaCanvasOnce();
+          refreshCinemaStreamTracksInPlace();
         }
       });
 
@@ -6712,25 +7059,18 @@
           if (!canControlPlayback()) return;
           const willPlay = !(state.cinemaRemoteMeta && state.cinemaRemoteMeta.playing);
           const t = getCurrentPlaybackTime();
-          suppressSyncFor(SYNC_SUPPRESS_MS);
+          suppressSyncFor(350);
           seekAndPlay(t, willPlay, true, false);
-          broadcastEvent({
-            type: "playback",
-            action: willPlay ? "play" : "pause",
-            media: sanitizeMediaForSync(state.currentMedia),
-            time: t,
-            playing: willPlay,
-            duration: getCurrentMediaDuration(),
-            remoteControl: true
-          });
+          sendCinemaControlCommand(willPlay ? "play" : "pause", t, willPlay, getCurrentMediaDuration());
           return;
         }
         if (!canControlPlayback()) return;
         const t = localVid.currentTime || 0;
         const willPlay = localVid.paused;
         const dur = Number.isFinite(localVid.duration) && localVid.duration > 0 ? localVid.duration : undefined;
-        suppressSyncFor(SYNC_SUPPRESS_MS);
+        suppressSyncFor(350);
         seekAndPlay(t, willPlay, true, false);
+        if (isLocalCinemaHost()) pushHostStateOverDataChannel();
         broadcastEvent({
           type: "playback",
           action: willPlay ? "play" : "pause",
@@ -6752,26 +7092,32 @@
       loadMedia({ source: "youtube", url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", title: "Big Buck Bunny — 4K Cinema Demo", playing: false }, true);
     };
 
-    // Transport Controls
+    // Transport Controls (Single-Click Instant Response + Zero-Delay DataChannel)
     if ($("syncPlayBtn")) $("syncPlayBtn").onclick = () => {
       if (!canControlPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to play.");
       const t = getCurrentPlaybackTime();
       const dur = getCurrentMediaDuration();
-      suppressSyncFor(SYNC_SUPPRESS_MS);
+      suppressSyncFor(350);
       const handled = seekAndPlay(t, true, true, false);
       if (handled) {
-        if (isLocalCinemaHost()) syncCinemaStreamTracksWithAllViewers();
-        broadcastEvent({
-          type: "playback",
-          action: "play",
-          media: sanitizeMediaForSync(state.currentMedia),
-          time: t,
-          playing: true,
-          duration: dur > 0 ? dur : undefined,
-          remoteControl: isLocalCinemaRemoteViewer()
-        });
-        showToast("Playing & synced for everyone");
+        if (isLocalCinemaRemoteViewer()) {
+          sendCinemaControlCommand("play", t, true, dur);
+        } else {
+          if (isLocalCinemaHost()) {
+            refreshCinemaStreamTracksInPlace();
+            pushHostStateOverDataChannel();
+          }
+          broadcastEvent({
+            type: "playback",
+            action: "play",
+            media: sanitizeMediaForSync(state.currentMedia),
+            time: t,
+            playing: true,
+            duration: dur > 0 ? dur : undefined
+          });
+        }
+        showToast("▶ Playing");
       }
     };
 
@@ -6780,19 +7126,26 @@
       if (!state.currentMedia) return showToast("Load a video first to pause.");
       const t = getCurrentPlaybackTime();
       const dur = getCurrentMediaDuration();
-      suppressSyncFor(SYNC_SUPPRESS_MS);
+      suppressSyncFor(350);
       const handled = seekAndPlay(t, false, true, false);
       if (handled) {
-        broadcastEvent({
-          type: "playback",
-          action: "pause",
-          media: sanitizeMediaForSync(state.currentMedia),
-          time: t,
-          playing: false,
-          duration: dur > 0 ? dur : undefined,
-          remoteControl: isLocalCinemaRemoteViewer()
-        });
-        showToast("Paused for everyone");
+        if (isLocalCinemaRemoteViewer()) {
+          sendCinemaControlCommand("pause", t, false, dur);
+        } else {
+          if (isLocalCinemaHost()) {
+            drawCinemaCanvasOnce();
+            pushHostStateOverDataChannel();
+          }
+          broadcastEvent({
+            type: "playback",
+            action: "pause",
+            media: sanitizeMediaForSync(state.currentMedia),
+            time: t,
+            playing: false,
+            duration: dur > 0 ? dur : undefined
+          });
+        }
+        showToast("⏸ Paused");
       }
     };
 
@@ -7383,6 +7736,9 @@
             isPlayingNow = !!(lv && !lv.paused && !lv.ended);
           }
           if (isPlayingNow) {
+            if (isLocalCinemaHost()) {
+              pushHostStateOverDataChannel();
+            }
             const curDur = getCurrentMediaDuration();
             broadcastEvent({
               type: "playback",

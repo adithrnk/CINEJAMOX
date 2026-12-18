@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.4)
+ * CINEJAMOX Configuration File (v4.5.5)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,18 +10,18 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.4",
+  version: "4.5.5",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.4",
-    title: "Cinema Room Live P2P Movie Streaming",
-    highlights: "Stream local movies directly to everyone in the room (no file needed on their device) with shared Play, Pause, Seek, -10s & +10s controls.",
+    version: "4.5.5",
+    title: "Instant Cinema Room Load & Zero-Delay Controls",
+    highlights: "Instant Cinema Room movie loading (fixed 1-min delay/black screen) and single-click zero-delay Play, Pause & Seek via direct WebRTC DataChannel.",
     details: [
-      "Direct WebRTC P2P local movie streaming in Cinema Room — everyone watches live without needing the file on their phone.",
-      "Shared remote playback controls: everyone in the room can Play, Pause, Forward (+10s), Backward (-10s), and Seek."
+      "Fixed 1-minute loading & black screen in Cinema Room with instant Frame-1 decode, fast ICE negotiation, and zero peer teardowns.",
+      "Single-click zero-delay Play, Pause, Seek, -10s & +10s via direct WebRTC DataChannel + dedicated command queue (eliminated double-click bug)."
     ]
   },
 

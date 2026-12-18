@@ -7,7 +7,7 @@ const REQUEST_TIMEOUT_MS = 12000;
 const WIKI_USER_AGENT = "CineJamOTTTracker/2.0 (https://adithrnk.github.io) Node.js";
 const RSS_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
-const TMDB_API_KEY = String(process.env.TMDB_API_KEY || "").trim();
+const TMDB_API_KEY = String(process.env.TMDB_API_KEY || "ee5157cb3512f444fb394dc197d2d124").trim();
 const TMDB_READ_TOKEN = String(process.env.TMDB_READ_TOKEN || "").trim();
 const HAS_TMDB = Boolean(TMDB_API_KEY || TMDB_READ_TOKEN);
 

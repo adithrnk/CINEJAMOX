@@ -4886,37 +4886,176 @@
   }
 
 
-  // ---------- New OTT Releases Hub Engine (v4.4.2 Pro — Auto-Updated via ott-releases.json) ----------
+  // ---------- New OTT Releases Hub Engine (v4.4.2 Pro — Live TMDB + ott-releases.json) ----------
   const ottState = {
     activeCat: "mollywood",
     data: null,
     loading: false
   };
 
+  const OTT_TMDB_CAT_LANG = {
+    mollywood: "ml",
+    kollywood: "ta",
+    bollywood: "hi",
+    tollywood: "te",
+    sandalwood: "kn",
+    hollywood: "en"
+  };
+
+  function getTmdbKey() {
+    return String(
+      (CFG && CFG.tmdbApiKey) ||
+      (CFG && CFG.googleConsole && CFG.googleConsole.tmdbApiKey) ||
+      ""
+    ).trim();
+  }
+
+  function formatOttReadableDate(iso) {
+    const m = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return iso || "This Week";
+    const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const mi = Number(m[2]) - 1;
+    return `${Number(m[3])} ${months[mi] || ""} ${m[1]}`.trim();
+  }
+
+  async function fetchLiveTmdbOttForCategory(catKey) {
+    const apiKey = getTmdbKey();
+    const langCode = OTT_TMDB_CAT_LANG[catKey];
+    if (!apiKey || !langCode) return [];
+
+    const now = new Date();
+    const maxIso = new Date(now.getTime() + 14 * 86400000).toISOString().slice(0, 10);
+    const minIso = new Date(now.getTime() - 90 * 86400000).toISOString().slice(0, 10);
+
+    const discoverUrl =
+      `https://api.themoviedb.org/3/discover/movie?api_key=${encodeURIComponent(apiKey)}` +
+      `&with_original_language=${encodeURIComponent(langCode)}` +
+      `&watch_region=IN&with_watch_monetization_types=flatrate|free|ads` +
+      `&primary_release_date.gte=${minIso}&primary_release_date.lte=${maxIso}` +
+      `&sort_by=primary_release_date.desc&page=1`;
+
+    const res = await fetch(discoverUrl);
+    if (!res.ok) throw new Error("TMDB discover HTTP " + res.status);
+    const data = await res.json();
+    const results = Array.isArray(data && data.results) ? data.results.slice(0, 12) : [];
+
+    const details = await Promise.all(
+      results.map(async (item) => {
+        try {
+          const detUrl =
+            `https://api.themoviedb.org/3/movie/${item.id}?api_key=${encodeURIComponent(apiKey)}` +
+            `&language=en-US&append_to_response=credits,watch/providers,release_dates`;
+          const dr = await fetch(detUrl);
+          if (!dr.ok) return null;
+          const d = await dr.json();
+
+          const inProv = (d["watch/providers"] && d["watch/providers"].results && d["watch/providers"].results.IN) || {};
+          const streamList = [...(inProv.flatrate || []), ...(inProv.free || []), ...(inProv.ads || [])];
+          const rentList = inProv.rent || [];
+          let platform = "TBA";
+          if (streamList.length) {
+            platform = streamList[0].provider_name || "OTT";
+          } else if (rentList.length) {
+            platform = `${rentList[0].provider_name} (Rent)`;
+          }
+
+          const rdResults = (d.release_dates && d.release_dates.results) || [];
+          const inEntry = rdResults.find((r) => r.iso_3166_1 === "IN");
+          const inDates = (inEntry && inEntry.release_dates) || [];
+          const digIn = inDates.find((x) => x.type === 4 && x.release_date);
+          let dateIso = digIn ? String(digIn.release_date).slice(0, 10) : String(d.release_date || "").slice(0, 10);
+
+          const directors = ((d.credits && d.credits.crew) || [])
+            .filter((c) => c.job === "Director")
+            .map((c) => c.name)
+            .filter(Boolean)
+            .slice(0, 2)
+            .join(", ");
+
+          const cast = ((d.credits && d.credits.cast) || [])
+            .map((c) => c.name)
+            .filter(Boolean)
+            .slice(0, 5)
+            .join(", ");
+
+          const genre = (d.genres || [])
+            .map((g) => g.name)
+            .filter(Boolean)
+            .slice(0, 3)
+            .join(", ");
+
+          const poster = d.poster_path
+            ? `https://image.tmdb.org/t/p/w342${d.poster_path}`
+            : (item.poster_path ? `https://image.tmdb.org/t/p/w342${item.poster_path}` : "assets/icon.svg");
+
+          return {
+            title: d.title || item.title || "Untitled Movie",
+            poster,
+            platform,
+            releaseDate: dateIso ? formatOttReadableDate(dateIso) : "This Week",
+            releaseDateIso: dateIso,
+            director: directors || "TBA",
+            cast: cast || "TBA",
+            genre: genre || "TBA",
+            description: (d.overview || item.overview || "Weekly OTT release update.").trim()
+          };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    return details.filter(Boolean);
+  }
+
   async function fetchOttReleases(forceRefresh = false) {
     if (ottState.loading) return;
-    if (ottState.data && !forceRefresh) {
+    if (!ottState.data) {
+      ottState.data = { updatedAt: "", categories: {} };
+    }
+    const cat = ottState.activeCat || "mollywood";
+    const hasCatCached = Array.isArray(ottState.data.categories[cat]) && ottState.data.categories[cat].length > 0;
+    if (hasCatCached && !forceRefresh) {
       renderOttMovies();
       return;
     }
+
     ottState.loading = true;
     const grid = $("ottMoviesGrid");
     const lbl = $("ottUpdatedLabel");
     if (lbl) lbl.textContent = "Loading latest OTT releases...";
-    if (grid && !ottState.data) {
+    if (grid && !hasCatCached) {
       grid.innerHTML = `<div class="ott-empty-state">Fetching latest weekly OTT releases...</div>`;
     }
 
     try {
+      // 1. Live TMDB API fetch for exact Poster, Director, Cast, Genre, Release Date & Platform
+      const liveList = await fetchLiveTmdbOttForCategory(cat);
+      if (liveList.length > 0) {
+        ottState.data.updatedAt = new Date().toISOString();
+        ottState.data.categories[cat] = liveList;
+        renderOttMovies();
+        return;
+      }
+
+      // 2. Fallback to ott-releases.json if TMDB returns empty
       const res = await fetch(`ott-releases.json?t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("HTTP " + res.status);
       const json = await res.json();
       ottState.data = json;
       renderOttMovies();
     } catch (err) {
-      if (lbl) lbl.textContent = "Could not load ott-releases.json";
-      if (grid) {
-        grid.innerHTML = `<div class="ott-empty-state">OTT feed is not loaded yet. Run the <strong>Update OTT Releases</strong> workflow once in GitHub Actions to populate live Filmibeat data.</div>`;
+      try {
+        const res = await fetch(`ott-releases.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const json = await res.json();
+        ottState.data = json;
+        renderOttMovies();
+      } catch {
+        if (lbl) lbl.textContent = "Could not load OTT releases";
+        if (grid) {
+          grid.innerHTML = `<div class="ott-empty-state">Unable to load OTT updates right now. Please tap <strong>Refresh</strong> to retry.</div>`;
+        }
       }
     } finally {
       ottState.loading = false;
@@ -4933,12 +5072,12 @@
     const list = Array.isArray(cats[ottState.activeCat]) ? cats[ottState.activeCat] : [];
 
     if (lbl) {
-      const updated = payload.updatedAt ? new Date(payload.updatedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Ready";
+      const updated = payload.updatedAt ? new Date(payload.updatedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Live";
       lbl.textContent = `Updated: ${updated} • ${list.length} release(s)`;
     }
 
     if (!list.length) {
-      grid.innerHTML = `<div class="ott-empty-state">No OTT releases listed in <strong>${escapeHtml(ottState.activeCat.toUpperCase())}</strong> right now. Tap <strong>Refresh</strong> or check back after the next automatic update.</div>`;
+      grid.innerHTML = `<div class="ott-empty-state">No OTT releases listed in <strong>${escapeHtml(ottState.activeCat.toUpperCase())}</strong> right now. Tap <strong>Refresh</strong> to check again.</div>`;
       return;
     }
 
@@ -4952,6 +5091,7 @@
       const releaseDate = m.releaseDate || m.ottReleaseDate || m.date || "This Week";
       const director = m.director || "TBA";
       const cast = m.cast || m.starCast || "TBA";
+      const genre = m.genre || m.genres || "TBA";
       const desc = m.description || m.desc || m.summary || "Weekly OTT release update.";
       const platformLabel = /^(OTT|Auto-Sync)/i.test(platform) ? platform : `OTT: ${platform}`;
       const dateLabel = /^(Release|Weekly)/i.test(releaseDate) ? releaseDate : `Release: ${releaseDate}`;
@@ -4968,6 +5108,7 @@
           </div>
           <p class="ott-movie-desc">${escapeHtml(desc)}</p>
           <div class="ott-credits-box">
+            <div><strong>Genre:</strong> ${escapeHtml(genre)}</div>
             <div><strong>Director:</strong> ${escapeHtml(director)}</div>
             <div><strong>Cast:</strong> ${escapeHtml(cast)}</div>
           </div>
@@ -6271,7 +6412,7 @@
         document.querySelectorAll(".ott-cat-tab").forEach((t) => t.classList.remove("active"));
         tab.classList.add("active");
         ottState.activeCat = tab.dataset.ottCat || "mollywood";
-        renderOttMovies();
+        fetchOttReleases(false);
       };
     });
 

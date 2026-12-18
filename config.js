@@ -56,6 +56,9 @@ window.CINEJAMOX_CONFIG = {
     geminiApiKey: "AIzaSyDoER_XSOD0MhtM1oKAzTjl80JwrzDGfvs"
   },
 
+  // TMDB API Key (Used for live New OTT Releases Hub)
+  tmdbApiKey: "ee5157cb3512f444fb394dc197d2d124",
+
   // WebRTC ICE Servers for multi-device voice chat
   rtcConfig: {
     iceServers: [

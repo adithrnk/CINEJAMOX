@@ -1,18 +1,8 @@
 {
-  "updatedAt": "2026-12-18T06:00:00.000Z",
+  "updatedAt": "2026-12-18T07:05:37.572Z",
   "source": "Filmibeat Weekly OTT Releases",
   "categories": {
-    "mollywood": [
-      {
-        "title": "Run GitHub Action to Sync Live Mollywood OTTs",
-        "poster": "assets/icon.svg",
-        "platform": "Auto-Sync Ready",
-        "releaseDate": "Weekly",
-        "director": "GitHub Actions",
-        "cast": "Mollywood Weekly Releases",
-        "description": "Once you enable GitHub Actions in your repository, this tab automatically updates every day with the latest Malayalam OTT posters, platforms, dates, director & cast."
-      }
-    ],
+    "mollywood": [],
     "kollywood": [],
     "bollywood": [],
     "tollywood": [],

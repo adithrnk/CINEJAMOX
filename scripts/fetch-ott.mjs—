@@ -1,0 +1,10 @@
+/**
+ * CINEJAMOX — Automatic Weekly OTT Releases Scraper (Zero Dependencies, Node 20+)
+ * Fetches Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood
+ * weekly OTT releases from Filmibeat and writes ott-releases.json safely.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+
+const OUT_FILE = path.resolve(process.cwd(), "ott-—

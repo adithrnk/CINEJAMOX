@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.5";
+  const APP_BUILD_VERSION = "4.5.6";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.5 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.6 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -390,7 +390,7 @@
     rtcPendingIce: {},     // peerClientId -> RTCIceCandidateInit[]
     rtcSignalRef: null,
     voicePeersRef: null,
-    // WebRTC Cinema Room Live Movie Streaming Mesh (v4.5.5 Ultra-Low-Latency)
+    // WebRTC Cinema Room Live Movie Streaming Mesh (v4.5.6 Ultra-Low-Latency)
     cinemaPeers: {},
     cinemaDataChannels: {},
     cinemaNegotiating: {},
@@ -841,32 +841,169 @@
     if (clearStageBtn) clearStageBtn.classList.toggle("hidden", !hasMediaInTab);
   }
 
-  // ---------- Synthesized Cinematic Splash Sound ----------
-  function playCinematicIntroSound() {
+  // ---------- Self-Contained Cinematic Splash Sound (Zero External Files — Works on iOS, iPad, Android, Mac & Windows) ----------
+  let cinematicIntroWavUrl = null;
+
+  function buildCinematicIntroWavUrl() {
+    if (cinematicIntroWavUrl) return cinematicIntroWavUrl;
+    try {
+      const sampleRate = 22050;
+      const durationSec = 1.35;
+      const numSamples = Math.floor(sampleRate * durationSec);
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true); // PCM
+      view.setUint16(22, 1, true); // Mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, numSamples * 2, true);
+
+      const twoPi = Math.PI * 2;
+      // Modern OTT-style 2-beat warm cinematic intro (Beat 1: warm punch at 0.0s, Beat 2: luminous C-major-9 bloom at 0.16s)
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        let sample = 0;
+
+        // Beat 1: Deep resonant intro pulse (130.8Hz + 261.6Hz)
+        if (t < 0.28) {
+          const env1 = Math.min(1, t / 0.012) * Math.exp(-t * 11.5);
+          sample += (Math.sin(twoPi * 130.81 * t) * 0.42 + Math.sin(twoPi * 261.63 * t) * 0.28) * env1;
+        }
+
+        // Beat 2: Rich cinema chord bloom (C4, G4, B4, D5, E5 — clearly audible on phone & iPad speakers)
+        const t2 = t - 0.15;
+        if (t2 >= 0) {
+          const attack = Math.min(1, t2 / 0.025);
+          const decay = Math.exp(-t2 * 2.55);
+          const env2 = attack * decay;
+          const chord =
+            Math.sin(twoPi * 261.63 * t2) * 0.30 +
+            Math.sin(twoPi * 392.00 * t2) * 0.26 +
+            Math.sin(twoPi * 523.25 * t2) * 0.24 +
+            Math.sin(twoPi * 659.25 * t2) * 0.18 +
+            Math.sin(twoPi * 783.99 * t2) * 0.10;
+          sample += chord * env2;
+        }
+
+        const clamped = Math.max(-0.95, Math.min(0.95, sample * 0.85));
+        view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
+      }
+
+      const blob = new Blob([buffer], { type: "audio/wav" });
+      cinematicIntroWavUrl = URL.createObjectURL(blob);
+      return cinematicIntroWavUrl;
+    } catch {
+      return null;
+    }
+  }
+
+  function playCinematicIntroWebAudioFallback() {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      if (!sharedUiAudioCtx) sharedUiAudioCtx = new AudioCtx();
+      if (sharedUiAudioCtx.state === "suspended") {
+        sharedUiAudioCtx.resume().catch(() => {});
+      }
+      const ctx = sharedUiAudioCtx;
       const now = ctx.currentTime;
-
-      const freqs = [65.41, 130.81, 196.0, 261.63];
+      const freqs = [261.63, 392.0, 523.25, 659.25];
       freqs.forEach((f, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = idx === 0 ? "sine" : "triangle";
+        osc.type = idx === 0 ? "triangle" : "sine";
         osc.frequency.setValueAtTime(f, now);
-        osc.frequency.exponentialRampToValueAtTime(f * 0.985, now + 1.4);
-
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(idx === 0 ? 0.35 : 0.09, now + 0.06);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.55);
-
+        gain.gain.exponentialRampToValueAtTime(idx === 0 ? 0.24 : 0.16, now + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.25);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(now);
-        osc.stop(now + 1.6);
+        osc.stop(now + 1.3);
       });
     } catch {}
+  }
+
+  function playCinematicIntroSound() {
+    // Also unlock shared AudioContext on the splash tap so join chimes work immediately
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        if (!sharedUiAudioCtx) sharedUiAudioCtx = new AudioCtx();
+        if (sharedUiAudioCtx.state === "suspended") {
+          sharedUiAudioCtx.resume().catch(() => {});
+        }
+      }
+    } catch {}
+
+    // Primary: Play self-contained PCM WAV via HTML5 <audio> (plays loud & clear on iOS/iPadOS/Android/Desktop media channel!)
+    try {
+      const wavUrl = buildCinematicIntroWavUrl();
+      if (wavUrl) {
+        const audio = new Audio(wavUrl);
+        audio.volume = 0.92;
+        audio.playsInline = true;
+        const p = audio.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => playCinematicIntroWebAudioFallback());
+        }
+        return;
+      }
+    } catch {}
+
+    playCinematicIntroWebAudioFallback();
+  }
+
+  // ---------- Trendy Synthesized Room Join Chime & Instant Join Popup (v4.5.6) ----------
+  let sharedUiAudioCtx = null;
+  function playUserJoinSound() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!sharedUiAudioCtx) sharedUiAudioCtx = new AudioCtx();
+      if (sharedUiAudioCtx.state === "suspended") {
+        sharedUiAudioCtx.resume().catch(() => {});
+      }
+      const ctx = sharedUiAudioCtx;
+      const now = ctx.currentTime;
+      // Crisp, trendy 3-note ascending glass chime (C6 -> E6 -> G6)
+      const notes = [
+        { f: 1046.5, start: 0.0, dur: 0.16, vol: 0.14 },
+        { f: 1318.5, start: 0.075, dur: 0.18, vol: 0.15 },
+        { f: 1567.98, start: 0.15, dur: 0.28, vol: 0.16 }
+      ];
+      notes.forEach((n) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(n.f, now + n.start);
+        gain.gain.setValueAtTime(0.0001, now + n.start);
+        gain.gain.exponentialRampToValueAtTime(n.vol, now + n.start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + n.start);
+        osc.stop(now + n.start + n.dur + 0.02);
+      });
+    } catch {}
+  }
+
+  function showUserJoinedPopup(name) {
+    const cleanName = String(name || "Guest").trim() || "Guest";
+    playUserJoinSound();
+    showToast(`🎉 ${cleanName} joined the room`);
   }
 
   // ---------- WebRTC Real-Time Voice Chat Engine ----------
@@ -1112,7 +1249,7 @@
   }
 
 
-  // ---------- Cinema Room Live P2P Movie Streaming Engine (v4.5.5 Instant-Load & Zero-Delay) ----------
+  // ---------- Cinema Room Live P2P Movie Streaming Engine (v4.5.6 Instant-Load & Zero-Delay) ----------
   function isLocalCinemaHost() {
     return !!(
       state.currentMedia &&
@@ -2780,6 +2917,42 @@
     const targetCode = state.roomCode;
     const targetDbKey = state.roomDbKey;
     const roomRef = state.db.ref("rooms/" + targetDbKey);
+    state.activeRoomRef = roomRef;
+
+    // 0. INSTANT Presence & Viewers Sync (Zero Delay on Join!)
+    let participantsInitialLoaded = false;
+    const knownParticipantUids = new Set([state.user.uid]);
+
+    roomRef.child("participants").on("value", (snap) => {
+      if (myEpoch !== state.roomEpoch) return;
+      const incoming = snap.val() || {};
+      const incomingEntries = Object.entries(incoming);
+
+      if (participantsInitialLoaded) {
+        incomingEntries.forEach(([uid, p]) => {
+          if (!p || !uid) return;
+          if (!knownParticipantUids.has(uid) && uid !== state.user.uid && p.clientId !== state.clientId) {
+            showUserJoinedPopup(p.name || "Guest");
+          }
+        });
+      } else {
+        participantsInitialLoaded = true;
+      }
+
+      knownParticipantUids.clear();
+      incomingEntries.forEach(([uid]) => knownParticipantUids.add(uid));
+
+      state.participants = incoming;
+      renderParticipants();
+      const count = incomingEntries.length;
+      state.db.ref(`rooms/__room_registry__/${targetDbKey}`).update({
+        participantCount: count,
+        lastActiveAt: Date.now()
+      }).catch(() => {});
+    });
+
+    // Write own presence immediately without waiting for privacy gate round-trip
+    syncPresenceToRoom();
 
     // 1. Privacy Gate BEFORE loading any messages or video: reject burned, disbanded, or >10-min expired rooms!
     try {
@@ -2899,16 +3072,7 @@
       }
     });
 
-    roomRef.child("participants").on("value", (snap) => {
-      if (myEpoch !== state.roomEpoch) return;
-      state.participants = snap.val() || {};
-      renderParticipants();
-      const count = Object.keys(state.participants).length;
-      state.db.ref(`rooms/__room_registry__/${targetDbKey}`).update({
-        participantCount: count,
-        lastActiveAt: Date.now()
-      }).catch(() => {});
-    });
+
 
     // End-to-End Encrypted Messages Listener (Cached Decryption for Lag-Free Android)
     const msgLimit = document.body.classList.contains("android-lite") ? 35 : 60;
@@ -3134,8 +3298,10 @@
     if (!packet.clientId && packet.sender === state.user.uid) return;
 
     if (packet.type === "presence") {
+      const isNew = packet.user && packet.user.uid && !state.participants[packet.user.uid] && packet.user.uid !== state.user.uid;
       state.participants[packet.user.uid] = packet.user;
       renderParticipants();
+      if (isNew) showUserJoinedPopup(packet.user.name || "Guest");
     } else if (packet.type === "chat" && packet.message) {
       state.messages.push(packet.message);
       renderChat();
@@ -4906,7 +5072,7 @@
     });
   }
 
-  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.5.5) ----------
+  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.5.6) ----------
   const STICKER_PRIORITY_COUNT = 10;
   const stickerState = {
     urls: [],
@@ -5935,7 +6101,7 @@
   }
 
 
-  // ---------- New OTT Releases Hub Engine (v4.5.5 — Live TMDB + ott-releases.json) ----------
+  // ---------- New OTT Releases Hub Engine (v4.5.6 — Live TMDB + ott-releases.json) ----------
   const ottState = {
     activeCat: "mollywood",
     data: null,
@@ -8565,6 +8731,7 @@
     try { initSyncBackend(); } catch (e) { console.error("initSyncBackend error:", e); }
     try { startTimers(); } catch (e) { console.error("startTimers error:", e); }
     try { startYouTubeSeekWatcher(); } catch (e) { console.error("startYouTubeSeekWatcher error:", e); }
+    try { buildCinematicIntroWavUrl(); } catch {}
     try { preloadAllStickersInBackground(); } catch {}
     setTimeout(() => { try { detectClientIp(); } catch {} }, state.isLowNetwork ? 8000 : 3500);
   }

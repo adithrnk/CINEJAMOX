@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.5)
+ * CINEJAMOX Configuration File (v4.5.6)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,18 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.5",
+  version: "4.5.6",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.5",
-    title: "Instant Cinema Room Load & Zero-Delay Controls",
-    highlights: "Instant Cinema Room movie loading (fixed 1-min delay/black screen) and single-click zero-delay Play, Pause & Seek via direct WebRTC DataChannel.",
+    version: "4.5.6",
+    title: "Instant Room Viewers Sync & Join Notification",
+    highlights: "Zero-delay Room Viewers list updates on join, plus instant join notification popup with trendy chime sound for all room members.",
     details: [
-      "Fixed 1-minute loading & black screen in Cinema Room with instant Frame-1 decode, fast ICE negotiation, and zero peer teardowns.",
-      "Single-click zero-delay Play, Pause, Seek, -10s & +10s via direct WebRTC DataChannel + dedicated command queue (eliminated double-click bug)."
+      "Instant Room Viewers list reflection when users join via Room Code (zero delay).",
+      "Added instant join notification popup with user name and trendy chime sound for all room participants.",
+      "Fixed splash screen cinematic intro sound using built-in self-contained WAV audio (works reliably on iPhone, iPad, Android, Mac & Windows)."
     ]
   },
 

@@ -10,7 +10,7 @@
 <table align="center">
   <tr>
     <td align="center">
-      <b>🎄 CHRISTMAS UPDATE • v4.5.5 🎅</b><br/>
+      <b>🎄 CHRISTMAS UPDATE • v4.5.6 🎅</b><br/>
       <sub>Featuring <b>Cinema Room</b> • <b>YouTube Sync</b> • <b>New OTT Releases</b></sub><br/>
       <sub><i>Warm Holiday Movie Nights Together on CINEJAMOX</i></sub>
     </td>
@@ -21,7 +21,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.5.5-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.5.6-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -53,7 +53,7 @@
 
 | Version | Fixed Issues |
 | :--- | :--- |
-| **v4.5.5** | Fixed Cinema Room 1-minute loading/black screen with instant Frame-1 decode and non-destructive WebRTC negotiation; fixed Play/Pause/Seek delay and double-click bug using direct WebRTC DataChannel + dedicated command queue. |
+| **v4.5.6** | Instant Room Viewers list reflection on Room Code join (zero delay), instant join notification popup with trendy chime sound, and fixed self-contained cinematic splash intro sound across all devices. |
 
 ## 🛠️ Tech Stack
 

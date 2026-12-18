@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.4.7";
+  const APP_BUILD_VERSION = "4.4.8";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -2512,6 +2512,15 @@
     return m ? m[1] : null;
   }
 
+  function getGoogleDriveProxyUrl(rawUrl) {
+    const proxyBase = (
+      (CFG.googleDriveProxyUrl) ||
+      "https://late-fire-17dd.adithrnk.workers.dev/"
+    ).trim();
+    const cleanBase = proxyBase.endsWith("/") ? proxyBase : proxyBase + "/";
+    return `${cleanBase}?url=${encodeURIComponent(rawUrl)}`;
+  }
+
   function getGoogleDriveDirectStreamUrls(url) {
     const fileId = extractGoogleDriveId(url);
     if (!fileId) return [];
@@ -2521,18 +2530,26 @@
       (CFG.firebase && CFG.firebase.apiKey) ||
       ""
     ).trim();
-    const urls = [];
-    // 1. Direct Google Drive usercontent stream (no API key quota/referer restriction)
-    urls.push(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`);
+    const rawCandidates = [
+      `https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`,
+      `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}&confirm=t`
+    ];
     if (apiKey) {
-      // 2. Drive API v3 stream (supports HTTP Range seeking for large MP4s)
-      urls.push(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`);
-      // 3. Drive API v3 with acknowledgeAbuse=true
-      urls.push(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`);
+      rawCandidates.splice(
+        1,
+        0,
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`
+      );
+      rawCandidates.splice(
+        2,
+        0,
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`
+      );
     }
-    // 4. Legacy uc?export=download fallback
-    urls.push(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}&confirm=t`);
-    return urls;
+    // 1. Primary: Cloudflare Worker proxy wrapping direct Google Drive stream
+    // 2. Fallback: Direct unproxied candidates if proxy is unreachable
+    const proxiedUrls = rawCandidates.map((u) => getGoogleDriveProxyUrl(u));
+    return [...proxiedUrls, ...rawCandidates];
   }
 
   function getGoogleDriveDirectStreamUrl(url) {
@@ -2871,7 +2888,7 @@
           if (media.source === "gdrive" && gdriveDirectUrl) {
             const gdriveUrls = getGoogleDriveDirectStreamUrls(media.url);
             localVid.dataset.gdriveUrlIndex = "0";
-            localVid.removeAttribute("crossorigin");
+            localVid.setAttribute("crossorigin", "anonymous");
             localVid.setAttribute("referrerpolicy", "no-referrer");
             if (emitSync && state.activeSource === "gdrive") showToast("Loading Google Drive movie...");
 

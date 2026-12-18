@@ -8,13 +8,13 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.4.7",
+  version: "4.4.8",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.4.7",
+    version: "4.4.8",
     title: "Single Synced Seek Bar + Google Drive Stream Priority Fix",
     highlights: "Removed duplicate native video seek bar so only the single synced Cinema Seek Bar is shown. Reordered Google Drive direct streaming to bypass API key quota/referer blocks and added tap-to-play/pause sync.",
     details: [
@@ -58,6 +58,9 @@ window.CINEJAMOX_CONFIG = {
 
   // TMDB API Key (Used for live New OTT Releases Hub)
   tmdbApiKey: "ee5157cb3512f444fb394dc197d2d124",
+
+  // Cloudflare Worker Proxy for Google Drive Native Video Streaming
+  googleDriveProxyUrl: "https://late-fire-17dd.adithrnk.workers.dev/",
 
   // WebRTC ICE Servers for multi-device voice chat
   rtcConfig: {

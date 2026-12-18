@@ -1,72 +1,12 @@
 {
-  "updatedAt": "2026-12-18T08:06:33.842Z",
+  "updatedAt": "2026-12-18T08:17:05.674Z",
   "source": "Filmibeat Weekly OTT Releases",
   "categories": {
-    "mollywood": [
-      {
-        "title": "Box Office",
-        "detailUrl": "https://www.filmibeat.com/movies/box-office-collection.html",
-        "category": "mollywood",
-        "poster": "https://images.filmibeat.com/images/box-office-report-560x292.jpg",
-        "ott": "TBA",
-        "releaseDate": "TBA",
-        "director": "TBA",
-        "cast": "TBA",
-        "desc": "Latest box office collections of Bollywood, Tamil, Telugu, Kannada, and Malayalam movies in 2026. Discover top-grossing films that crossed milestones of 100, 200, 300, 400, 500 and 1000 crore at Indian and Worldwide box office only at Filmibeat"
-      }
-    ],
-    "kollywood": [
-      {
-        "title": "Box Office",
-        "detailUrl": "https://www.filmibeat.com/movies/box-office-collection.html",
-        "category": "kollywood",
-        "poster": "https://images.filmibeat.com/images/box-office-report-560x292.jpg",
-        "ott": "TBA",
-        "releaseDate": "TBA",
-        "director": "TBA",
-        "cast": "TBA",
-        "desc": "Latest box office collections of Bollywood, Tamil, Telugu, Kannada, and Malayalam movies in 2026. Discover top-grossing films that crossed milestones of 100, 200, 300, 400, 500 and 1000 crore at Indian and Worldwide box office only at Filmibeat"
-      }
-    ],
-    "bollywood": [
-      {
-        "title": "Box Office",
-        "detailUrl": "https://www.filmibeat.com/movies/box-office-collection.html",
-        "category": "bollywood",
-        "poster": "https://images.filmibeat.com/images/box-office-report-560x292.jpg",
-        "ott": "TBA",
-        "releaseDate": "TBA",
-        "director": "TBA",
-        "cast": "TBA",
-        "desc": "Latest box office collections of Bollywood, Tamil, Telugu, Kannada, and Malayalam movies in 2026. Discover top-grossing films that crossed milestones of 100, 200, 300, 400, 500 and 1000 crore at Indian and Worldwide box office only at Filmibeat"
-      }
-    ],
+    "mollywood": [],
+    "kollywood": [],
+    "bollywood": [],
     "tollywood": [],
-    "sandalwood": [
-      {
-        "title": "Box Office",
-        "detailUrl": "https://www.filmibeat.com/movies/box-office-collection.html",
-        "category": "sandalwood",
-        "poster": "https://images.filmibeat.com/images/box-office-report-560x292.jpg",
-        "ott": "TBA",
-        "releaseDate": "TBA",
-        "director": "TBA",
-        "cast": "TBA",
-        "desc": "Latest box office collections of Bollywood, Tamil, Telugu, Kannada, and Malayalam movies in 2026. Discover top-grossing films that crossed milestones of 100, 200, 300, 400, 500 and 1000 crore at Indian and Worldwide box office only at Filmibeat"
-      }
-    ],
-    "hollywood": [
-      {
-        "title": "Box Office",
-        "detailUrl": "https://www.filmibeat.com/movies/box-office-collection.html",
-        "category": "hollywood",
-        "poster": "https://images.filmibeat.com/images/box-office-report-560x292.jpg",
-        "ott": "TBA",
-        "releaseDate": "TBA",
-        "director": "TBA",
-        "cast": "TBA",
-        "desc": "Latest box office collections of Bollywood, Tamil, Telugu, Kannada, and Malayalam movies in 2026. Discover top-grossing films that crossed milestones of 100, 200, 300, 400, 500 and 1000 crore at Indian and Worldwide box office only at Filmibeat"
-      }
-    ]
+    "sandalwood": [],
+    "hollywood": []
   }
 }

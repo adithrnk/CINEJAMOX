@@ -14,8 +14,9 @@
   <link rel="apple-touch-icon" href="assets/icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=4.4.0" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
+  <link rel="stylesheet" href="styles.css?v=4.4.2" />
 
   <!-- Instant Pre-Paint Maintenance Gate (Prevents App/Splash Flash on Refresh) -->
   <script>
@@ -32,8 +33,10 @@
           document.documentElement.classList.add("maint-boot-lock");
         }
         if (!isBoss) {
-          fetch("https://jamoxcine-default-rtdb.firebaseio.com/global/maintenance.json?t=" + Date.now(), { cache: "no-store" })
-            .then(function (r) { return r.json(); })
+          var mCtrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+          var mTimer = mCtrl ? setTimeout(function () { try { mCtrl.abort(); } catch (e) {} }, 1800) : null;
+          fetch("https://jamoxcine-default-rtdb.firebaseio.com/global/maintenance.json?t=" + Date.now(), mCtrl ? { cache: "no-store", signal: mCtrl.signal } : { cache: "no-store" })
+            .then(function (r) { if (mTimer) clearTimeout(mTimer); return r.json(); })
             .then(function (m) {
               var on = !!(m && m.enabled === true);
               localStorage.setItem("cjx_maint_cache", on ? "1" : "0");
@@ -43,7 +46,7 @@
                 document.documentElement.classList.remove("maint-boot-lock");
               }
             })
-            .catch(function () {});
+            .catch(function () { if (mTimer) clearTimeout(mTimer); });
         }
       } catch (e) {}
     })();
@@ -849,7 +852,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span id="appInfoVersionBadge" class="count-badge">v4.4.0 Pro</span>
+            <span id="appInfoVersionBadge" class="count-badge">v4.4.2 Pro</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -899,8 +902,8 @@
     <div class="modal-card update-popup-card">
       <div class="modal-header">
         <div>
-          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.4.0</span>
-          <h2 id="updatePopupTitle">CINEJAMOX v4.4.0 Pro is Live!</h2>
+          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.4.2</span>
+          <h2 id="updatePopupTitle">CINEJAMOX v4.4.2 Pro is Live!</h2>
         </div>
         <button type="button" class="icon-btn close-modal" data-close="newUpdatePopupModal" aria-label="Close">
           <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -924,8 +927,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js" defer></script>
-  <script src="config.js?v=4.4.0" defer></script>
-  <script src="app.js?v=4.4.0" defer></script>
+  <script src="config.js?v=4.4.2" defer></script>
+  <script src="app.js?v=4.4.2" defer></script>
 </body>
 </html>

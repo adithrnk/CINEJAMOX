@@ -1,9 +1,11 @@
 /* =========================================================
-   CINEJAMOX — Adaptive Network-First Service Worker (v4.4.0)
-   Fast 2G / Low-Network fallback + WebKit/iOS/iPad-safe caching
+   CINEJAMOX — Ultra-Fast 2G / Low-Network Service Worker (v4.4.2)
+   - Core Shell: Stale-While-Revalidate (0ms instant open on 2G / 90% data used)
+   - All 145 Stickers: Persistent Cache-First (cinejamox-stickers-v1)
+   - OTT Releases JSON: Fast Network-First (1.8s timeout) + Cache fallback
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.4.0";
+const CACHE_NAME = "cinejamox-cache-v4.4.2";
 const STICKER_CACHE_NAME = "cinejamox-stickers-v1";
 const CORE_ASSETS = [
   "./",
@@ -26,7 +28,13 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== STICKER_CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== STICKER_CACHE_NAME)
+            .map((k) => caches.delete(k))
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -43,7 +51,7 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
-function fetchWithTimeout(request, timeoutMs = 2800) {
+function fetchWithTimeout(request, timeoutMs = 1800) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("Network timeout")), timeoutMs);
     fetch(request)
@@ -64,7 +72,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Persistent Cache-First for all 145 animated stickers (survives app updates for 0ms open)
+  // 1. Persistent Cache-First for all 145 animated stickers (strips ?retry=... so retries reuse cache key)
   if (/\/stickers\//i.test(url.pathname) || /\.(webp|gif)$/i.test(url.pathname)) {
     const cleanUrl = url.origin + url.pathname;
     event.respondWith(
@@ -83,10 +91,48 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const freshReq = new Request(req.url, { cache: "no-cache" });
+  // 2. OTT Releases JSON: Fast Network-First (1.8s timeout) with instant Cache fallback on 2G
+  if (/ott-releases\.json$/i.test(url.pathname)) {
+    const cleanKey = url.origin + url.pathname;
+    event.respondWith(
+      fetchWithTimeout(new Request(req.url, { cache: "no-cache" }), 1800)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(cleanKey, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(cleanKey, { ignoreSearch: true }))
+    );
+    return;
+  }
 
+  // 3. Core Shell (HTML, CSS, JS, Manifest, SVG/PNG): Stale-While-Revalidate (0ms open even on 2G)
+  const isCoreShell = /\.(html|css|js|json|svg|png)$/i.test(url.pathname) || url.pathname.endsWith("/");
+  if (isCoreShell) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req, { ignoreSearch: true }).then((cached) => {
+          const networkUpdate = fetchWithTimeout(new Request(req.url, { cache: "no-cache" }), 2500)
+            .then((res) => {
+              if (res && res.status === 200 && res.type === "basic") {
+                cache.put(url.origin + url.pathname, res.clone()).catch(() => {});
+              }
+              return res;
+            })
+            .catch(() => null);
+
+          return cached || networkUpdate.then((res) => res || fetch(req));
+        })
+      )
+    );
+    return;
+  }
+
+  // 4. Default: Fast timeout network-first with cache fallback
   event.respondWith(
-    fetchWithTimeout(freshReq, 2800)
+    fetchWithTimeout(req, 1800)
       .then((res) => {
         if (res && res.status === 200 && res.type === "basic") {
           const copy = res.clone();
@@ -94,6 +140,6 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || fetch(req)))
+      .catch(() => caches.match(req, { ignoreSearch: true }))
   );
 });

@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.4.0";
+  const APP_BUILD_VERSION = "4.4.2";
   const SYNC_SUPPRESS_MS = 85;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -23,7 +23,8 @@
       if (prevVer !== APP_BUILD_VERSION) {
         localStorage.setItem("cjx_build_ver", APP_BUILD_VERSION);
         if ("caches" in window) {
-          caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== "cinejamox-stickers-v1").map((k) => caches.delete(k)))).catch(() => {});
+          const keepCache = "cinejamox-cache-v" + APP_BUILD_VERSION;
+          caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== "cinejamox-stickers-v1" && k !== keepCache).map((k) => caches.delete(k)))).catch(() => {});
         }
         if ("serviceWorker" in navigator) {
           navigator.serviceWorker.getRegistrations().then((regs) => {
@@ -50,7 +51,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.4.0 Pro is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.4.2 Pro is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -680,6 +681,21 @@
   function isHlsStreamUrl(url) {
     const u = (url || "").trim();
     return /\.m3u8(\?.*)?$/i.test(u) || /\/hls\?url=.*(?:\.m3u8|%2Em3u8)/i.test(u);
+  }
+
+  let hlsLoadPromise = null;
+  function ensureHlsLoaded() {
+    if (window.Hls) return Promise.resolve(true);
+    if (hlsLoadPromise) return hlsLoadPromise;
+    hlsLoadPromise = new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js";
+      s.async = true;
+      s.onload = () => resolve(!!window.Hls);
+      s.onerror = () => { hlsLoadPromise = null; resolve(false); };
+      document.head.appendChild(s);
+    });
+    return hlsLoadPromise;
   }
 
   function sanitizeMediaForSync(media) {
@@ -2791,16 +2807,28 @@
           }
         };
 
-        if (isHlsStreamUrl(srcUrl) && window.Hls && window.Hls.isSupported()) {
-          const hls = new window.Hls({ enableWorker: true });
-          state.hlsInstance = hls;
-          hls.loadSource(srcUrl);
-          hls.attachMedia(localVid);
-          hls.on(window.Hls.Events.MANIFEST_PARSED, startHtml5Playback);
-          hls.on(window.Hls.Events.ERROR, (_ev, data) => {
-            if (data && data.fatal) {
+        if (isHlsStreamUrl(srcUrl) && !localVid.canPlayType("application/vnd.apple.mpegurl")) {
+          ensureHlsLoaded().then((ok) => {
+            if (!state.currentMedia || state.currentMedia.url !== media.url) return;
+            if (ok && window.Hls && window.Hls.isSupported()) {
               destroyHlsInstance();
-              showToast("Stream blocked (CORS/expired token) or unreachable. Check your stream/proxy URL.");
+              const hls = new window.Hls({ enableWorker: true });
+              state.hlsInstance = hls;
+              hls.loadSource(srcUrl);
+              hls.attachMedia(localVid);
+              hls.on(window.Hls.Events.MANIFEST_PARSED, startHtml5Playback);
+              hls.on(window.Hls.Events.ERROR, (_ev, data) => {
+                if (data && data.fatal) {
+                  destroyHlsInstance();
+                  showToast("Stream blocked (CORS/expired token) or unreachable. Check your stream/proxy URL.");
+                }
+              });
+            } else {
+              if (localVid.getAttribute("src") !== srcUrl) {
+                localVid.src = srcUrl;
+                localVid.load();
+              }
+              startHtml5Playback();
             }
           });
         } else {
@@ -3842,8 +3870,8 @@
     });
   }
 
-  // ---------- Two-Stage Priority + Scroll-Burst 145 Sticker Turbo Engine (v4.3.8 Pro) ----------
-  const STICKER_PRIORITY_COUNT = 15;
+  // ---------- Two-Stage Priority (10 Instant) + Full Scroll Loader (145 Stickers) (v4.4.2 Pro) ----------
+  const STICKER_PRIORITY_COUNT = 10;
   const stickerState = {
     urls: [],
     loadedSet: new Set(),
@@ -3852,7 +3880,8 @@
     queuedSet: new Set(),
     workersRunning: false,
     preloadStarted: false,
-    scrollBurstTriggered: false
+    scrollBurstTriggered: false,
+    observers: {}
   };
 
   function getExactStickerUrls() {
@@ -3876,10 +3905,15 @@
 
   function warmSingleStickerUrl(url, attempt = 0, highPriority = false) {
     if (stickerState.loadedSet.has(url)) return Promise.resolve(true);
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => { try { ctrl.abort(); } catch {} }, state.isLowNetwork ? 12000 : 8000) : null;
     const fetchOpts = { cache: "force-cache" };
     if (highPriority) fetchOpts.priority = "high";
+    if (ctrl) fetchOpts.signal = ctrl.signal;
+
     return fetch(url, fetchOpts)
       .then((res) => {
+        if (timer) clearTimeout(timer);
         if (!res.ok) throw new Error("HTTP " + res.status);
         return res.arrayBuffer();
       })
@@ -3888,8 +3922,9 @@
         return true;
       })
       .catch(() => {
+        if (timer) clearTimeout(timer);
         if (attempt < 3) {
-          return new Promise((r) => setTimeout(r, 250 * (attempt + 1))).then(() =>
+          return new Promise((r) => setTimeout(r, 400 * (attempt + 1))).then(() =>
             warmSingleStickerUrl(url, attempt + 1, highPriority)
           );
         }
@@ -3909,12 +3944,13 @@
       btn.classList.add("is-ready");
     };
     img.onerror = () => {
-      // NEVER delete the sticker tile on temporary network error; retry cleanly
+      // Never delete a sticker tile on temporary network error; retry cleanly
+      stickerState.loadedSet.delete(url);
       if (retries < 4) {
         retries += 1;
         setTimeout(() => {
           img.src = url + "?retry=" + retries;
-        }, 350 * retries);
+        }, 450 * retries);
       }
     };
     img.src = url;
@@ -3955,7 +3991,8 @@
     if (stickerState.workersRunning) return;
     stickerState.workersRunning = true;
     const urls = getExactStickerUrls();
-    const concurrency = stickerState.scrollBurstTriggered ? 12 : 10;
+    // Adaptive concurrency: keeps 2G responsive while loading all 145 stickers smoothly
+    const concurrency = state.isLowNetwork ? 3 : (stickerState.scrollBurstTriggered ? 10 : 6);
 
     const runWorker = async () => {
       while (stickerState.priorityQueue.length > 0) {
@@ -3980,9 +4017,8 @@
     });
   }
 
-  function boostVisibleStickersOnScroll(grid) {
+  function boostVisibleStickersOnScroll(grid, queueAllRemaining = false) {
     if (!grid) return;
-    stickerState.scrollBurstTriggered = true;
     const urls = getExactStickerUrls();
     const gridRect = grid.getBoundingClientRect();
     const visibleSoon = [];
@@ -3998,16 +4034,37 @@
         return;
       }
       const r = btn.getBoundingClientRect();
-      // Prioritize stickers currently in view or within 420px below the scroll viewport
-      if (r.bottom >= gridRect.top - 120 && r.top <= gridRect.bottom + 420) {
+      // Prioritize stickers in view or within 420px above/below the scroll viewport
+      if (gridRect.height > 0 && r.bottom >= gridRect.top - 160 && r.top <= gridRect.bottom + 420) {
         visibleSoon.push(idx);
-      } else {
+      } else if (queueAllRemaining) {
         remaining.push(idx);
       }
     });
 
     if (visibleSoon.length) enqueueStickerIndices(visibleSoon, true);
-    if (remaining.length) enqueueStickerIndices(remaining, false);
+    if (queueAllRemaining && remaining.length) enqueueStickerIndices(remaining, false);
+  }
+
+  function attachStickerIntersectionObserver(gridId, grid) {
+    if (!("IntersectionObserver" in window) || stickerState.observers[gridId]) return;
+    const obs = new IntersectionObserver((entries) => {
+      const toLoad = [];
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        const idx = Number(entry.target.dataset.stickerIdx);
+        if (!Number.isNaN(idx)) toLoad.push(idx);
+      });
+      if (toLoad.length) {
+        enqueueStickerIndices(toLoad, true);
+      }
+    }, {
+      root: grid,
+      rootMargin: "360px 0px",
+      threshold: 0.01
+    });
+    grid.querySelectorAll("button.sticker-tile-btn").forEach((btn) => obs.observe(btn));
+    stickerState.observers[gridId] = obs;
   }
 
   function buildStickerGridDOM(gridId, onPickCloseId) {
@@ -4043,8 +4100,8 @@
       img.decoding = "async";
       btn.appendChild(img);
 
-      // Paint immediately if already in cache or inside the first 15 priority set
-      if (stickerState.loadedSet.has(url) || idx < STICKER_PRIORITY_COUNT) {
+      // Paint immediately ONLY if already cached in memory (avoids duplicate fetches with warmSingleStickerUrl)
+      if (stickerState.loadedSet.has(url)) {
         attachTileImage(btn, url);
       }
 
@@ -4059,13 +4116,16 @@
     grid.appendChild(frag);
     grid.dataset.loaded = "1";
 
-    // On scroll: immediately promote visible/upcoming stickers to front & burst-load all remaining 130
+    attachStickerIntersectionObserver(gridId, grid);
+
+    // On scroll: promote visible/upcoming tiles to front AND queue remaining tiles so ALL 145 load smoothly
     let scrollRaf = 0;
     grid.addEventListener("scroll", () => {
+      stickerState.scrollBurstTriggered = true;
       if (scrollRaf) return;
       scrollRaf = requestAnimationFrame(() => {
         scrollRaf = 0;
-        boostVisibleStickersOnScroll(grid);
+        boostVisibleStickersOnScroll(grid, true);
       });
     }, { passive: true });
   }
@@ -4077,34 +4137,40 @@
     const urls = getExactStickerUrls();
     buildStickerGridDOM("stickerGrid", "stickerPickerPopover");
 
-    // PHASE 1: Load first 15 stickers IMMEDIATELY at highest priority so opening the tray is 0ms instant
-    const firstBatch = [];
+    // ALWAYS load the first 10 stickers immediately on startup (even on 2G / 90% data used!)
+    // Uses controlled concurrency (2 on 2G, 4 on normal net) & single fetch per sticker (zero double download)
+    const firstIndices = [];
     for (let i = 0; i < Math.min(STICKER_PRIORITY_COUNT, urls.length); i++) {
-      firstBatch.push(i);
+      firstIndices.push(i);
     }
-    await Promise.all(
-      firstBatch.map(async (idx) => {
+    const initWorkers = state.isLowNetwork ? 2 : 4;
+    let cursor = 0;
+    const runInit = async () => {
+      while (cursor < firstIndices.length) {
+        const idx = firstIndices[cursor++];
         const u = urls[idx];
+        if (!u || stickerState.loadedSet.has(u) || stickerState.inFlightSet.has(idx)) continue;
+        stickerState.inFlightSet.add(idx);
         const ok = await warmSingleStickerUrl(u, 0, true);
+        stickerState.inFlightSet.delete(idx);
         if (ok) revealStickerIndexInAllGrids(idx, u);
-      })
-    );
-
-    // PHASE 2: Immediately burst-preload all remaining 130 stickers (16..145) in background into Cache-First SW
-    const restIndices = [];
-    for (let i = STICKER_PRIORITY_COUNT; i < urls.length; i++) {
-      restIndices.push(i);
-    }
-    enqueueStickerIndices(restIndices, false);
+      }
+    };
+    await Promise.all(Array.from({ length: initWorkers }, runInit));
+    // Stickers 11..145 load seamlessly on picker open + scroll via IntersectionObserver & scroll listener
   }
 
   function populateStickerGrid(gridId, onPickCloseId) {
     buildStickerGridDOM(gridId, onPickCloseId);
     const grid = $(gridId);
     if (!grid) return;
-    // Promote currently visible + next viewport stickers immediately on open,
-    // without flooding all 130 off-screen <img> tags simultaneously
-    boostVisibleStickersOnScroll(grid);
+    const firstBatch = [];
+    const urls = getExactStickerUrls();
+    for (let i = 0; i < Math.min(STICKER_PRIORITY_COUNT, urls.length); i++) {
+      if (!stickerState.loadedSet.has(urls[i])) firstBatch.push(i);
+    }
+    if (firstBatch.length) enqueueStickerIndices(firstBatch, true);
+    requestAnimationFrame(() => boostVisibleStickersOnScroll(grid, false));
   }
 
   function toggleChatStickerPicker(forceOpen) {
@@ -4820,7 +4886,7 @@
   }
 
 
-  // ---------- New OTT Releases Hub Engine (v4.4.0 Pro — Auto-Updated via ott-releases.json) ----------
+  // ---------- New OTT Releases Hub Engine (v4.4.2 Pro — Auto-Updated via ott-releases.json) ----------
   const ottState = {
     activeCat: "mollywood",
     data: null,
@@ -4881,12 +4947,14 @@
     list.forEach((m) => {
       const card = document.createElement("article");
       card.className = "ott-movie-card";
-      const poster = m.poster || "assets/icon.svg";
-      const platform = m.platform || "OTT";
-      const releaseDate = m.releaseDate || "This Week";
+      const poster = m.poster || m.posterUrl || m.image || "assets/icon.svg";
+      const platform = m.platform || m.ott || m.ottPlatform || "TBA";
+      const releaseDate = m.releaseDate || m.ottReleaseDate || m.date || "This Week";
       const director = m.director || "TBA";
-      const cast = m.cast || "TBA";
-      const desc = m.description || "Weekly OTT release update.";
+      const cast = m.cast || m.starCast || "TBA";
+      const desc = m.description || m.desc || m.summary || "Weekly OTT release update.";
+      const platformLabel = /^(OTT|Auto-Sync)/i.test(platform) ? platform : `OTT: ${platform}`;
+      const dateLabel = /^(Release|Weekly)/i.test(releaseDate) ? releaseDate : `Release: ${releaseDate}`;
 
       card.innerHTML = `
         <div class="ott-poster-wrap">
@@ -4895,8 +4963,8 @@
         <div class="ott-movie-info">
           <div class="ott-movie-title">${escapeHtml(m.title || "Untitled Movie")}</div>
           <div class="ott-badges-row">
-            <span class="ott-platform-pill">${escapeHtml(platform)}</span>
-            <span class="ott-date-pill">${escapeHtml(releaseDate)}</span>
+            <span class="ott-platform-pill">${escapeHtml(platformLabel)}</span>
+            <span class="ott-date-pill">${escapeHtml(dateLabel)}</span>
           </div>
           <p class="ott-movie-desc">${escapeHtml(desc)}</p>
           <div class="ott-credits-box">
@@ -6915,7 +6983,7 @@
     try { startTimers(); } catch (e) { console.error("startTimers error:", e); }
     try { startYouTubeSeekWatcher(); } catch (e) { console.error("startYouTubeSeekWatcher error:", e); }
     try { preloadAllStickersInBackground(); } catch {}
-    setTimeout(() => { try { detectClientIp(); } catch {} }, 2500);
+    setTimeout(() => { try { detectClientIp(); } catch {} }, state.isLowNetwork ? 8000 : 3500);
   }
 
   if (document.readyState === "loading") {

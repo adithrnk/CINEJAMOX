@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.4.0 Pro)
+ * CINEJAMOX Configuration File (v4.4.2 Pro)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -8,19 +8,19 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.4.0",
+  version: "4.4.2",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.4.0",
+    version: "4.4.2",
     title: "New OTT Releases Hub (6 Industries) + Auto-Updating GitHub Actions Engine",
-    highlights: "Added a dedicated 'New OTT' button in the top bar for all users to browse weekly OTT movie releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood, and Hollywood—complete with posters, OTT platforms, release dates, director, cast, and short descriptions.",
+    highlights: "Fast 2G/low-data startup (0ms cached shell + lazy HLS loader + non-blocking fonts), 10 instant stickers + full 145 scroll loader, and updated OTT Platform, Release Date, Director & Cast mapping across all 6 industries.",
     details: [
-      "New OTT Panel for All Viewers: Clean in-app OTT tracker with 6 industry tabs (Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood, Hollywood)—opens directly inside CINEJAMOX without redirecting to external sites.",
-      "100% Automatic Weekly/Daily Updates: Powered by GitHub Actions (.github/workflows/update-ott.yml + scripts/fetch-ott.mjs) that automatically refreshes ott-releases.json with safe fallback protection.",
-      "Zero-Latency Stickers & Sync Retained: Keeps the v4.3.8 two-stage 145 Bubu Dudu sticker engine, 0ms Drive pause sync, iPad zero-scroll lock, and Android Anti-Lag Lite Mode."
+      "2G & 90%-Data-Used Fast Open: Core shell switched to Stale-While-Revalidate cache, non-blocking fonts, and lazy-loaded HLS.js (only downloaded when playing .m3u8 links).",
+      "All 145 Bubu Dudu Stickers Kept & Optimized: First 10 stickers load immediately even on slow networks, and stickers 11–145 load smoothly on scroll via IntersectionObserver with persistent Cache-First storage.",
+      "Complete Weekly OTT Feed: Clearly shows Poster, OTT Platform, Release Date, Director, Cast, and Short Description across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood."
     ]
   },
 

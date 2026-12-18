@@ -1,9 +1,10 @@
 /* =========================================================
-   CINEJAMOX — Adaptive Network-First Service Worker (v4.3.5)
+   CINEJAMOX — Adaptive Network-First Service Worker (v4.3.7)
    Fast 2G / Low-Network fallback + WebKit/iOS/iPad-safe caching
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.3.5";
+const CACHE_NAME = "cinejamox-cache-v4.3.7";
+const STICKER_CACHE_NAME = "cinejamox-stickers-v1";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -25,7 +26,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== STICKER_CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -63,15 +64,16 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Cache-First for animated stickers so all 145 .webp files open instantaneously
+  // Persistent Cache-First for all 145 animated stickers (survives app updates for 0ms open)
   if (/\/stickers\//i.test(url.pathname) || /\.(webp|gif)$/i.test(url.pathname)) {
+    const cleanUrl = url.origin + url.pathname;
     event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        cache.match(req).then((cached) => {
+      caches.open(STICKER_CACHE_NAME).then((cache) =>
+        cache.match(cleanUrl).then((cached) => {
           if (cached) return cached;
           return fetch(req).then((res) => {
             if (res && res.status === 200) {
-              cache.put(req, res.clone()).catch(() => {});
+              cache.put(cleanUrl, res.clone()).catch(() => {});
             }
             return res;
           });

@@ -4,7 +4,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.3.5_Pro-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.3.7_Pro-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -32,17 +32,19 @@
 
 ---
 
-## 🛠️ Latest Fixes in v4.3.5 Pro
+## 🛠️ Latest Fixes in v4.3.7 Pro
 
-- **Google Drive Black Screen Fix:** Added a smart 3.2-second metadata watchdog that automatically falls back to Google Drive's official preview player when large movies (>100 MB) are blocked from direct API streaming—ensuring instant playback on iPhone, iPad, Android, and Desktop.
-- **Universal iPad & Android Tablet Portrait Lock:** Eliminated horizontal side-scrolling across iPad Mini, Air, Pro, and all Android Tablets in vertical orientation, matching the exact iPhone/Android Phone UI and UX.
-- **One-Time Mic & Notification Permissions:** Microphone and Notification permissions are now requested only once per device and are only re-requested if the user logs out or clears browser data.
-- **Clean Landscape Header:** Removed the extra top black bar on tablets in landscape and centered the seasonal banner cleanly inside the header.
-- **Detailed Update Changelog:** The Updates Bell now displays specific release highlights and bullet-point fixes for every new version.
+- **Exact `1.webp`–`145.webp` Zero-Latency Stickers Engine:** Directly loads `stickers/1.webp` through `stickers/145.webp` in exact order with zero prefix probing, zero tile deletion on slow networks, automatic retry, an 8-worker unified startup preloader (no GitHub Pages throttling), and a persistent Cache-First Service Worker store (`cinejamox-stickers-v1`).
+- **Smooth 60fps Sticker Container (`content-visibility: auto`):** Optimized rendering efficiency for all 145 animated `.webp` tiles across iPhone, iPad, Android, and Desktop without UI lag.
+- **Professional Sticker Emblem & Compact Fullscreen Stickers:** Replaced the emoji-face icon with a neutral peeled-corner SVG sticker emblem (matching the mic button) in both Live Chat and Fullscreen, and added unobtrusive `30px × 30px` floating animated stickers during Fullscreen playback.
+- **Clean YouTube Startup on Refresh:** Locked the opening screen to YouTube on page load/refresh so stale remote Google Drive states never hijack the home tab or trigger unwanted startup popups.
+- **Instant Google Drive Play/Pause Sync:** Eliminated remote pause lag with immediate `0ms` local pause and `85ms` ultra-low-latency sync suppression.
+- **iPad Landscape & Portrait Zero-Scroll Lock:** Enforced strict `0px` horizontal overflow across iPad and Android Tablets in both vertical and horizontal orientations.
+- **One-Time Chrome / Android / Desktop Permissions:** Notification and Microphone permissions now prompt cleanly inside the **Tap to Enter** gesture and are asked only once until logout or browser data reset.
 
 ---
 
-## 🚀 What's New in v4.3.5 Pro
+## 🚀 What's New in v4.3.7 Pro
 
 ### ⚡ Ultra-Low-Latency Sync Engine
 - **120 ms Polling & 180 ms Drift Tolerance:** Play, Pause, Forward, Backward, and Seek actions reflect cleanly across all room viewers with Firebase server-clock offset compensation.

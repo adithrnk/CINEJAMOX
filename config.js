@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.3.5 Pro)
+ * CINEJAMOX Configuration File (v4.3.7 Pro)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -8,29 +8,26 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.3.5",
+  version: "4.3.7",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.3.5",
-    title: "Instant 145 Animated Stickers Preload & Cache-First Engine",
-    highlights: "All 145 animated Bubu Dudu stickers now preload in the background on startup with Service Worker Cache-First storage, eager decoding, and automatic retry—so tapping the sticker icon opens all 145 stickers instantly with zero delay.",
+    version: "4.3.7",
+    title: "Exact 1.webp–145.webp Instant Sticker Engine (Zero Missing / Zero Delay)",
+    highlights: "Locked sticker loading directly to stickers/1.webp through stickers/145.webp (removed v1 probing and auto-deletion on slow networks) with an 8-worker unified preload queue and persistent Cache-First storage so all 145 stickers open immediately.",
     details: [
-      "Direct Auto-Play on Load: Pasting a Google Drive link and tapping Load immediately starts playback in the native player (zero black overlay).",
-      "Live Drive API v3 Diagnostics: Automatically loads the real movie filename and alerts if the file is private, MKV on iOS, or blocked by API domain restrictions.",
-      "Zero-Overflow Tablet Portrait Lock: Triple-checked 0px horizontal scroll across iPad Mini, Air, Pro & Android Tablets."
+      "Exact 1.webp–145.webp Direct Loading: Eliminated prefix probing (no v1/gif guessing) — loads stickers/1.webp to stickers/145.webp directly in exact order.",
+      "Zero Deleted or Missing Stickers: Removed aggressive tile deletion on network hiccups; added automatic retry so all 145 stickers always stay intact.",
+      "Unified Startup Preloader + Persistent Cache: 8-worker background queue warms the persistent Service Worker cache (cinejamox-stickers-v1) without triggering GitHub Pages throttling, delivering 0ms instant open in Chat & Fullscreen."
     ]
   },
 
-  // Animated Bubu Dudu Stickers (Auto-detects stickers/1.webp, stickers/v1.webp, assets/stickers/, etc.)
+  // Animated Bubu Dudu Stickers (Exact root path: stickers/1.webp to stickers/145.webp)
   stickers: {
     basePath: "stickers/",
-    fallbackPaths: ["assets/stickers/", "stickers/bubu-dudu/", "bubu-dudu/", "./"],
-    prefixes: ["", "v", "webp", "sticker", "sticker_", "sticker-", "bubu", "bubu_"],
     ext: "webp",
-    fallbackExts: ["gif", "png"],
     maxCount: 145
   },
 

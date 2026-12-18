@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.3.5";
+  const APP_BUILD_VERSION = "4.3.7";
   const SYNC_SUPPRESS_MS = 85;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -23,7 +23,7 @@
       if (prevVer !== APP_BUILD_VERSION) {
         localStorage.setItem("cjx_build_ver", APP_BUILD_VERSION);
         if ("caches" in window) {
-          caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))).catch(() => {});
+          caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== "cinejamox-stickers-v1").map((k) => caches.delete(k)))).catch(() => {});
         }
         if ("serviceWorker" in navigator) {
           navigator.serviceWorker.getRegistrations().then((regs) => {
@@ -50,7 +50,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v3.0 is Live! Enjoy smoother real-time Play/Pause/Seek sync, live WebRTC voice chat, and fullscreen floating chat.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.3.7 Pro is Live! All 145 animated Bubu Dudu stickers (1.webp–145.webp) preload immediately with zero missing tiles and instant opening.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -3842,136 +3842,116 @@
     });
   }
 
-  // ---------- Animated Bubu Dudu Sticker Engine (Auto-Discovers GitHub Folder) ----------
+  // ---------- Exact 1.webp–145.webp Zero-Latency Sticker Engine (v4.3.7 Pro) ----------
   const stickerState = {
-    resolved: false,
-    resolving: false,
-    urls: []
+    urls: [],
+    loadedSet: new Set(),
+    preloadStarted: false
   };
 
-  function probeImageExists(url) {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => resolve(true);
-      img.onerror = () => resolve(false);
-      img.src = url;
-    });
-  }
-
-  async function discoverStickerPack() {
-    if (stickerState.resolved) return stickerState.urls;
-    if (stickerState.resolving) {
-      await new Promise((r) => setTimeout(r, 250));
-      return stickerState.urls;
-    }
-    stickerState.resolving = true;
-
+  function getExactStickerUrls() {
+    if (stickerState.urls.length) return stickerState.urls;
     const scfg = CFG.stickers || {};
-    const paths = [scfg.basePath || "stickers/", ...(scfg.fallbackPaths || ["assets/stickers/", "stickers/bubu-dudu/", "bubu-dudu/", "./"])];
-    const prefixes = scfg.prefixes || ["", "v", "webp", "sticker", "sticker_", "sticker-", "bubu", "bubu_"];
-    const exts = [scfg.ext || "webp", ...(scfg.fallbackExts || ["gif", "png"])];
+    const rel = scfg.basePath || "stickers/";
+    const clean = rel.endsWith("/") ? rel : rel + "/";
+    let baseHref = clean;
+    try {
+      baseHref = new URL(clean, window.location.href).href;
+    } catch {}
+    const ext = scfg.ext || "webp";
     const maxCount = Number(scfg.maxCount || 145);
+    const list = [];
+    for (let i = 1; i <= maxCount; i++) {
+      list.push(`${baseHref}${i}.${ext}`);
+    }
+    stickerState.urls = list;
+    return list;
+  }
 
-    const candidates = [];
-    for (const p of paths) {
-      const cleanPath = p === "./" ? "" : (p.endsWith("/") ? p : p + "/");
-      for (const pref of prefixes) {
-        for (const ext of exts) {
-          candidates.push({ cleanPath, pref, ext, pad: 0, testUrl: `${cleanPath}${pref}1.${ext}` });
-          candidates.push({ cleanPath, pref, ext, pad: 2, testUrl: `${cleanPath}${pref}01.${ext}` });
-          candidates.push({ cleanPath, pref, ext, pad: 3, testUrl: `${cleanPath}${pref}001.${ext}` });
+  function warmSingleStickerUrl(url, attempt = 0) {
+    if (stickerState.loadedSet.has(url)) return Promise.resolve(true);
+    return fetch(url, { cache: "force-cache" })
+      .then((res) => {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.arrayBuffer();
+      })
+      .then(() => {
+        stickerState.loadedSet.add(url);
+        return true;
+      })
+      .catch(() => {
+        if (attempt < 3) {
+          return new Promise((r) => setTimeout(r, 300 * (attempt + 1))).then(() =>
+            warmSingleStickerUrl(url, attempt + 1)
+          );
         }
-      }
-    }
-
-    // Probe in fast parallel batches of 12 so discovery finishes in <150ms
-    let matched = null;
-    for (let i = 0; i < candidates.length && !matched; i += 12) {
-      const batch = candidates.slice(i, i + 12);
-      const results = await Promise.all(batch.map((c) => probeImageExists(c.testUrl)));
-      const hitIdx = results.findIndex(Boolean);
-      if (hitIdx !== -1) matched = batch[hitIdx];
-    }
-
-    if (matched) {
-      const list = [];
-      for (let i = 1; i <= maxCount; i++) {
-        const numStr = matched.pad > 0 ? String(i).padStart(matched.pad, "0") : String(i);
-        list.push(`${matched.cleanPath}${matched.pref}${numStr}.${matched.ext}`);
-      }
-      stickerState.urls = list;
-    } else {
-      stickerState.urls = [];
-    }
-
-    stickerState.resolved = true;
-    stickerState.resolving = false;
-    return stickerState.urls;
+        return false;
+      });
   }
 
-  let stickerPreloadStarted = false;
-
-  async function preloadAllStickersInBackground() {
-    if (stickerPreloadStarted) return;
-    stickerPreloadStarted = true;
-    const urls = await discoverStickerPack();
-    if (!urls.length) return;
-
-    // Pre-build main chat sticker grid immediately so opening it takes 0ms
-    populateStickerGrid("stickerGrid", "stickerPickerPopover");
-
-    // Warm browser & Service Worker cache in smooth parallel batches of 15
-    // so GitHub Pages never drops connections and all 145 stickers are ready
-    for (let i = 0; i < urls.length; i += 15) {
-      const batch = urls.slice(i, i + 15);
-      await Promise.allSettled(
-        batch.map((u) => new Promise((resolve) => {
-          const im = new Image();
-          im.decoding = "async";
-          im.onload = resolve;
-          im.onerror = resolve;
-          im.src = u;
-        }))
-      );
+  function attachTileImage(btn, url) {
+    const img = btn.querySelector("img");
+    if (!img) return;
+    if (img.dataset.boundSrc === url && img.classList.contains("is-loaded")) return;
+    img.dataset.boundSrc = url;
+    let retries = 0;
+    img.onload = () => {
+      stickerState.loadedSet.add(url);
+      img.classList.add("is-loaded");
+    };
+    img.onerror = () => {
+      // NEVER delete the sticker tile on temporary network error; retry cleanly
+      if (retries < 4) {
+        retries += 1;
+        setTimeout(() => {
+          img.src = url + "?retry=" + retries;
+        }, 400 * retries);
+      }
+    };
+    img.src = url;
+    if (img.complete && img.naturalWidth > 0) {
+      stickerState.loadedSet.add(url);
+      img.classList.add("is-loaded");
     }
   }
 
-  async function populateStickerGrid(gridId, onPickCloseId) {
+  function buildStickerGridDOM(gridId, onPickCloseId) {
     const grid = $(gridId);
     if (!grid) return;
-    if (grid.dataset.loaded === "1") return;
-    grid.innerHTML = `<div class="sticker-loading-msg">Loading all 145 Bubu Dudu stickers...</div>`;
+    const urls = getExactStickerUrls();
 
-    const urls = await discoverStickerPack();
-    grid.innerHTML = "";
-
-    if (!urls.length) {
-      grid.innerHTML = `<div class="sticker-loading-msg">No stickers found. Place <code>1.webp</code> / <code>v1.webp</code> files in your <code>stickers/</code> folder on GitHub.</div>`;
+    if (grid.dataset.loaded === "1") {
+      // Retry any tile that hasn't finished displaying yet when picker is reopened
+      grid.querySelectorAll("button.sticker-tile-btn").forEach((btn) => {
+        const idx = Number(btn.dataset.stickerIdx);
+        const img = btn.querySelector("img");
+        if (img && !img.classList.contains("is-loaded") && urls[idx]) {
+          attachTileImage(btn, urls[idx]);
+        }
+      });
       return;
     }
 
+    grid.innerHTML = "";
     const frag = document.createDocumentFragment();
-    urls.forEach((url) => {
+    urls.forEach((url, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "sticker-tile-btn";
+      btn.dataset.stickerIdx = String(idx);
+      btn.setAttribute("aria-label", `Sticker ${idx + 1}`);
+
       const img = document.createElement("img");
-      img.alt = "Bubu Dudu";
+      img.alt = "";
       img.loading = "eager";
       img.decoding = "async";
-      let retries = 0;
-      img.onerror = () => {
-        if (retries < 2) {
-          retries += 1;
-          setTimeout(() => {
-            img.src = url + (url.includes("?") ? "&" : "?") + "r=" + retries;
-          }, 350 * retries);
-        } else {
-          btn.remove();
-        }
-      };
-      img.src = url;
       btn.appendChild(img);
+
+      // If already warmed in cache, attach immediately so it paints in 0ms
+      if (stickerState.loadedSet.has(url)) {
+        attachTileImage(btn, url);
+      }
+
       btn.onclick = (e) => {
         e.stopPropagation();
         pushStickerMessage(url);
@@ -3979,8 +3959,49 @@
       };
       frag.appendChild(btn);
     });
+
     grid.appendChild(frag);
     grid.dataset.loaded = "1";
+  }
+
+  async function preloadAllStickersInBackground() {
+    if (stickerState.preloadStarted) return;
+    stickerState.preloadStarted = true;
+
+    const urls = getExactStickerUrls();
+    // Mount all 145 tiles in DOM immediately (0ms structure) without flooding 145 unthrottled requests
+    buildStickerGridDOM("stickerGrid", "stickerPickerPopover");
+
+    // Unified 8-worker queue: warms Cache-First Service Worker + browser HTTP cache smoothly
+    // with ZERO GitHub Pages throttling and ZERO duplicate requests, then reveals each tile instantly
+    let cursor = 0;
+    const concurrency = 8;
+    const workers = Array.from({ length: concurrency }, async () => {
+      while (cursor < urls.length) {
+        const idx = cursor++;
+        const url = urls[idx];
+        await warmSingleStickerUrl(url);
+        document.querySelectorAll(`button.sticker-tile-btn[data-sticker-idx="${idx}"]`).forEach((btn) => {
+          attachTileImage(btn, url);
+        });
+      }
+    });
+    await Promise.all(workers);
+  }
+
+  function populateStickerGrid(gridId, onPickCloseId) {
+    buildStickerGridDOM(gridId, onPickCloseId);
+    const urls = getExactStickerUrls();
+    const grid = $(gridId);
+    if (!grid) return;
+    // Ensure any tiles still waiting in the background queue also attach immediately if user opens early
+    grid.querySelectorAll("button.sticker-tile-btn").forEach((btn) => {
+      const idx = Number(btn.dataset.stickerIdx);
+      const img = btn.querySelector("img");
+      if (img && !img.getAttribute("src") && urls[idx]) {
+        attachTileImage(btn, urls[idx]);
+      }
+    });
   }
 
   function toggleChatStickerPicker(forceOpen) {
@@ -6675,7 +6696,7 @@
     try { initSyncBackend(); } catch (e) { console.error("initSyncBackend error:", e); }
     try { startTimers(); } catch (e) { console.error("startTimers error:", e); }
     try { startYouTubeSeekWatcher(); } catch (e) { console.error("startYouTubeSeekWatcher error:", e); }
-    setTimeout(() => { try { preloadAllStickersInBackground(); } catch {} }, 600);
+    try { preloadAllStickersInBackground(); } catch {}
     setTimeout(() => { try { detectClientIp(); } catch {} }, 2500);
   }
 

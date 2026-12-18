@@ -8,15 +8,15 @@
 
 window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
-  version: "4.4.6",
+  version: "4.4.7",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.4.6",
-    title: "Synced Room Tab Switching (All Viewers) + v4.4.5 Fixes",
-    highlights: "When any room member switches source tabs (YouTube, Google Drive, Local, Terabox, JioHotstar, MX Player), all other members automatically switch to the same tab in real time.",
+    version: "4.4.7",
+    title: "Single Synced Seek Bar + Google Drive Stream Priority Fix",
+    highlights: "Removed duplicate native video seek bar so only the single synced Cinema Seek Bar is shown. Reordered Google Drive direct streaming to bypass API key quota/referer blocks and added tap-to-play/pause sync.",
     details: [
       "2G & 90%-Data-Used Fast Open: Core shell switched to Stale-While-Revalidate cache, non-blocking fonts, and lazy-loaded HLS.js (only downloaded when playing .m3u8 links).",
       "All 145 Bubu Dudu Stickers Kept & Optimized: First 10 stickers load immediately even on slow networks, and stickers 11–145 load smoothly on scroll via IntersectionObserver with persistent Cache-First storage.",

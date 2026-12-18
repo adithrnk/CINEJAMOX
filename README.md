@@ -4,7 +4,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.4.6_Pro-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.4.7_Pro-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -32,7 +32,12 @@
 
 ---
 
-## 🛠️ Latest Fixes in v4.4.6 Pro
+## 🛠️ Latest Fixes in v4.4.7 Pro
+
+- **Single Unified Synced Seek Bar:** Removed the duplicate native HTML5 `controls` bar from `<video id="localVideoPlayer">` so only the master synced **Cinema Seek Bar** (`#cinemaSeekDock`) is displayed. Tapping the video itself toggles Play/Pause and syncs instantly across the room.
+- **Google Drive Direct Stream Priority Fix:** Reordered the native Google Drive streaming chain to try `drive.usercontent.google.com/download` **first** (bypassing Google Cloud API key quota/referer blocks), then Drive API v3 (`alt=media`), `acknowledgeAbuse=true`, and finally `drive.google.com/uc?export=download`.
+
+## 🛠️ Previous Fixes in v4.4.6 Pro
 
 - **Synced Room Tab Switching (All Viewers):** When any member in a room clicks a source tab (`YouTube`, `Google Drive`, `Local`, `Terabox`, `JioHotstar`, or `MX Player`), every other member in the room automatically switches to that exact tab in real time (respecting **Host Lock** if enabled by BOSS). Background playback heartbeats remain isolated so they never hijack tabs unexpectedly.
 

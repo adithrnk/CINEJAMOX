@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.4.6";
+  const APP_BUILD_VERSION = "4.4.7";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -2522,14 +2522,16 @@
       ""
     ).trim();
     const urls = [];
+    // 1. Direct Google Drive usercontent stream (no API key quota/referer restriction)
+    urls.push(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`);
     if (apiKey) {
-      // 1. Clean Drive API v3 stream (supports HTTP Range seeking for large MP4s)
+      // 2. Drive API v3 stream (supports HTTP Range seeking for large MP4s)
       urls.push(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`);
-      // 2. Fallback with acknowledgeAbuse if flagged
+      // 3. Drive API v3 with acknowledgeAbuse=true
       urls.push(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&acknowledgeAbuse=true&supportsAllDrives=true&key=${encodeURIComponent(apiKey)}`);
     }
-    // 3. Direct usercontent fallback
-    urls.push(`https://drive.usercontent.google.com/download?id=${encodeURIComponent(fileId)}&export=download&confirm=t`);
+    // 4. Legacy uc?export=download fallback
+    urls.push(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}&confirm=t`);
     return urls;
   }
 
@@ -5989,6 +5991,22 @@
       });
 
       localVid.addEventListener("ended", handleMediaEnded);
+
+      // Tap anywhere on native video to Play/Pause in sync (Single Seek Bar mode)
+      localVid.addEventListener("click", () => {
+        if (!state.currentMedia || !canControlPlayback()) return;
+        const t = localVid.currentTime || 0;
+        const willPlay = localVid.paused;
+        suppressSyncFor(SYNC_SUPPRESS_MS);
+        seekAndPlay(t, willPlay, true, false);
+        broadcastEvent({
+          type: "playback",
+          action: willPlay ? "play" : "pause",
+          media: sanitizeMediaForSync(state.currentMedia),
+          time: t,
+          playing: willPlay
+        });
+      });
 
       localVid.addEventListener("error", () => {
         if (!state.currentMedia || !localVid.getAttribute("src")) return;

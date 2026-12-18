@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.0 Pro)
+ * CINEJAMOX Configuration File (v4.5.0)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell

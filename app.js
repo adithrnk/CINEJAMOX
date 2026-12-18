@@ -296,7 +296,8 @@
     santaHead: `<svg class="festive-svg santa-svg" viewBox="0 0 36 36" aria-hidden="true"><path d="M7 15 C8 7, 22 4, 29 11 L26 16 L7 16 Z" fill="#e50914"/><circle cx="30" cy="11.5" r="2.6" fill="#ffffff"/><rect x="6" y="14" width="22" height="4" rx="2" fill="#ffffff"/><circle cx="17" cy="21" r="7.5" fill="#ffd7ba"/><path d="M9.5 22 C10 29, 24 29, 24.5 22 C22 24, 19 23.5, 17 24.5 C15 23.5, 12 24, 9.5 22 Z" fill="#ffffff"/><circle cx="14.5" cy="19.5" r="1" fill="#1f2937"/><circle cx="19.5" cy="19.5" r="1" fill="#1f2937"/><circle cx="17" cy="21.5" r="1.3" fill="#f87171"/></svg>`,
     xmasTree: `<svg class="festive-svg tree-svg" viewBox="0 0 36 36" aria-hidden="true"><polygon points="18,3 20,8 25,8 21,11 22.5,16 18,13 13.5,16 15,11 11,8 16,8" fill="#fbbf24"/><polygon points="18,9 9,20 27,20" fill="#16a34a"/><polygon points="18,15 7,27 29,27" fill="#15803d"/><rect x="15.5" y="27" width="5" height="5" rx="1" fill="#92400e"/><circle cx="15" cy="18" r="1.2" fill="#ef4444"/><circle cx="21" cy="22" r="1.2" fill="#fbbf24"/><circle cx="13" cy="24" r="1.2" fill="#38bdf8"/></svg>`,
     bossCrown: `<svg class="boss-crown-svg" viewBox="0 0 32 22" aria-hidden="true"><defs><linearGradient id="cjxGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><path d="M3 18L1 6l7.5 5L16 2l7.5 9L31 6l-2 12H3z" fill="url(#cjxGoldGrad)" stroke="#fef9c3" stroke-width="1.1" stroke-linejoin="round"/><rect x="3" y="18" width="26" height="3" rx="1.5" fill="#fbbf24"/></svg>`,
-    santaCap: `<svg class="santa-cap-svg" viewBox="0 0 32 24" aria-hidden="true"><path d="M4 17 C6 6, 20 2, 28 9 L24 16 L4 18 Z" fill="#e50914"/><circle cx="28.5" cy="9.5" r="2.7" fill="#ffffff"/><rect x="3" y="15.5" width="22" height="4.2" rx="2.1" fill="#ffffff"/></svg>`
+    santaCap: `<svg class="santa-cap-svg" viewBox="0 0 32 24" aria-hidden="true"><path d="M4 17 C6 6, 20 2, 28 9 L24 16 L4 18 Z" fill="#e50914"/><circle cx="28.5" cy="9.5" r="2.7" fill="#ffffff"/><rect x="3" y="15.5" width="22" height="4.2" rx="2.1" fill="#ffffff"/></svg>`,
+    santaSleigh: `<svg class="festive-svg sleigh-svg" viewBox="0 0 88 28" width="64" height="20" aria-hidden="true"><rect x="14" y="6" width="8" height="8" rx="1.2" fill="#fbbf24"/><line x1="18" y1="6" x2="18" y2="14" stroke="#e50914" stroke-width="1.3"/><rect x="23" y="8" width="6.5" height="6" rx="1" fill="#38bdf8"/><circle cx="32" cy="8.5" r="2.8" fill="#ffd7ba"/><path d="M28.5 7 L35.5 7 L32 1.5 Z" fill="#e50914"/><circle cx="32" cy="1.5" r="1" fill="#ffffff"/><path d="M8 14.5 L42 14.5 C45.5 14.5 49 11.5 50.5 9 L48 8.2 C46.5 10.5 44.5 12.2 42 12.2 L10 12.2 Z" fill="#e50914"/><path d="M6.5 20.5 L45 20.5 C49.5 20.5 52.2 17.5 53 14.8" fill="none" stroke="#fde047" stroke-width="2" stroke-linecap="round"/><line x1="15" y1="14.5" x2="15" y2="20.5" stroke="#fde047" stroke-width="1.5"/><line x1="35" y1="14.5" x2="35" y2="20.5" stroke="#fde047" stroke-width="1.5"/><path d="M38 11.5 Q56 13.5 68 11.5" fill="none" stroke="#fde68a" stroke-width="1" stroke-dasharray="2,2"/><ellipse cx="75" cy="15" rx="7.5" ry="3.8" fill="#b45309"/><path d="M80 13.5 L84 8.5 L87 8.5 L85.5 12.8 Z" fill="#b45309"/><circle cx="87.3" cy="9.2" r="1" fill="#ef4444"/><path d="M83 8.5 L81.5 4.2 M84 8.5 L85 5" stroke="#fde68a" stroke-width="1.1" stroke-linecap="round"/><line x1="70" y1="17.5" x2="67.5" y2="23.5" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/><line x1="79" y1="17.5" x2="82" y2="23.5" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/></svg>`
   };
 
   // ---------- Application State ----------
@@ -6581,23 +6582,197 @@
     const m = now.getMonth(); // 11 = Dec, 0 = Jan
     const d = now.getDate();
 
+    // Dec 1–25: "Merry Christmas" with Santa sleigh & gifts at the end
     if (m === 11 && d <= 25) {
       return {
         mode: "christmas",
-        text: "Happy Christmas",
+        text: "Merry Christmas",
         yearTag: "",
-        iconsHtml: ICONS.santaHead
+        iconsHtml: ICONS.santaHead,
+        endIconsHtml: ICONS.santaSleigh || ""
       };
     }
-    if ((m === 11 && d >= 26) || (m === 0 && d <= 7)) {
+    // Dec 26–31: "New Year is Coming Soon... 2027"
+    if (m === 11 && d >= 26) {
       return {
         mode: "newyear",
-        text: "New Year is Coming Soon",
+        text: "New Year is Coming Soon...",
         yearTag: "2027",
-        iconsHtml: `${ICONS.santaHead}${ICONS.xmasTree}`
+        iconsHtml: ICONS.xmasTree,
+        endIconsHtml: ""
       };
     }
+    // Jan 1 (after Dec 31 midnight 12:00 AM until Jan 1 11:59 PM):
+    // 2026 waving "Bye" -> Golden Shimmer "Happy New Year 2027" + 6s Background Fireworks
+    if (m === 0 && d === 1) {
+      return {
+        mode: "happynewyear",
+        text: "Happy New Year 2027",
+        yearTag: "",
+        iconsHtml: "",
+        endIconsHtml: ""
+      };
+    }
+    // Jan 2 00:00 onwards: Completely remove seasonal banner/tag
     return null;
+  }
+
+  function injectNewYear2027Styles() {
+    if (document.getElementById("cjxNy2027Styles")) return;
+    const style = document.createElement("style");
+    style.id = "cjxNy2027Styles";
+    style.textContent = `
+      @keyframes cjxByeWave {
+        0%, 100% { transform: rotate(0deg); }
+        25% { transform: rotate(22deg); }
+        50% { transform: rotate(-14deg); }
+        75% { transform: rotate(22deg); }
+      }
+      @keyframes cjxNyWriteOn {
+        from { clip-path: inset(0 100% 0 0); }
+        to { clip-path: inset(0 0% 0 0); }
+      }
+      @keyframes cjxNyGoldShimmer {
+        0% { background-position: -200% center; }
+        100% { background-position: 200% center; }
+      }
+      @keyframes cjxMiniSpark {
+        0%, 100% { transform: scale(0.4) rotate(0deg); opacity: 0.25; }
+        50% { transform: scale(1.25) rotate(25deg); opacity: 1; }
+      }
+      .ny-bye-stage {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 800;
+        color: #fde68a;
+        letter-spacing: 0.04em;
+      }
+      .ny-bye-wave {
+        display: inline-block;
+        transform-origin: 70% 70%;
+        animation: cjxByeWave 0.65s ease-in-out infinite;
+        font-size: 1.15em;
+      }
+      .ny-bye-tag {
+        background: rgba(245, 158, 11, 0.22);
+        border: 1px solid rgba(253, 224, 71, 0.55);
+        color: #fef08a;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.78em;
+        font-weight: 700;
+      }
+      .ny-write-shimmer {
+        display: inline-block;
+        white-space: nowrap;
+        background: linear-gradient(90deg, #f59e0b 0%, #fef08a 28%, #ffffff 50%, #fbbf24 72%, #f59e0b 100%);
+        background-size: 220% auto;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        animation: cjxNyWriteOn 2.3s steps(36, end) forwards, cjxNyGoldShimmer 2.8s linear infinite;
+      }
+      .ny-side-spark {
+        display: inline-block;
+        margin: 0 6px;
+        color: #fde047;
+        animation: cjxMiniSpark 1.1s ease-in-out infinite;
+        font-size: 1.05em;
+      }
+      .ny-fireworks-canvas {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        pointer-events: none;
+        z-index: 4;
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  let nyFireworksRunning = false;
+  function launchNewYearFireworks(durationMs = 6000) {
+    if (nyFireworksRunning) return;
+    nyFireworksRunning = true;
+    const old = document.getElementById("cjxNyFireworksCanvas");
+    if (old) old.remove();
+
+    const canvas = document.createElement("canvas");
+    canvas.id = "cjxNyFireworksCanvas";
+    canvas.className = "ny-fireworks-canvas";
+    document.body.appendChild(canvas);
+
+    const ctx = canvas.getContext("2d");
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener("resize", resize);
+
+    const colors = ["#fde047", "#f59e0b", "#fb7185", "#38bdf8", "#a855f7", "#ffffff", "#34d399"];
+    const particles = [];
+
+    const burst = () => {
+      const cx = Math.random() * canvas.width * 0.8 + canvas.width * 0.1;
+      const cy = Math.random() * canvas.height * 0.5 + canvas.height * 0.08;
+      const col = colors[Math.floor(Math.random() * colors.length)];
+      for (let i = 0; i < 36; i++) {
+        const ang = (Math.PI * 2 * i) / 36 + (Math.random() - 0.5) * 0.15;
+        const spd = 1.6 + Math.random() * 4.2;
+        particles.push({
+          x: cx, y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd,
+          life: 1,
+          decay: 0.014 + Math.random() * 0.016,
+          color: col,
+          size: 1.8 + Math.random() * 2.2
+        });
+      }
+    };
+
+    const start = Date.now();
+    burst();
+    const burstTimer = setInterval(() => {
+      if (Date.now() - start > durationMs - 600) {
+        clearInterval(burstTimer);
+        return;
+      }
+      burst();
+      if (Math.random() > 0.45) burst();
+    }, 520);
+
+    const tick = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.06;
+        p.life -= p.decay;
+        if (p.life <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      if (Date.now() - start < durationMs + 1400 || particles.length > 0) {
+        requestAnimationFrame(tick);
+      } else {
+        window.removeEventListener("resize", resize);
+        canvas.remove();
+        nyFireworksRunning = false;
+      }
+    };
+    requestAnimationFrame(tick);
   }
 
   function updateSeasonalBannerUI() {
@@ -6626,25 +6801,45 @@
       else topbar.appendChild(banner);
     }
 
-    // AUTO-SYNC VERSION NAME ON CHRISTMAS / SEASONAL BANNER:
-    // Automatically reads the live version from config.js (CFG.version) or APP_BUILD_VERSION.
-    // Whenever you update `version` in config.js or `APP_BUILD_VERSION` in app.js,
-    // the version label under/beside "Happy Christmas" updates automatically!
     const liveVersion = String(CFG.version || APP_BUILD_VERSION || "4.5.0").replace(/^v/i, "");
-    const versionBadgeText = `v${liveVersion} Pro`;
-
-    const seasonKey = `${info.mode}|${info.text}|${info.yearTag}|${versionBadgeText}`;
+    const versionLabel = `v${liveVersion}`;
+    const seasonKey = `${info.mode}|${info.text}|${info.yearTag}|${versionLabel}`;
     if (state.lastSeasonKey === seasonKey) return;
     state.lastSeasonKey = seasonKey;
 
     banner.className = `seasonal-festive-banner mode-${info.mode}`;
+
+    if (info.mode === "happynewyear") {
+      if (typeof injectNewYear2027Styles === "function") injectNewYear2027Styles();
+      banner.innerHTML = `
+        <span class="ny-bye-stage">
+          <span>2026</span>
+          <span class="ny-bye-wave" aria-hidden="true">👋</span>
+          <span class="ny-bye-tag">Bye!</span>
+        </span>
+      `;
+      setTimeout(() => {
+        if (state.lastSeasonKey !== seasonKey) return;
+        banner.innerHTML = `
+          <span class="ny-side-spark" aria-hidden="true">✨</span>
+          <span class="seasonal-script-text ny-write-shimmer">Happy New Year 2027</span>
+          <span class="ny-side-spark" aria-hidden="true">🎆</span>
+        `;
+        setTimeout(() => {
+          if (typeof launchNewYearFireworks === "function") launchNewYearFireworks(6000);
+        }, 2300);
+      }, 2200);
+      return;
+    }
+
     banner.innerHTML = `
-      <span class="seasonal-icons">${info.iconsHtml}</span>
+      <span class="seasonal-icons">${info.iconsHtml || ""}</span>
       <span class="seasonal-banner-text-stack" style="display:inline-flex;flex-direction:column;align-items:flex-start;line-height:1.15;">
         <span class="seasonal-script-text">${escapeHtml(info.text)}</span>
-        <span class="seasonal-version-sub" style="font-size:0.7rem;font-weight:700;letter-spacing:0.06em;opacity:0.92;color:#fde68a;">${escapeHtml(versionBadgeText)}</span>
+        <span class="seasonal-version-sub" style="font-size:0.7rem;font-weight:700;letter-spacing:0.06em;opacity:0.92;color:#fde68a;">${escapeHtml(versionLabel)}</span>
       </span>
       ${info.yearTag ? `<span class="seasonal-year-pill">${escapeHtml(info.yearTag)}</span>` : ""}
+      ${info.endIconsHtml ? `<span class="seasonal-end-icons" style="display:inline-flex;align-items:center;margin-left:8px;">${info.endIconsHtml}</span>` : ""}
     `;
   }
 
@@ -7093,7 +7288,7 @@
       refreshUserUI();
       renderQueue();
       renderNotifications();
-      if ($("appInfoVersionBadge")) $("appInfoVersionBadge").textContent = `v${APP_BUILD_VERSION} Pro`;
+      if ($("appInfoVersionBadge")) $("appInfoVersionBadge").textContent = `v${APP_BUILD_VERSION}`;
       checkAutoReleaseBroadcast();
     } catch (e) { console.error("UI init error:", e); }
     try { initSyncBackend(); } catch (e) { console.error("initSyncBackend error:", e); }

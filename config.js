@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.6)
+ * CINEJAMOX Configuration File (v4.5.8)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.6",
+  version: "4.5.8",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.6",
-    title: "Instant Room Viewers Sync & Join Notification",
-    highlights: "Zero-delay Room Viewers list updates on join, plus instant join notification popup with trendy chime sound for all room members.",
+    version: "4.5.8",
+    title: "Android Google Sign-In Compatibility",
+    highlights: "Improved popup-free Google authentication in the Android wrapper with native Credential Manager support in updated APKs.",
     details: [
-      "Instant Room Viewers list reflection when users join via Room Code (zero delay).",
-      "Added instant join notification popup with user name and trendy chime sound for all room participants.",
-      "Fixed splash screen cinematic intro sound using built-in self-contained WAV audio (works reliably on iPhone, iPad, Android, Mac & Windows)."
+      "Updated Android WebView clients avoid popup-based Google authentication.",
+      "Updated Android APKs can use Credential Manager and Firebase credential exchange.",
+      "Web application updates continue to load remotely without bundling site assets into the APK."
     ]
   },
 

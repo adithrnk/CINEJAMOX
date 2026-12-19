@@ -10,8 +10,8 @@
 <table align="center">
   <tr>
     <td align="center">
-      <b>CINEMA ROOM PLAYBACK UPDATE • v4.5.7</b><br/>
-      <sub>Featuring smoother <b>local video playback</b> • <b>YouTube Sync</b> • <b>New OTT Releases</b></sub><br/>
+      <b>CINEMA ROOM & GOOGLE SIGN-IN UPDATE • v4.5.8</b><br/>
+      <sub>Featuring smoother <b>local playback</b> • <b>popup-free Android Google Sign-In</b> • <b>YouTube Sync</b></sub><br/>
       <sub><i>Shared movie nights together on CINEJAMOX</i></sub>
     </td>
   </tr>
@@ -21,7 +21,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.5.7-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.5.8-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -53,6 +53,7 @@
 
 | Version | Fixed Issues |
 | :--- | :--- |
+| **v4.5.8** | Avoided popup-based Google auth in Android WebViews and added Credential Manager/Firebase token exchange to the updated Android wrapper. |
 | **v4.5.7** | Improved Cinema Room playback: local files remain on browser-managed object URLs and use metadata-first loading; the service worker bypasses media and byte-range requests; host/viewer sync uses bounded playback-rate correction; stalls and restored visibility are handled without reloading the video. Hardware decoding remains browser/device controlled. |
 | **v4.5.6** | Instant Room Viewers list reflection on Room Code join (zero delay), instant join notification popup with trendy chime sound, and fixed self-contained cinematic splash intro sound across all devices. |
 

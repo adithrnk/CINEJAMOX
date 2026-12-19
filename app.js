@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.7";
+  const APP_BUILD_VERSION = "4.5.8";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.7 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.8 is Live! Popup-free Android Google Sign-In and native Credential Manager support are available in the updated wrapper.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -2300,7 +2300,10 @@
           state.auth.getRedirectResult().then((res) => {
             if (res && res.user) showToast("Signed in with Google!");
           }).catch((err) => {
-            if (err && err.message) console.warn("Redirect sign-in note:", err.message);
+            if (err && err.message) {
+              console.warn("Redirect sign-in error:", err.message);
+              showToast("Google Sign-In error: " + err.message);
+            }
           });
 
           state.auth.onAuthStateChanged((fbUser) => {
@@ -2381,6 +2384,11 @@
     const ua = navigator.userAgent || "";
     // Strictly Android only — NEVER Windows, Mac, iPhone, or iPad
     return /Android/i.test(ua) && !/Windows|Macintosh|iPhone|iPad|iPod/i.test(ua);
+  }
+
+  function isAndroidWebView() {
+    const ua = navigator.userAgent || "";
+    return /Android/i.test(ua) && (/\bwv\b/i.test(ua) || /Version\/4\.0.*Chrome\//i.test(ua));
   }
 
   function isAppleDevice() {
@@ -7601,16 +7609,53 @@
     };
 
     // Auth Modal (Google + Email/Password)
+    window.addEventListener("cinejamox:native-google-token", async (event) => {
+      if (!state.auth || !event.detail) {
+        showToast("Google Sign-In is not ready. Please reload and try again.");
+        return;
+      }
+      try {
+        const credential = firebase.auth.GoogleAuthProvider.credential(event.detail);
+        await state.auth.signInWithCredential(credential);
+        $("authModal").classList.add("hidden");
+        showToast("Signed in with Google!");
+      } catch (err) {
+        showToast("Google Sign-In error: " + (err.message || "Please try again."));
+      }
+    });
+
+    window.addEventListener("cinejamox:native-google-error", (event) => {
+      showToast(event.detail || "Google Sign-In failed. Please try again.");
+    });
+
     if ($("googleSignInBtn")) $("googleSignInBtn").onclick = async () => {
       if (state.firebaseAuthActive && state.auth) {
+        if (typeof window.CinejamoxAndroid?.signInWithGoogle === "function") {
+          window.CinejamoxAndroid.signInWithGoogle();
+          return;
+        }
+
         const provider = new firebase.auth.GoogleAuthProvider();
+        if (isAndroidWebView()) {
+          try {
+            await state.auth.signInWithRedirect(provider);
+          } catch (err) {
+            showToast("Google Sign-In error: " + (err.message || "Check Firebase Auth settings."));
+          }
+          return;
+        }
+
         try {
           await state.auth.signInWithPopup(provider);
           $("authModal").classList.add("hidden");
           showToast("Signed in with Google!");
           return;
         } catch (err) {
-          if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
+          if (err && (
+            err.code === "auth/popup-blocked" ||
+            err.code === "auth/operation-not-supported-in-this-environment" ||
+            (isAndroidWebView() && err.code === "auth/popup-closed-by-user")
+          )) {
             try {
               await state.auth.signInWithRedirect(provider);
               return;

@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.6";
+  const APP_BUILD_VERSION = "4.5.7";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.6 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.7 is Live! Tap 'New OTT' in the top bar to browse weekly OTT releases across Mollywood, Kollywood, Bollywood, Tollywood, Sandalwood & Hollywood.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -405,7 +405,9 @@
     cinemaRemoteStream: null,
     cinemaCanvasRaf: 0,
     cinemaCanvasDrawFn: null,
+    cinemaCanvasLoopFn: null,
     cinemaCanvasEl: null,
+    cinemaLastStateSentAt: 0,
     cinemaAudioCtx: null,
     cinemaMediaSourceNode: null,
     cinemaAudioDestNode: null,
@@ -1351,6 +1353,7 @@
       state.cinemaCanvasRaf = 0;
     }
     state.cinemaCanvasDrawFn = null;
+    state.cinemaCanvasLoopFn = null;
   }
 
   function drawCinemaCanvasOnce() {
@@ -1432,17 +1435,26 @@
 
       let lastDrawTs = 0;
       const loopDraw = (ts) => {
-        if (!isLocalCinemaHost()) {
-          state.cinemaCanvasRaf = 0;
-          return;
-        }
+        state.cinemaCanvasRaf = 0;
+        if (!isLocalCinemaHost() || document.hidden || videoEl.paused || videoEl.ended) return;
         if (ts - lastDrawTs >= 33) {
           lastDrawTs = ts;
           drawFrame();
         }
         state.cinemaCanvasRaf = requestAnimationFrame(loopDraw);
       };
-      state.cinemaCanvasRaf = requestAnimationFrame(loopDraw);
+      state.cinemaCanvasLoopFn = () => {
+        if (
+          !state.cinemaCanvasRaf &&
+          isLocalCinemaHost() &&
+          !document.hidden &&
+          !videoEl.paused &&
+          !videoEl.ended
+        ) {
+          state.cinemaCanvasRaf = requestAnimationFrame(loopDraw);
+        }
+      };
+      state.cinemaCanvasLoopFn();
 
       const tracks = [];
       if (typeof canvas.captureStream === "function") {
@@ -1656,6 +1668,7 @@
     }
 
     if (cmd.action === "play") {
+      if (state.currentMedia) state.currentMedia.playing = true;
       const t = typeof cmd.time === "number" && cmd.time >= 0 ? cmd.time : lv.currentTime || 0;
       if (Math.abs((lv.currentTime || 0) - t) > 0.6) {
         try { lv.currentTime = t; } catch {}
@@ -1665,12 +1678,14 @@
         lv.play().catch(() => {});
       });
     } else if (cmd.action === "pause") {
+      if (state.currentMedia) state.currentMedia.playing = false;
       lv.pause();
       if (typeof cmd.time === "number" && cmd.time >= 0 && Math.abs((lv.currentTime || 0) - cmd.time) > 0.4) {
         try { lv.currentTime = cmd.time; } catch {}
       }
       drawCinemaCanvasOnce();
     } else if (cmd.action === "seek") {
+      if (state.currentMedia) state.currentMedia.playing = !!cmd.playing;
       const targetT = Math.max(0, typeof cmd.time === "number" ? cmd.time : 0);
       try { lv.currentTime = targetT; } catch {}
       if (cmd.playing) {
@@ -1698,12 +1713,32 @@
     const rawT = typeof msg.time === "number" ? msg.time : 0;
     const isPlaying = !!msg.playing;
     const latency = isPlaying && msg.ts ? Math.max(0, Math.min(2, (serverNow() - msg.ts) / 1000)) : 0;
+    const targetTime = rawT + latency;
+    const previous = state.cinemaRemoteMeta || {};
+    const videoEl = $("localVideoPlayer");
+    let viewerTimeBase = previous.viewerTimeBase;
+    let hostTimeBase = previous.hostTimeBase;
+    const previousTarget = (previous.baseTime || 0) +
+      (previous.playing ? Math.max(0, (Date.now() - (previous.updatedAt || Date.now())) / 1000) : 0);
+
+    if (
+      !Number.isFinite(viewerTimeBase) ||
+      !Number.isFinite(hostTimeBase) ||
+      !previous.playing ||
+      !isPlaying ||
+      Math.abs(targetTime - previousTarget) > 1.25
+    ) {
+      viewerTimeBase = videoEl && Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : 0;
+      hostTimeBase = targetTime;
+    }
 
     state.cinemaRemoteMeta = {
       duration: durVal,
-      baseTime: rawT + latency,
+      baseTime: targetTime,
       playing: isPlaying,
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
+      viewerTimeBase,
+      hostTimeBase
     };
     if (state.currentMedia) {
       state.currentMedia.time = state.cinemaRemoteMeta.baseTime;
@@ -1711,6 +1746,30 @@
       if (durVal > 0) state.currentMedia.duration = durVal;
     }
     syncSeekSliderUI();
+  }
+
+  function correctRemoteCinemaDrift(videoEl) {
+    if (!videoEl || !isLocalCinemaRemoteViewer()) return;
+    const meta = state.cinemaRemoteMeta || {};
+    if (!meta.playing || videoEl.paused || !Number.isFinite(videoEl.currentTime)) {
+      videoEl.playbackRate = 1;
+      return;
+    }
+
+    const elapsed = Math.max(0, (Date.now() - (meta.updatedAt || Date.now())) / 1000);
+    const targetTime = (meta.baseTime || 0) + elapsed;
+    const expectedViewerTime = (meta.viewerTimeBase || 0) + (targetTime - (meta.hostTimeBase || 0));
+    const drift = expectedViewerTime - videoEl.currentTime;
+    const absoluteDrift = Math.abs(drift);
+
+    if (absoluteDrift > 2) {
+      meta.viewerTimeBase = videoEl.currentTime;
+      meta.hostTimeBase = targetTime;
+      videoEl.playbackRate = 1;
+      return;
+    }
+
+    videoEl.playbackRate = absoluteDrift < 0.12 ? 1 : (drift > 0 ? 1.04 : 0.96);
   }
 
   function bindCinemaDataChannel(peerId, dc) {
@@ -3874,6 +3933,7 @@
       if (srcUrl && localVid) {
         localVid.dataset.retryCount = "0";
         localVid.dataset.mediaSource = media.source || "local";
+        localVid.preload = media.source === "local" ? "metadata" : "auto";
         const startHtml5Playback = () => {
           if (startTime > 0) {
             try { localVid.currentTime = startTime; } catch {}
@@ -3929,16 +3989,11 @@
           startHtml5Playback();
 
           if (media.source === "local" && media.objectUrl) {
-            localVid.preload = "auto";
             localVid.playsInline = true;
             const onLocalHostMeta = () => {
               if (!state.currentMedia || state.currentMedia.source !== "local" || !state.localObjectUrl) return;
               const realDur = Number.isFinite(localVid.duration) && localVid.duration > 0 ? localVid.duration : 0;
               state.currentMedia.duration = realDur;
-              // Force instant Frame 1 decode on iOS/Android/Chrome even before Play is tapped
-              if (localVid.readyState < 2 && localVid.currentTime === 0 && realDur > 0.1) {
-                try { localVid.currentTime = 0.02; } catch {}
-              }
               startHostingCinemaStream(localVid, media.title, realDur);
               syncSeekSliderUI();
               broadcastAuthoritativeHostState();
@@ -7136,11 +7191,13 @@
     const localVid = $("localVideoPlayer");
     if (localVid) {
       localVid.addEventListener("play", () => {
+        if (state.currentMedia?.source === "local") state.currentMedia.playing = true;
         if (isLocalCinemaRemoteViewer()) return;
         if (isLocalCinemaHost()) {
           if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "suspended") {
             state.cinemaAudioCtx.resume().catch(() => {});
           }
+          if (state.cinemaCanvasLoopFn) state.cinemaCanvasLoopFn();
           refreshCinemaStreamTracksInPlace();
           pushHostStateOverDataChannel();
         }
@@ -7162,6 +7219,10 @@
       });
 
       localVid.addEventListener("pause", () => {
+        if (state.currentMedia?.source === "local" && !document.hidden) {
+          state.currentMedia.playing = false;
+        }
+        localVid.playbackRate = 1;
         if (isLocalCinemaRemoteViewer()) return;
         if (isLocalCinemaHost()) {
           drawCinemaCanvasOnce();
@@ -7202,9 +7263,54 @@
       localVid.addEventListener("loadeddata", () => {
         if (isLocalCinemaHost()) {
           drawCinemaCanvasOnce();
+          if (state.cinemaCanvasLoopFn) state.cinemaCanvasLoopFn();
           refreshCinemaStreamTracksInPlace();
         }
       });
+
+      localVid.addEventListener("timeupdate", () => {
+        if (state.currentMedia?.source !== "local") return;
+        if (isLocalCinemaRemoteViewer()) {
+          correctRemoteCinemaDrift(localVid);
+          syncSeekSliderUI();
+          return;
+        }
+        if (isLocalCinemaHost() && Date.now() - state.cinemaLastStateSentAt >= 1000) {
+          state.cinemaLastStateSentAt = Date.now();
+          pushHostStateOverDataChannel();
+        }
+      });
+
+      const handleLocalVideoStall = () => {
+        if (state.currentMedia?.source !== "local") return;
+        localVid.playbackRate = 1;
+        if (isLocalCinemaRemoteViewer()) {
+          setCinemaLoadingOverlay(true, "⚡ Re-syncing live video...");
+        }
+      };
+      localVid.addEventListener("waiting", handleLocalVideoStall);
+      localVid.addEventListener("stalled", handleLocalVideoStall);
+      localVid.addEventListener("playing", () => {
+        if (state.currentMedia?.source !== "local") return;
+        setCinemaLoadingOverlay(false);
+        correctRemoteCinemaDrift(localVid);
+      });
+
+      const restoreCinemaAfterVisibilityChange = () => {
+        if (document.hidden || state.currentMedia?.source !== "local") return;
+        if (isLocalCinemaHost()) {
+          drawCinemaCanvasOnce();
+          refreshCinemaStreamTracksInPlace();
+          pushHostStateOverDataChannel();
+        }
+        if (state.currentMedia.playing && localVid.paused) {
+          localVid.play().catch(() => {
+            if (isLocalCinemaRemoteViewer()) ensureCinemaUnmuteOverlay(true);
+          });
+        }
+      };
+      document.addEventListener("visibilitychange", restoreCinemaAfterVisibilityChange);
+      window.addEventListener("pageshow", restoreCinemaAfterVisibilityChange);
 
       localVid.addEventListener("ended", () => {
         if (isLocalCinemaRemoteViewer()) return;
@@ -8543,7 +8649,7 @@
 
     const lv = $("localVideoPlayer");
     if (lv) {
-      lv.preload = isSlow ? "metadata" : "auto";
+      lv.preload = state.currentMedia?.source === "local" || isSlow ? "metadata" : "auto";
     }
 
     if (state.ytPlayer && typeof state.ytPlayer.setPlaybackQuality === "function") {

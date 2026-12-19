@@ -1,11 +1,11 @@
 /* =========================================================
-   CINEJAMOX — Ultra-Fast 2G / Low-Network Service Worker (v4.5.6)
+   CINEJAMOX — Ultra-Fast 2G / Low-Network Service Worker (v4.5.7)
    - Core Shell: Stale-While-Revalidate (0ms instant open on 2G / 90% data used)
    - All 145 Stickers: Persistent Cache-First (cinejamox-stickers-v1)
    - OTT Releases JSON: Fast Network-First (1.8s timeout) + Cache fallback
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.5.6";
+const CACHE_NAME = "cinejamox-cache-v4.5.7";
 const STICKER_CACHE_NAME = "cinejamox-stickers-v1";
 const CORE_ASSETS = [
   "./",
@@ -71,6 +71,15 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Let the browser handle media and byte ranges directly; caching partial media responses
+  // can break seeking, buffering, and the native player's range request flow.
+  if (
+    req.headers.has("range") ||
+    req.destination === "video" ||
+    req.destination === "audio" ||
+    /\.(?:mp4|m4v|webm|mov|m3u8|ts|m4s|mp3|m4a|aac|ogg|wav)$/i.test(url.pathname)
+  ) return;
 
   // 1. Persistent Cache-First for all 145 animated stickers (strips ?retry=... so retries reuse cache key)
   if (/\/stickers\//i.test(url.pathname) || /\.(webp|gif)$/i.test(url.pathname)) {

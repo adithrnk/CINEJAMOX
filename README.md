@@ -10,9 +10,9 @@
 <table align="center">
   <tr>
     <td align="center">
-      <b>🎄 CHRISTMAS UPDATE • v4.5.6 🎅</b><br/>
-      <sub>Featuring <b>Cinema Room</b> • <b>YouTube Sync</b> • <b>New OTT Releases</b></sub><br/>
-      <sub><i>Warm Holiday Movie Nights Together on CINEJAMOX</i></sub>
+      <b>CINEMA ROOM PLAYBACK UPDATE • v4.5.7</b><br/>
+      <sub>Featuring smoother <b>local video playback</b> • <b>YouTube Sync</b> • <b>New OTT Releases</b></sub><br/>
+      <sub><i>Shared movie nights together on CINEJAMOX</i></sub>
     </td>
   </tr>
 </table>
@@ -21,7 +21,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.5.6-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.5.7-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -53,7 +53,15 @@
 
 | Version | Fixed Issues |
 | :--- | :--- |
+| **v4.5.7** | Improved Cinema Room playback: local files remain on browser-managed object URLs and use metadata-first loading; the service worker bypasses media and byte-range requests; host/viewer sync uses bounded playback-rate correction; stalls and restored visibility are handled without reloading the video. Hardware decoding remains browser/device controlled. |
 | **v4.5.6** | Instant Room Viewers list reflection on Room Code join (zero delay), instant join notification popup with trendy chime sound, and fixed self-contained cinematic splash intro sound across all devices. |
+
+### Cinema Room playback notes
+
+- Local MP4/WebM files use `URL.createObjectURL(file)` rather than being copied into JavaScript memory. The browser manages buffering and seeking for the blob URL; HTTP `206 Partial Content` applies to network-served media, not local blob URLs.
+- The service worker does not intercept media or `Range` requests, so network media can use the browser's native byte-range and buffering behavior. The Cloudflare stream proxy forwards upstream `Range` requests and partial-content response headers.
+- HTML5 video uses the browser's native media pipeline and hardware decoding when the browser/device supports it. Web applications cannot force GPU/MediaCodec decoding; fallback support is browser-controlled.
+- Cinema Room detects buffering stalls, relays host position updates, gently adjusts remote playback speed for small drift, and restores intended playback after the page becomes visible again. Its canvas fallback stops drawing while paused or backgrounded to reduce CPU/GPU load.
 
 ## 🛠️ Tech Stack
 

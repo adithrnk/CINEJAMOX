@@ -10,8 +10,8 @@
 <table align="center">
   <tr>
     <td align="center">
-      <b>CINEMA ROOM PLAYBACK UPDATE • v4.5.10</b><br/>
-      <sub>Featuring equal <b>Cinema Room controls</b> • <b>Audio/video track recovery</b> • <b>YouTube Sync</b></sub><br/>
+      <b>CINEMA ROOM PLAYBACK UPDATE • v4.5.11</b><br/>
+      <sub>Featuring improved <b>Cinema Room sync and clarity</b> • <b>Subtitle controls</b> • <b>Instant room alerts</b></sub><br/>
       <sub><i>Shared movie nights together on CINEJAMOX</i></sub>
     </td>
   </tr>
@@ -21,7 +21,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.5.10-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.5.11-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -53,6 +53,7 @@
 
 | Version | Fixed Issues |
 | :--- | :--- |
+| **v4.5.11** | Configured interactive 48 kHz Web Audio capture where supported; recovers unrequested host pauses; raised Cinema sender bitrate targets and removed the 1280-pixel compatibility-capture downscale; added normal/fullscreen subtitle toggles and centered cue styling; made the Exit Room control available to participants; synchronized and de-duplicated room join/exit notices and chimes. |
 | **v4.5.10** | Made Cinema Room Play/Pause/seek available to every participant regardless of the general playback lock; host applies room commands and confirms them over WebRTC plus room sync; checks both audio and video track health, recreates expired Web Audio destinations, replaces dropped tracks on connected senders, and requests a fresh peer stream when a received track ends. |
 | **v4.5.9** | Fixed Cinema Room's video-only capture path so audio is included through a separate Web Audio capture fallback; removed silent mute-on-play-failure behavior for Cinema Room; made host play/pause/seek actions authoritative on each viewer's live stream; avoided host-network-based forced bitrate reductions. |
 | **v4.5.8** | Avoided popup-based Google auth in Android WebViews and added Credential Manager/Firebase token exchange to the updated Android wrapper. |
@@ -64,7 +65,9 @@
 - Native media capture is accepted only when it has both live audio and video tracks. If the browser exposes video-only capture, Cinema Room retains that video and captures the media element's audio via Web Audio; it no longer offers a silent stream as if capture succeeded.
 - All Cinema Room participants can request play, pause, and seek; the media host applies each command to the source file and relays the result. Live `MediaStream` viewers cannot independently seek their received stream.
 - During playback, Cinema Room checks for both live media tracks, replaces ended sender tracks, and requests a fresh peer stream if a received track ends; Web Audio destinations are recreated if their audio track ends. Recovery cannot fix a source the browser or device can no longer decode or capture.
-- Removed Cinema Room's 900 kbps low-network bitrate downshift and changed WebRTC's degradation preference to prioritize resolution. Browser/device/network congestion can still reduce quality or interrupt playback.
+- Cinema Room uses an interactive 48 kHz AudioContext for the Web Audio fallback and applies a pixel-rate-based sender bitrate target, up to 12 Mbps; the compatibility canvas no longer scales down to 1280 pixels. Browser/device/network congestion can still reduce quality or interrupt playback.
+- Cinema Room resumes a host stream after browser-generated pauses while playback is still intended. Embedded subtitles can be toggled in the normal and fullscreen controls and are compactly positioned near bottom center.
+- Join and exit presence notices are deduplicated across Firebase and same-browser room signals; chimes are scheduled alongside their popups. Cross-device network delay and autoplay/audio permission policies still apply.
 - Release notes populate the entry update dialog and in-app Updates & Notifications list for users who load the live site (including the Android WebView app). Browser/system notifications are sent only when notification permission is available and granted; this repository does not include an Android push/FCM delivery service.
 - Android notification permission inspection: the Android manifest does not declare `POST_NOTIFICATIONS`, and the Android wrapper has no native notification permission request. The web page separately requests browser notification permission on entry where the WebView exposes that API.
 - Local MP4/WebM files use `URL.createObjectURL(file)` rather than being copied into JavaScript memory. The browser manages buffering and seeking for the blob URL; HTTP `206 Partial Content` applies to network-served media, not local blob URLs.

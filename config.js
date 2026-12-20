@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.10)
+ * CINEJAMOX Configuration File (v4.5.11)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,20 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.10",
+  version: "4.5.11",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.10",
-    title: "Cinema Room Equal Controls & Long-Play Recovery",
-    highlights: "All Cinema Room participants can control playback and seek, and ended audio/video tracks are detected and replaced for active viewers.",
+    version: "4.5.11",
+    title: "Cinema Room Sync, Clarity & Subtitle Controls",
+    highlights: "Cinema Room improves audio clocking, automatic resume after unrequested pauses, stream clarity, and subtitle controls.",
     details: [
-      "Cinema Room Play, Pause, Forward and Backward controls bypass the general playback lock and are routed through the media host to all participants.",
-      "The host confirms participant commands over WebRTC and room sync, avoiding local event loops while supporting the fallback command queue.",
-      "Cinema Room checks both live media tracks, recreates expired audio destinations, replaces dropped sender tracks, and requests a fresh peer stream when a received track ends. Actual quality, buffering and latency still depend on device and network capacity."
+      "Cinema Room media capture uses a low-latency 48 kHz Web Audio context where supported, while preserving the original audio path and continuously checking both tracks.",
+      "Unrequested host pauses are recovered without broadcasting a false room pause. Cinema Room bitrate targets and compatibility capture no longer impose the prior 2.5 Mbps/1280-pixel caps.",
+      "Embedded subtitles can be toggled in normal and fullscreen Cinema Room controls and are styled compactly at bottom center. Exit Room is available to guests and hosts.",
+      "Room join and exit notices now use de-duplicated popups and synchronized chimes. Real latency, clarity, and uninterrupted playback still depend on device and network capacity."
     ]
   },
 

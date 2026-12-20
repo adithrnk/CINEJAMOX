@@ -24,6 +24,18 @@
   --custom-bg: none;
 }
 
+.player-stage.is-cinema-mode #localVideoPlayer::cue {
+  color: #fff;
+  background-color: rgba(0, 0, 0, 0.62);
+  font-size: 0.72em;
+  line-height: 1.25;
+  text-shadow: 0 1px 2px #000;
+}
+
+.player-stage.is-cinema-mode #localVideoPlayer::-webkit-media-text-track-container {
+  transform: translateY(-3%);
+}
+
 body[data-theme="midnight-cyan"] { --accent: #06b6d4; --accent-hover: #22d3ee; --accent-glow: rgba(6,182,212,0.35); }
 body[data-theme="royal-gold"]    { --accent: #f59e0b; --accent-hover: #fbbf24; --accent-glow: rgba(245,158,11,0.35); }
 body[data-theme="violet-pulse"]  { --accent: #a855f7; --accent-hover: #c084fc; --accent-glow: rgba(168,85,247,0.35); }
@@ -1516,6 +1528,18 @@ body::before {
   .social-sidebar {
     height: calc(100vh - 70px);
   }
+  .cinema-room-controls .transport-bottom-row .ctrl-subtitles-btn {
+    min-width: 96px;
+    padding: 0 8px;
+  }
+  .player-stage.is-cinema-mode .fs-controls-cluster {
+    max-width: 84vw;
+    gap: 4px;
+  }
+  .player-stage.is-cinema-mode .fs-ctrl-pill {
+    padding: 0 7px;
+    font-size: 0.66rem;
+  }
 }
 
 /* =========================================================
@@ -2618,6 +2642,12 @@ body[data-season]:not([data-motion="none"]) .festive-snow-stage {
 
 .transport-right {
   flex-shrink: 0;
+}
+
+.fs-exit-room-btn {
+  color: #fecaca;
+  border-color: rgba(239, 68, 68, 0.55);
+  background: rgba(127, 29, 29, 0.8);
 }
 
 @media (max-width: 1100px) {
@@ -4279,6 +4309,32 @@ body.android-lite .now-playing-bar {
   margin-right: auto;
 }
 
+.cinema-room-controls .transport-bottom-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  justify-content: stretch;
+}
+
+.cinema-room-controls .transport-bottom-row .ctrl-exit-btn {
+  justify-self: start;
+  margin-right: 0;
+}
+
+.cinema-room-controls .transport-bottom-row .ctrl-subtitles-btn {
+  min-width: 116px;
+  height: 36px;
+  border-radius: 10px;
+  justify-self: center;
+  font-size: 0.76rem;
+}
+
+.ctrl-subtitles-btn.is-on,
+.fs-subtitles-btn.is-on {
+  color: #bbf7d0;
+  border-color: rgba(34, 197, 94, 0.65);
+  background: rgba(34, 197, 94, 0.16);
+}
+
 .transport-bottom-row .ctrl-fs-btn {
   height: 36px;
   padding: 0 14px;
@@ -4290,6 +4346,17 @@ body.android-lite .now-playing-bar {
 .transport-bottom-row .ctrl-fs-btn .btn-label {
   display: inline !important;
   font-size: 0.78rem;
+}
+
+.cinema-room-controls .transport-bottom-row .ctrl-subtitles-btn .btn-label {
+  display: inline !important;
+  font-size: 0.78rem;
+}
+
+.player-stage.is-cinema-mode .fs-controls-cluster {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: min(78vw, 620px);
 }
 
 /* Dedicated Gradient Motion Section inside Theme Modal */

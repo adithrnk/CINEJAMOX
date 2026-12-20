@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.10";
+  const APP_BUILD_VERSION = "4.5.11";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.10 is Live! Cinema Room controls are equal for all participants, with audio/video track recovery.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.11 is Live! Cinema Room sync, stream clarity, subtitles, and room presence alerts improved.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -349,6 +349,8 @@
     queue: [],
     notifications: loadLS("cjx_notifs", DEFAULT_NOTIFICATIONS),
     pendingReleasePopup: null,
+    roomPresenceNotices: new Map(),
+    cinemaSubtitlesEnabled: false,
     user: loadLS("cjx_user", {
       uid: "u_" + Math.random().toString(36).slice(2, 9),
       name: "Guest #" + CLIENT_ID.slice(2, 6).toUpperCase(),
@@ -577,7 +579,17 @@
       modalCode.textContent = isDeleted ? "DELETED — TAP REFRESH ID FOR NEW CODE" : state.roomCode;
       modalCode.classList.toggle("is-deleted-state", isDeleted);
     }
-    if (exitTopBtn) exitTopBtn.classList.toggle("hidden", isDeleted || !canDisband);
+    if (exitTopBtn) {
+      exitTopBtn.classList.toggle("hidden", isDeleted || !state.roomCode);
+      exitTopBtn.title = canDisband ? "Exit and permanently disband this room" : "Leave this room";
+      const label = exitTopBtn.querySelector(".btn-label");
+      if (label) label.textContent = canDisband ? "Exit & Disband" : "Exit Room";
+    }
+    const fullscreenExit = $("fsExitRoomBtn");
+    if (fullscreenExit) {
+      fullscreenExit.classList.toggle("hidden", isDeleted || !state.roomCode || state.activeSource !== "local" || !state.isFullscreen);
+    }
+    updateCinemaSubtitleControls();
 
     // Delete Room ID & Refresh ID are ALWAYS available to EVERY user (never BOSS-only!)
     if (delModalBtn) {
@@ -791,6 +803,7 @@
     const bottomRow = transportBar?.querySelector(".transport-bottom-row");
     const fsBtn = $("fullscreenBtn");
     const exitRoomBtn = $("exitRoomTopBtn");
+    const subtitlesBtn = $("cinemaSubtitlesToggleBtn");
     if (transportBar && leftGroup) {
       const prevBtn = $("prevEpBtn");
       const playBtn = $("syncPlayBtn");
@@ -806,6 +819,7 @@
     }
     if (bottomRow) {
       if (exitRoomBtn) bottomRow.appendChild(exitRoomBtn);
+      if (subtitlesBtn) bottomRow.appendChild(subtitlesBtn);
       if (fsBtn) bottomRow.appendChild(fsBtn);
     }
 
@@ -836,16 +850,77 @@
     const reopenNm = $("reopenNetMirrorBtn");
     const clearStageBtn = $("clearTabStageBtn");
 
-    if (stage) stage.classList.toggle("is-gdrive-mode", isGdrive);
+    if (stage) {
+      stage.classList.toggle("is-gdrive-mode", isGdrive);
+      stage.classList.toggle("is-cinema-mode", src === "local");
+      stage.closest(".theater-column")?.classList.toggle("cinema-room-controls", src === "local");
+    }
     if (transportBar) transportBar.classList.remove("embed-controls-mode");
     if (playBtn) playBtn.classList.remove("hidden");
     if (pauseBtn) pauseBtn.classList.remove("hidden");
     if (fsBtn) fsBtn.classList.toggle("is-highlighted-fs", isExternalEmbed);
     if (ytSkipGroup) ytSkipGroup.classList.toggle("hidden", !isYouTube);
     if (durSel) durSel.classList.toggle("hidden", !isExternalEmbed);
+    const cinemaSubtitlesAvailable = src === "local";
+    $("cinemaSubtitlesToggleBtn")?.classList.toggle("hidden", !cinemaSubtitlesAvailable);
+    $("fsSubtitlesToggleBtn")?.classList.toggle("hidden", !cinemaSubtitlesAvailable);
+    const fullscreenExit = $("fsExitRoomBtn");
+    if (fullscreenExit) {
+      fullscreenExit.classList.toggle(
+        "hidden",
+        state.activeSource !== "local" || !state.isFullscreen || state.roomDeletedPendingRefresh || !state.roomCode
+      );
+    }
+    updateCinemaSubtitleControls();
     if (reopenNm) reopenNm.classList.add("hidden");
     if (nmNextEpBtn) nmNextEpBtn.classList.add("hidden");
     if (clearStageBtn) clearStageBtn.classList.toggle("hidden", !hasMediaInTab);
+  }
+
+  function updateCinemaSubtitleControls() {
+    const enabled = !!state.cinemaSubtitlesEnabled;
+    const isCinema = state.currentMedia?.source === "local";
+    [
+      $("cinemaSubtitlesToggleBtn"),
+      $("fsSubtitlesToggleBtn")
+    ].forEach((button) => {
+      if (!button) return;
+      button.classList.toggle("hidden", !isCinema);
+      button.textContent = `Subtitles ${enabled ? "ON" : "OFF"}`;
+      button.setAttribute("aria-pressed", String(enabled));
+      button.classList.toggle("is-on", enabled);
+    });
+  }
+
+  function positionCinemaSubtitleCues(track) {
+    if (!track?.cues) return;
+    for (let i = 0; i < track.cues.length; i++) {
+      const cue = track.cues[i];
+      try {
+        cue.line = -2;
+        cue.position = 50;
+        cue.align = "center";
+      } catch {}
+    }
+  }
+
+  function setCinemaSubtitlesEnabled(enabled) {
+    if (state.currentMedia?.source !== "local") return;
+    const video = $("localVideoPlayer");
+    const tracks = video?.textTracks;
+    if (!tracks || !tracks.length) {
+      showToast("No embedded subtitle tracks are available for this movie.");
+      return;
+    }
+
+    state.cinemaSubtitlesEnabled = !!enabled;
+    for (let i = 0; i < tracks.length; i++) {
+      const track = tracks[i];
+      if (!["captions", "subtitles"].includes(track.kind)) continue;
+      track.mode = state.cinemaSubtitlesEnabled ? "showing" : "hidden";
+      if (state.cinemaSubtitlesEnabled) positionCinemaSubtitleCues(track);
+    }
+    updateCinemaSubtitleControls();
   }
 
   // ---------- Self-Contained Cinematic Splash Sound (Zero External Files — Works on iOS, iPad, Android, Mac & Windows) ----------
@@ -975,7 +1050,7 @@
 
   // ---------- Trendy Synthesized Room Join Chime & Instant Join Popup (v4.5.6) ----------
   let sharedUiAudioCtx = null;
-  function playUserJoinSound() {
+  function playUserJoinSound(action = "join") {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
@@ -984,13 +1059,18 @@
         sharedUiAudioCtx.resume().catch(() => {});
       }
       const ctx = sharedUiAudioCtx;
-      const now = ctx.currentTime;
-      // Crisp, trendy 3-note ascending glass chime (C6 -> E6 -> G6)
-      const notes = [
-        { f: 1046.5, start: 0.0, dur: 0.16, vol: 0.14 },
-        { f: 1318.5, start: 0.075, dur: 0.18, vol: 0.15 },
-        { f: 1567.98, start: 0.15, dur: 0.28, vol: 0.16 }
-      ];
+      const now = ctx.currentTime + 0.015;
+      const notes = action === "exit"
+        ? [
+            { f: 1567.98, start: 0.0, dur: 0.16, vol: 0.13 },
+            { f: 1318.5, start: 0.075, dur: 0.18, vol: 0.14 },
+            { f: 1046.5, start: 0.15, dur: 0.28, vol: 0.15 }
+          ]
+        : [
+            { f: 1046.5, start: 0.0, dur: 0.16, vol: 0.14 },
+            { f: 1318.5, start: 0.075, dur: 0.18, vol: 0.15 },
+            { f: 1567.98, start: 0.15, dur: 0.28, vol: 0.16 }
+          ];
       notes.forEach((n) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -1007,10 +1087,32 @@
     } catch {}
   }
 
-  function showUserJoinedPopup(name) {
-    const cleanName = String(name || "Guest").trim() || "Guest";
-    playUserJoinSound();
-    showToast(`🎉 ${cleanName} joined the room`);
+  function notifyRoomPresence(action, participant) {
+    if (!participant || participant.uid === state.user.uid || participant.clientId === state.clientId) return;
+    const identity = participant.clientId || participant.uid;
+    if (!identity) return;
+    const noticeKey = `${state.roomDbKey}:${action}:${identity}`;
+    const now = Date.now();
+    const previousNotice = state.roomPresenceNotices.get(noticeKey) || 0;
+    if (now - previousNotice < 30000) return;
+    state.roomPresenceNotices.set(noticeKey, now);
+    if (state.roomPresenceNotices.size > 100) {
+      for (const [key, time] of state.roomPresenceNotices) {
+        if (now - time > 30000) state.roomPresenceNotices.delete(key);
+      }
+    }
+
+    const cleanName = String(participant.name || "Guest").trim() || "Guest";
+    showToast(action === "join" ? `🎉 ${cleanName} joined the room` : `👋 ${cleanName} exited the room`);
+    playUserJoinSound(action);
+  }
+
+  function showUserJoinedPopup(name, participant = {}) {
+    notifyRoomPresence("join", { ...participant, name });
+  }
+
+  function showUserExitedPopup(name, participant = {}) {
+    notifyRoomPresence("exit", { ...participant, name });
   }
 
   // ---------- WebRTC Real-Time Voice Chat Engine ----------
@@ -1388,12 +1490,15 @@
 
   function tuneCinemaSenderBitrate(pc) {
     if (!pc || typeof pc.getSenders !== "function") return;
+    const video = $("localVideoPlayer");
+    const pixelRate = Math.max(1, (video?.videoWidth || 1280) * (video?.videoHeight || 720) * 30);
+    const targetBitrate = Math.min(12000000, Math.max(5000000, Math.round(pixelRate * 0.1)));
     pc.getSenders().forEach((sender) => {
       if (!sender.track || sender.track.kind !== "video" || typeof sender.getParameters !== "function") return;
       try {
         const params = sender.getParameters() || {};
         if (!params.encodings || !params.encodings.length) params.encodings = [{}];
-        params.encodings[0].maxBitrate = 2500000;
+        params.encodings[0].maxBitrate = targetBitrate;
         params.encodings[0].maxFramerate = 30;
         params.degradationPreference = "maintain-resolution";
         sender.setParameters(params).catch(() => {});
@@ -1437,9 +1542,8 @@
       try {
         const vw = videoEl.videoWidth || 960;
         const vh = videoEl.videoHeight || 540;
-        const scale = Math.min(1, 1280 / Math.max(vw, 1));
-        const cw = Math.max(320, Math.round((vw * scale) / 2) * 2);
-        const ch = Math.max(180, Math.round((vh * scale) / 2) * 2);
+        const cw = Math.max(320, Math.round(vw / 2) * 2);
+        const ch = Math.max(180, Math.round(vh / 2) * 2);
 
         let canvas = state.cinemaCanvasEl;
         if (!canvas) {
@@ -1453,9 +1557,8 @@
         const drawFrame = () => {
           if (!videoEl) return;
           if (videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
-            const targetScale = Math.min(1, 1280 / videoEl.videoWidth);
-            const tw = Math.max(320, Math.round((videoEl.videoWidth * targetScale) / 2) * 2);
-            const th = Math.max(180, Math.round((videoEl.videoHeight * targetScale) / 2) * 2);
+            const tw = Math.max(320, Math.round(videoEl.videoWidth / 2) * 2);
+            const th = Math.max(180, Math.round(videoEl.videoHeight / 2) * 2);
             if (canvas.width !== tw || canvas.height !== th) {
               canvas.width = tw;
               canvas.height = th;
@@ -1506,7 +1609,11 @@
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) {
           if (!state.cinemaAudioCtx) {
-            state.cinemaAudioCtx = new AudioCtx();
+            try {
+              state.cinemaAudioCtx = new AudioCtx({ latencyHint: "interactive", sampleRate: 48000 });
+            } catch {
+              state.cinemaAudioCtx = new AudioCtx({ latencyHint: "interactive" });
+            }
           }
           if (state.cinemaAudioCtx.state === "suspended") {
             state.cinemaAudioCtx.resume().catch(() => {});
@@ -2940,6 +3047,28 @@
     }
   }
 
+  function resumeCinemaAfterUnexpectedPause(videoEl) {
+    if (
+      !videoEl ||
+      !isLocalCinemaHost() ||
+      !state.currentMedia?.playing ||
+      videoEl.ended ||
+      state.maintenanceMode
+    ) return false;
+
+    videoEl.playbackRate = 1;
+    if (!document.hidden) {
+      setTimeout(() => {
+        if (isLocalCinemaHost() && state.currentMedia?.playing && videoEl.paused && !videoEl.ended) {
+          videoEl.play().catch((err) => {
+            console.warn("Cinema playback resume after an unrequested pause failed:", err);
+          });
+        }
+      }, 0);
+    }
+    return true;
+  }
+
   function setMaintenanceMode(enable) {
     state.maintenanceMode = !!enable;
     applyMaintenanceOverlay();
@@ -3094,6 +3223,12 @@
     const oldDbKey = state.roomDbKey;
     const oldCode = state.roomCode;
 
+    const departingUser = state.participants[state.user.uid] || {
+      uid: state.user.uid,
+      clientId: state.clientId,
+      name: state.user.name
+    };
+    broadcastEvent({ type: "presenceExit", user: departingUser });
     broadcastEvent({ type: "roomDisbanded", reason });
     detachFirebaseRoomListeners();
     resetLocalRoomStageAndData();
@@ -3123,7 +3258,7 @@
 
     // 0. INSTANT Presence & Viewers Sync (Zero Delay on Join!)
     let participantsInitialLoaded = false;
-    const knownParticipantUids = new Set([state.user.uid]);
+    let knownParticipants = new Map();
 
     roomRef.child("participants").on("value", (snap) => {
       if (myEpoch !== state.roomEpoch) return;
@@ -3133,16 +3268,20 @@
       if (participantsInitialLoaded) {
         incomingEntries.forEach(([uid, p]) => {
           if (!p || !uid) return;
-          if (!knownParticipantUids.has(uid) && uid !== state.user.uid && p.clientId !== state.clientId) {
-            showUserJoinedPopup(p.name || "Guest");
+          if (!knownParticipants.has(uid) && uid !== state.user.uid && p.clientId !== state.clientId) {
+            showUserJoinedPopup(p.name || "Guest", { ...p, uid });
           }
+        });
+        knownParticipants.forEach((previous, uid) => {
+          if (incoming[uid] || uid === state.user.uid || previous.clientId === state.clientId) return;
+          const sameClientStillPresent = incomingEntries.some(([, participant]) => participant?.clientId && participant.clientId === previous.clientId);
+          if (!sameClientStillPresent) showUserExitedPopup(previous.name || "Guest", { ...previous, uid });
         });
       } else {
         participantsInitialLoaded = true;
       }
 
-      knownParticipantUids.clear();
-      incomingEntries.forEach(([uid]) => knownParticipantUids.add(uid));
+      knownParticipants = new Map(incomingEntries.filter(([, participant]) => !!participant));
 
       state.participants = incoming;
       renderParticipants();
@@ -3503,7 +3642,9 @@
       const isNew = packet.user && packet.user.uid && !state.participants[packet.user.uid] && packet.user.uid !== state.user.uid;
       state.participants[packet.user.uid] = packet.user;
       renderParticipants();
-      if (isNew) showUserJoinedPopup(packet.user.name || "Guest");
+      if (isNew) showUserJoinedPopup(packet.user.name || "Guest", packet.user);
+    } else if (packet.type === "presenceExit") {
+      showUserExitedPopup(packet.user?.name || "Guest", packet.user || {});
     } else if (packet.type === "chat" && packet.message) {
       state.messages.push(packet.message);
       renderChat();
@@ -3673,10 +3814,35 @@
         if (!state.fsChatEnabled && overlay) overlay.innerHTML = "";
       };
 
+      const subtitlesBtn = document.createElement("button");
+      subtitlesBtn.id = "fsSubtitlesToggleBtn";
+      subtitlesBtn.type = "button";
+      subtitlesBtn.className = "fs-ctrl-pill fs-subtitles-btn hidden";
+      subtitlesBtn.textContent = "Subtitles OFF";
+      subtitlesBtn.setAttribute("aria-pressed", "false");
+      subtitlesBtn.onclick = (e) => {
+        e.stopPropagation();
+        setCinemaSubtitlesEnabled(!state.cinemaSubtitlesEnabled);
+      };
+
+      const exitRoomBtn = document.createElement("button");
+      exitRoomBtn.id = "fsExitRoomBtn";
+      exitRoomBtn.type = "button";
+      exitRoomBtn.className = "fs-ctrl-pill fs-exit-room-btn hidden";
+      exitRoomBtn.textContent = "Exit Room";
+      exitRoomBtn.onclick = (e) => {
+        e.stopPropagation();
+        $("exitRoomTopBtn")?.click();
+      };
+
       controls.appendChild(micBtn);
       controls.appendChild(kbBtn);
       controls.appendChild(toggleBtn);
+      controls.appendChild(subtitlesBtn);
+      controls.appendChild(exitRoomBtn);
       stage.appendChild(controls);
+      updateCinemaSubtitleControls();
+      updateRoomPrivacyUI();
     }
 
     // 3. Floating Bottom Chat Input Bar (pops mobile keyboard without blocking video)
@@ -3819,6 +3985,7 @@
           screen.orientation.lock("landscape").catch(() => {});
         }
       } catch {}
+      updateRoomPrivacyUI();
     } else {
       stage.classList.remove("is-fullscreen");
       document.body.classList.remove("player-fullscreen-lock");
@@ -3838,6 +4005,7 @@
           document.webkitExitFullscreen();
         }
       } catch {}
+      updateRoomPrivacyUI();
     }
   }
 
@@ -4034,6 +4202,16 @@
     const startTime = typeof media.time === "number" ? media.time : 0;
 
     state.currentMedia = { ...media, time: startTime, playing: shouldPlay };
+    if (media.source === "local") {
+      state.cinemaSubtitlesEnabled = false;
+      const tracks = $("localVideoPlayer")?.textTracks;
+      if (tracks) {
+        for (let i = 0; i < tracks.length; i++) {
+          if (["captions", "subtitles"].includes(tracks[i].kind)) tracks[i].mode = "hidden";
+        }
+      }
+      updateCinemaSubtitleControls();
+    }
     state.lastYtPollTime = startTime;
     state.lastYtPollTs = Date.now();
     state.lastYtState = -1;
@@ -4774,6 +4952,10 @@
     if (state.currentMedia.source === "local" || state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url)) {
       const v = $("localVideoPlayer");
       if (!v) return false;
+      if (state.currentMedia.source === "local") {
+        state.currentMedia.playing = !!play;
+        state.currentMedia.time = Math.max(0, typeof time === "number" ? time : getCurrentPlaybackTime());
+      }
       if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "suspended") {
         state.cinemaAudioCtx.resume().catch(() => {});
       }
@@ -6798,14 +6980,22 @@
     }
 
     // Remove own presence from previous room cleanly before switching
-    if (state.firebaseActive && state.db && state.roomDbKey && !opts.skipOldCheck) {
-      state.db.ref(`rooms/${state.roomDbKey}/participants/${state.user.uid}`).remove().catch(() => {});
-      if (isCurrentUserRoomCreator()) {
-        state.db.ref(`rooms/${state.roomDbKey}/meta`).update({
-          creatorOnline: false,
-          creatorLeftAt: Date.now(),
-          lastActiveAt: Date.now()
-        }).catch(() => {});
+    if (state.roomCode && state.roomDbKey && !opts.skipOldCheck) {
+      const departingUser = state.participants[state.user.uid] || {
+        uid: state.user.uid,
+        clientId: state.clientId,
+        name: state.user.name
+      };
+      broadcastEvent({ type: "presenceExit", user: departingUser });
+      if (state.firebaseActive && state.db) {
+        state.db.ref(`rooms/${state.roomDbKey}/participants/${state.user.uid}`).remove().catch(() => {});
+        if (isCurrentUserRoomCreator()) {
+          state.db.ref(`rooms/${state.roomDbKey}/meta`).update({
+            creatorOnline: false,
+            creatorLeftAt: Date.now(),
+            lastActiveAt: Date.now()
+          }).catch(() => {});
+        }
       }
     }
 
@@ -6913,7 +7103,7 @@
 
     if ($("exitRoomTopBtn")) $("exitRoomTopBtn").onclick = async () => {
       if (!isCurrentUserRoomCreator()) {
-        showToast("🔒 Only the Room Creator can exit & disband this room.");
+        $("deleteRoomIdBtn")?.click();
         return;
       }
       const ok = window.confirm("Exit & permanently disband this private room? All chat messages, videos, and room data will be permanently deleted for everyone.");
@@ -6954,6 +7144,12 @@
 
       const oldDbKey = state.roomDbKey;
       const oldCode = state.roomCode;
+      const departingUser = state.participants[state.user.uid] || {
+        uid: state.user.uid,
+        clientId: state.clientId,
+        name: state.user.name
+      };
+      broadcastEvent({ type: "presenceExit", user: departingUser });
 
       if (isCreator) {
         broadcastEvent({ type: "roomDisbanded", reason: "creator_exit" });
@@ -7289,6 +7485,9 @@
     // Fullscreen Button & Exit
     if ($("fullscreenBtn")) $("fullscreenBtn").onclick = () => setPlayerFullscreen(!state.isFullscreen);
     if ($("exitFullscreenBtn")) $("exitFullscreenBtn").onclick = () => setPlayerFullscreen(false);
+    if ($("cinemaSubtitlesToggleBtn")) $("cinemaSubtitlesToggleBtn").onclick = () => {
+      setCinemaSubtitlesEnabled(!state.cinemaSubtitlesEnabled);
+    };
 
     document.addEventListener("fullscreenchange", () => {
       if (!document.fullscreenElement && state.isFullscreen) {
@@ -7375,6 +7574,7 @@
       });
 
       localVid.addEventListener("pause", () => {
+        if (state.currentMedia?.source === "local" && resumeCinemaAfterUnexpectedPause(localVid)) return;
         if (state.currentMedia?.source === "local" && !document.hidden) {
           state.currentMedia.playing = false;
         }
@@ -7473,6 +7673,19 @@
       };
       document.addEventListener("visibilitychange", restoreCinemaAfterVisibilityChange);
       window.addEventListener("pageshow", restoreCinemaAfterVisibilityChange);
+
+      const subtitleTracks = localVid.textTracks;
+      if (subtitleTracks?.addEventListener) {
+        subtitleTracks.addEventListener("addtrack", (event) => {
+          const track = event.track;
+          if (!track || !["captions", "subtitles"].includes(track.kind)) return;
+          track.mode = state.cinemaSubtitlesEnabled ? "showing" : "hidden";
+          track.addEventListener("cuechange", () => {
+            if (state.cinemaSubtitlesEnabled) positionCinemaSubtitleCues(track);
+          });
+          updateCinemaSubtitleControls();
+        });
+      }
 
       localVid.addEventListener("ended", () => {
         if (isLocalCinemaRemoteViewer()) return;

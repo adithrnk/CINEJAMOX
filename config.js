@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.11)
+ * CINEJAMOX Configuration File (v4.5.12)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.11",
+  version: "4.5.12",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.11",
-    title: "Cinema Room Sync, Clarity & Subtitle Controls",
-    highlights: "Cinema Room improves audio clocking, automatic resume after unrequested pauses, stream clarity, and subtitle controls.",
+    version: "4.5.12",
+    title: "Cinema Room Subtitle & Fullscreen Layout",
+    highlights: "Cinema subtitles stay compact and bottom-center, and fullscreen Exit/Subtitles controls are neatly stacked bottom-right.",
     details: [
-      "Cinema Room media capture uses a low-latency 48 kHz Web Audio context where supported, while preserving the original audio path and continuously checking both tracks.",
-      "Unrequested host pauses are recovered without broadcasting a false room pause. Cinema Room bitrate targets and compatibility capture no longer impose the prior 2.5 Mbps/1280-pixel caps.",
-      "Embedded subtitles can be toggled in normal and fullscreen Cinema Room controls and are styled compactly at bottom center. Exit Room is available to guests and hosts.",
+      "The Fullscreen button remains in its original right-side transport position.",
+      "Fullscreen Exit Room and Subtitles ON/OFF controls are stacked in the bottom-right HUD without changing existing fullscreen control spacing.",
+      "Embedded subtitles remain compact and centered near the bottom in normal and fullscreen Cinema Room views.",
       "Room join and exit notices now use de-duplicated popups and synchronized chimes. Real latency, clarity, and uninterrupted playback still depend on device and network capacity."
     ]
   },

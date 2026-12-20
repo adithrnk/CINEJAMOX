@@ -4,8 +4,8 @@ defaultConfig {
 applicationId = "com.cinejamox.app"
 minSdk = 21
 targetSdk = 34
-versionCode = 4
-versionName = "4.5.11"
+versionCode = 5
+versionName = "4.5.12"
 }
 }
 dependencies {

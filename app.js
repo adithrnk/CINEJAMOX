@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.11";
+  const APP_BUILD_VERSION = "4.5.12";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.11 is Live! Cinema Room sync, stream clarity, subtitles, and room presence alerts improved.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.12 is Live! Cinema fullscreen Exit and Subtitle controls are bottom-right; subtitles stay compact and bottom-center.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -589,6 +589,10 @@
     if (fullscreenExit) {
       fullscreenExit.classList.toggle("hidden", isDeleted || !state.roomCode || state.activeSource !== "local" || !state.isFullscreen);
     }
+    $("fsCinemaRightControls")?.classList.toggle(
+      "hidden",
+      isDeleted || !state.roomCode || state.activeSource !== "local" || !state.isFullscreen
+    );
     updateCinemaSubtitleControls();
 
     // Delete Room ID & Refresh ID are ALWAYS available to EVERY user (never BOSS-only!)
@@ -871,6 +875,10 @@
         state.activeSource !== "local" || !state.isFullscreen || state.roomDeletedPendingRefresh || !state.roomCode
       );
     }
+    $("fsCinemaRightControls")?.classList.toggle(
+      "hidden",
+      state.activeSource !== "local" || !state.isFullscreen || state.roomDeletedPendingRefresh || !state.roomCode
+    );
     updateCinemaSubtitleControls();
     if (reopenNm) reopenNm.classList.add("hidden");
     if (nmNextEpBtn) nmNextEpBtn.classList.add("hidden");
@@ -3838,9 +3846,17 @@
       controls.appendChild(micBtn);
       controls.appendChild(kbBtn);
       controls.appendChild(toggleBtn);
-      controls.appendChild(subtitlesBtn);
-      controls.appendChild(exitRoomBtn);
       stage.appendChild(controls);
+
+      let cinemaControls = $("fsCinemaRightControls");
+      if (!cinemaControls) {
+        cinemaControls = document.createElement("div");
+        cinemaControls.id = "fsCinemaRightControls";
+        cinemaControls.className = "fs-cinema-right-controls hidden";
+        cinemaControls.appendChild(exitRoomBtn);
+        cinemaControls.appendChild(subtitlesBtn);
+        stage.appendChild(cinemaControls);
+      }
       updateCinemaSubtitleControls();
       updateRoomPrivacyUI();
     }

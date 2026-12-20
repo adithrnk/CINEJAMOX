@@ -4310,21 +4310,16 @@ body.android-lite .now-playing-bar {
 }
 
 .cinema-room-controls .transport-bottom-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  justify-content: stretch;
-}
-
-.cinema-room-controls .transport-bottom-row .ctrl-exit-btn {
-  justify-self: start;
-  margin-right: 0;
+  position: relative;
 }
 
 .cinema-room-controls .transport-bottom-row .ctrl-subtitles-btn {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   min-width: 116px;
   height: 36px;
   border-radius: 10px;
-  justify-self: center;
   font-size: 0.76rem;
 }
 
@@ -4353,10 +4348,26 @@ body.android-lite .now-playing-bar {
   font-size: 0.78rem;
 }
 
-.player-stage.is-cinema-mode .fs-controls-cluster {
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  max-width: min(78vw, 620px);
+.fs-cinema-right-controls {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 96201;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.fs-cinema-right-controls .fs-ctrl-pill {
+  width: 112px;
+  min-width: 112px;
+}
+
+.player-stage.is-cinema-mode #localVideoPlayer::-webkit-media-text-track-container {
+  width: 72%;
+  left: 14%;
+  transform: translateY(-2%);
 }
 
 /* Dedicated Gradient Motion Section inside Theme Modal */

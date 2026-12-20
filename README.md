@@ -10,8 +10,8 @@
 <table align="center">
   <tr>
     <td align="center">
-      <b>CINEMA ROOM PLAYBACK UPDATE • v4.5.9</b><br/>
-      <sub>Featuring improved <b>Cinema Room audio and controls</b> • <b>YouTube Sync</b> • <b>New OTT Releases</b></sub><br/>
+      <b>CINEMA ROOM PLAYBACK UPDATE • v4.5.10</b><br/>
+      <sub>Featuring equal <b>Cinema Room controls</b> • <b>Audio/video track recovery</b> • <b>YouTube Sync</b></sub><br/>
       <sub><i>Shared movie nights together on CINEJAMOX</i></sub>
     </td>
   </tr>
@@ -21,7 +21,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.5.9-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.5.10-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -53,6 +53,7 @@
 
 | Version | Fixed Issues |
 | :--- | :--- |
+| **v4.5.10** | Made Cinema Room Play/Pause/seek available to every participant regardless of the general playback lock; host applies room commands and confirms them over WebRTC plus room sync; checks both audio and video track health, recreates expired Web Audio destinations, replaces dropped tracks on connected senders, and requests a fresh peer stream when a received track ends. |
 | **v4.5.9** | Fixed Cinema Room's video-only capture path so audio is included through a separate Web Audio capture fallback; removed silent mute-on-play-failure behavior for Cinema Room; made host play/pause/seek actions authoritative on each viewer's live stream; avoided host-network-based forced bitrate reductions. |
 | **v4.5.8** | Avoided popup-based Google auth in Android WebViews and added Credential Manager/Firebase token exchange to the updated Android wrapper. |
 | **v4.5.7** | Improved Cinema Room playback: local files remain on browser-managed object URLs and use metadata-first loading; the service worker bypasses media and byte-range requests; host/viewer sync uses bounded playback-rate correction; stalls and restored visibility are handled without reloading the video. Hardware decoding remains browser/device controlled. |
@@ -61,7 +62,8 @@
 ### Cinema Room playback notes
 
 - Native media capture is accepted only when it has both live audio and video tracks. If the browser exposes video-only capture, Cinema Room retains that video and captures the media element's audio via Web Audio; it no longer offers a silent stream as if capture succeeded.
-- Cinema Room's WebRTC presentation stream carries explicit host play/pause/seek actions. Viewers pause/resume their live stream on those actions; seek is applied at the media host because a live `MediaStream` is not seekable at the viewer.
+- All Cinema Room participants can request play, pause, and seek; the media host applies each command to the source file and relays the result. Live `MediaStream` viewers cannot independently seek their received stream.
+- During playback, Cinema Room checks for both live media tracks, replaces ended sender tracks, and requests a fresh peer stream if a received track ends; Web Audio destinations are recreated if their audio track ends. Recovery cannot fix a source the browser or device can no longer decode or capture.
 - Removed Cinema Room's 900 kbps low-network bitrate downshift and changed WebRTC's degradation preference to prioritize resolution. Browser/device/network congestion can still reduce quality or interrupt playback.
 - Release notes populate the entry update dialog and in-app Updates & Notifications list for users who load the live site (including the Android WebView app). Browser/system notifications are sent only when notification permission is available and granted; this repository does not include an Android push/FCM delivery service.
 - Android notification permission inspection: the Android manifest does not declare `POST_NOTIFICATIONS`, and the Android wrapper has no native notification permission request. The web page separately requests browser notification permission on entry where the WebView exposes that API.
@@ -69,7 +71,8 @@
 - The service worker does not intercept media or `Range` requests, so network media can use the browser's native byte-range and buffering behavior. The Cloudflare stream proxy forwards upstream `Range` requests and partial-content response headers.
 - HTML5 video uses the browser's native media pipeline and hardware decoding when the browser/device supports it. Web applications cannot force GPU/MediaCodec decoding; fallback support is browser-controlled.
 - Cinema Room detects buffering stalls, relays host position updates, gently adjusts remote playback speed for small drift, and restores intended playback after the page becomes visible again. Its canvas fallback stops drawing while paused or backgrounded to reduce CPU/GPU load.
-- WebRTC controls are low-latency, not zero-latency: network conditions, device performance, autoplay policy, and NAT connectivity affect timing. This project cannot guarantee uninterrupted 2–3.5 hour playback or identical quality across every device/network; verify long-form playback on the actual device/browser and network.
+- WebRTC controls are low-latency, not zero-latency: network conditions, device performance, autoplay policy, codec support, and NAT connectivity affect timing. A browser app cannot guarantee uninterrupted 2–3.5 hour playback, zero freezes, or identical quality across every device/network; verify long-form playback on the actual device/browser and network.
+- Release notes populate the entry dialog and in-app notification list when users load the live site (including Android WebView). Native Android notification permission is not declared or requested here, and there is no FCM/push service for offline delivery.
 
 ## 🛠️ Tech Stack
 

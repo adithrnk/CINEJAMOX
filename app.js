@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.9";
+  const APP_BUILD_VERSION = "4.5.10";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.9 is Live! Cinema Room audio capture and cross-device playback controls have been improved.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.10 is Live! Cinema Room controls are equal for all participants, with audio/video track recovery.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -410,6 +410,9 @@
     cinemaCanvasEl: null,
     cinemaLastStateSentAt: 0,
     cinemaCaptureWarningShown: false,
+    cinemaTrackReplacementKeys: new Set(),
+    cinemaLastTrackRecoveryAt: 0,
+    cinemaReceiverRecoveryAt: 0,
     cinemaAudioCtx: null,
     cinemaMediaSourceNode: null,
     cinemaAudioDestNode: null,
@@ -1400,9 +1403,14 @@
 
   function captureHostCinemaStream(videoEl) {
     if (!videoEl) return null;
-    if (state.cinemaLocalStream && state.cinemaLocalStream.getVideoTracks().some((t) => t.readyState === "live")) {
+    if (
+      state.cinemaLocalStream &&
+      state.cinemaLocalStream.getVideoTracks().some((t) => t.readyState === "live") &&
+      state.cinemaLocalStream.getAudioTracks().some((t) => t.readyState === "live")
+    ) {
       return state.cinemaLocalStream;
     }
+    if (state.cinemaLocalStream) stopCinemaLocalStream();
     stopCinemaCanvasCapture();
     const tracks = [];
 
@@ -1507,7 +1515,14 @@
             state.cinemaMediaSourceNode = state.cinemaAudioCtx.createMediaElementSource(videoEl);
             state.cinemaMediaSourceNode.connect(state.cinemaAudioCtx.destination);
           }
-          if (!state.cinemaAudioDestNode) {
+          const hasLiveDestinationAudio = state.cinemaAudioDestNode?.stream
+            ?.getAudioTracks()
+            .some((track) => track.readyState === "live");
+          if (!hasLiveDestinationAudio) {
+            if (state.cinemaAudioDestNode) {
+              try { state.cinemaMediaSourceNode.disconnect(state.cinemaAudioDestNode); } catch {}
+              state.cinemaAudioDestNode.stream.getTracks().forEach((track) => track.stop());
+            }
             state.cinemaAudioDestNode = state.cinemaAudioCtx.createMediaStreamDestination();
             state.cinemaMediaSourceNode.connect(state.cinemaAudioDestNode);
           }
@@ -1690,7 +1705,7 @@
   }
 
   function executeHostCinemaCommand(cmd) {
-    if (!cmd || !isLocalCinemaHost()) return;
+    if (!cmd || !isLocalCinemaHost() || !["play", "pause", "seek"].includes(cmd.action)) return;
     if (cmd.from === state.clientId) return;
     if (cmd.cmdId && state.cinemaHandledCmdIds[cmd.cmdId]) return;
     if (cmd.cmdId) {
@@ -1741,7 +1756,16 @@
 
     syncSeekSliderUI();
     pushHostStateOverDataChannel(null, cmd.action);
-    setTimeout(() => pushHostStateOverDataChannel(null, cmd.action), 120);
+    broadcastEvent({
+      type: "playback",
+      action: cmd.action,
+      cmdId: cmd.cmdId,
+      media: sanitizeMediaForSync(state.currentMedia),
+      time: Number.isFinite(lv.currentTime) ? lv.currentTime : 0,
+      playing: !lv.paused && !lv.ended,
+      duration: Number.isFinite(lv.duration) && lv.duration > 0 ? lv.duration : undefined
+    });
+    setTimeout(() => pushHostStateOverDataChannel(), 120);
   }
 
   function applyCinemaPlaybackAction(action, playing) {
@@ -1937,15 +1961,39 @@
   }
 
   function refreshCinemaStreamTracksInPlace() {
-    // Non-destructive: ONLY connects viewers who don't have an active peer yet, NEVER tears down connected peers!
     if (!isLocalCinemaHost()) return;
     const lv = $("localVideoPlayer");
     if (!lv) return;
-    if (!state.cinemaLocalStream || state.cinemaLocalStream.getTracks().length === 0) {
+    const streamIsHealthy = state.cinemaLocalStream &&
+      state.cinemaLocalStream.getVideoTracks().some((track) => track.readyState === "live") &&
+      state.cinemaLocalStream.getAudioTracks().some((track) => track.readyState === "live");
+    if (!streamIsHealthy) {
+      if (Date.now() - state.cinemaLastTrackRecoveryAt < 3000) return;
+      state.cinemaLastTrackRecoveryAt = Date.now();
       captureHostCinemaStream(lv);
     }
     const stream = state.cinemaLocalStream;
-    if (!stream || stream.getTracks().length === 0) return;
+    if (
+      !stream ||
+      !stream.getVideoTracks().some((track) => track.readyState === "live") ||
+      !stream.getAudioTracks().some((track) => track.readyState === "live")
+    ) return;
+
+    Object.entries(state.cinemaPeers).forEach(([peerId, pc]) => {
+      if (!pc || pc.connectionState === "closed" || typeof pc.getSenders !== "function") return;
+      pc.getSenders().forEach((sender) => {
+        const kind = sender.track?.kind;
+        const replacement = kind && stream.getTracks().find((track) => track.kind === kind && track.readyState === "live");
+        if (!replacement || sender.track?.id === replacement.id || typeof sender.replaceTrack !== "function") return;
+        const replacementKey = `${peerId}:${kind}`;
+        if (state.cinemaTrackReplacementKeys.has(replacementKey)) return;
+        state.cinemaTrackReplacementKeys.add(replacementKey);
+        Promise.resolve()
+          .then(() => sender.replaceTrack(replacement))
+          .catch((err) => console.warn(`Cinema ${kind} track replacement failed:`, err))
+          .finally(() => state.cinemaTrackReplacementKeys.delete(replacementKey));
+      });
+    });
 
     const viewerIds = Object.keys(state.cinemaKnownViewers || {}).filter((id) => id !== state.clientId);
     viewerIds.forEach((vid) => {
@@ -2076,8 +2124,7 @@
     try {
       if (sig.signalType === "requestStream") {
         if (isLocalCinemaHost()) {
-          // Only send offer if not already connected/negotiating for this epoch
-          await sendCinemaOfferToViewer(peerId, false);
+          await sendCinemaOfferToViewer(peerId, !!sig.forceNew);
         }
         return;
       }
@@ -2104,6 +2151,26 @@
 
         pc.ontrack = (ev) => {
           const incomingStream = (ev.streams && ev.streams[0]) || null;
+          const incomingTracks = incomingStream ? incomingStream.getTracks() : (ev.track ? [ev.track] : []);
+          const requestTrackRecovery = () => {
+            if (state.cinemaHostClientId !== peerId || !isLocalCinemaRemoteViewer()) return;
+            const now = Date.now();
+            if (now - state.cinemaReceiverRecoveryAt < 5000) return;
+            state.cinemaReceiverRecoveryAt = now;
+            setCinemaLoadingOverlay(true, "⚡ Reconnecting Cinema Room stream...");
+            sendCinemaSignal(peerId, {
+              signalType: "requestStream",
+              streamEpoch: state.cinemaStreamEpoch,
+              forceNew: true
+            });
+          };
+          incomingTracks.forEach((track) => {
+            if (track.readyState === "ended") {
+              requestTrackRecovery();
+            } else if (typeof track.addEventListener === "function") {
+              track.addEventListener("ended", requestTrackRecovery, { once: true });
+            }
+          });
           if (incomingStream) {
             incomingStream.getTracks().forEach((tr) => {
               if (!state.cinemaRemoteStream.getTracks().some((t) => t.id === tr.id)) {
@@ -2148,6 +2215,7 @@
         pc.onconnectionstatechange = () => {
           if (pc.connectionState === "connected") {
             delete state.cinemaNegotiating[peerId];
+            state.cinemaReceiverRecoveryAt = 0;
             setCinemaLoadingOverlay(false);
             showToast(`🎬 Live stream connected!`);
           } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
@@ -3948,6 +4016,11 @@
       return false;
     }
     return true;
+  }
+
+  function canControlCurrentPlayback() {
+    if (state.currentMedia?.source === "local") return true;
+    return canControlPlayback();
   }
 
   function loadMedia(media, emitSync = true, saveToHistory = true) {
@@ -6976,7 +7049,7 @@
 
     // Working Cinema SeekBar Slider + -10s / +10s Step Controls (Reflects across ALL devices!)
     const commitSeekToSeconds = (targetSec) => {
-      if (!canControlPlayback()) return;
+      if (!canControlCurrentPlayback()) return;
       if (!state.currentMedia) {
         showToast("Load a video first to seek.");
         return;
@@ -7285,7 +7358,7 @@
           pushHostStateOverDataChannel(null, "play");
         }
         if (isSyncSuppressed()) return;
-        if (!canControlPlayback()) {
+        if (!canControlCurrentPlayback()) {
           suppressSyncFor(800);
           localVid.pause();
           return;
@@ -7312,7 +7385,7 @@
           pushHostStateOverDataChannel(null, "pause");
         }
         if (isSyncSuppressed() || localVid.ended) return;
-        if (!canControlPlayback()) return;
+        if (!canControlCurrentPlayback()) return;
         const dur = Number.isFinite(localVid.duration) && localVid.duration > 0 ? localVid.duration : undefined;
         broadcastEvent({
           type: "playback",
@@ -7331,7 +7404,7 @@
           pushHostStateOverDataChannel(null, "seek");
         }
         if (isSyncSuppressed()) return;
-        if (!canControlPlayback()) return;
+        if (!canControlCurrentPlayback()) return;
         const dur = Number.isFinite(localVid.duration) && localVid.duration > 0 ? localVid.duration : undefined;
         broadcastEvent({
           type: "playback",
@@ -7360,6 +7433,7 @@
         }
         if (isLocalCinemaHost() && Date.now() - state.cinemaLastStateSentAt >= 1000) {
           state.cinemaLastStateSentAt = Date.now();
+          refreshCinemaStreamTracksInPlace();
           pushHostStateOverDataChannel();
         }
       });
@@ -7416,7 +7490,7 @@
             showToast("🔊 Movie audio unmuted");
             return;
           }
-          if (!canControlPlayback()) return;
+          if (!canControlCurrentPlayback()) return;
           const willPlay = !(state.cinemaRemoteMeta && state.cinemaRemoteMeta.playing);
           const t = getCurrentPlaybackTime();
           suppressSyncFor(350);
@@ -7424,7 +7498,7 @@
           sendCinemaControlCommand(willPlay ? "play" : "pause", t, willPlay, getCurrentMediaDuration());
           return;
         }
-        if (!canControlPlayback()) return;
+        if (!canControlCurrentPlayback()) return;
         const t = localVid.currentTime || 0;
         const willPlay = localVid.paused;
         const dur = Number.isFinite(localVid.duration) && localVid.duration > 0 ? localVid.duration : undefined;
@@ -7454,7 +7528,7 @@
 
     // Transport Controls (Single-Click Instant Response + Zero-Delay DataChannel)
     if ($("syncPlayBtn")) $("syncPlayBtn").onclick = () => {
-      if (!canControlPlayback()) return;
+      if (!canControlCurrentPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to play.");
       const t = getCurrentPlaybackTime();
       const dur = getCurrentMediaDuration();
@@ -7482,7 +7556,7 @@
     };
 
     if ($("syncPauseBtn")) $("syncPauseBtn").onclick = () => {
-      if (!canControlPlayback()) return;
+      if (!canControlCurrentPlayback()) return;
       if (!state.currentMedia) return showToast("Load a video first to pause.");
       const t = getCurrentPlaybackTime();
       const dur = getCurrentMediaDuration();
@@ -7510,7 +7584,7 @@
     };
 
     if ($("forceSyncBtn")) $("forceSyncBtn").onclick = () => {
-      if (!canControlPlayback()) return;
+      if (!canControlCurrentPlayback()) return;
       if (!state.currentMedia) return showToast("No active video to sync.");
       const isDirect = state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url);
       const isEmbed = ["jiohotstar", "mxplayer"].includes(state.currentMedia.source) && !isDirect;
@@ -8119,7 +8193,7 @@
       // Adaptive playback sync heartbeat: 2s on high-speed network, 5s on low-network/2G
       const hbInterval = state.isLowNetwork ? 5 : 2;
       if (state.sessionSeconds % hbInterval === 0 && state.currentMedia && !isSyncSuppressed()) {
-        if (!state.hostLocked || state.user.isBoss) {
+        if (state.currentMedia.source === "local" || !state.hostLocked || state.user.isBoss) {
           let isPlayingNow = false;
           if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
             try { isPlayingNow = state.ytPlayer.getPlayerState() === YT.PlayerState.PLAYING; } catch {}

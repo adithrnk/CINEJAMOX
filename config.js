@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.9)
+ * CINEJAMOX Configuration File (v4.5.10)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.9",
+  version: "4.5.10",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.9",
-    title: "Cinema Room Audio & Sync Reliability",
-    highlights: "Fixed video-only stream capture dropping shared audio, corrected Cinema Room Play/Pause/Seek state for viewers, and reduced forced low-network quality loss.",
+    version: "4.5.10",
+    title: "Cinema Room Equal Controls & Long-Play Recovery",
+    highlights: "All Cinema Room participants can control playback and seek, and ended audio/video tracks are detected and replaced for active viewers.",
     details: [
-      "Cinema Room now requires live audio and video tracks before sharing; video-only capture falls back to a separate audio capture path.",
-      "Host actions are sent to each Cinema Room viewer over the direct control channel and applied to the live stream presentation.",
-      "Cinema Room no longer lowers the configured video bitrate based on the host's network classification. Actual quality and latency still depend on device and network capacity."
+      "Cinema Room Play, Pause, Forward and Backward controls bypass the general playback lock and are routed through the media host to all participants.",
+      "The host confirms participant commands over WebRTC and room sync, avoiding local event loops while supporting the fallback command queue.",
+      "Cinema Room checks both live media tracks, recreates expired audio destinations, replaces dropped sender tracks, and requests a fresh peer stream when a received track ends. Actual quality, buffering and latency still depend on device and network capacity."
     ]
   },
 

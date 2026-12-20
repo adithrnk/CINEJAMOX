@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.8)
+ * CINEJAMOX Configuration File (v4.5.9)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.8",
+  version: "4.5.9",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.8",
-    title: "Android Google Sign-In Compatibility",
-    highlights: "Improved popup-free Google authentication in the Android wrapper with native Credential Manager support in updated APKs.",
+    version: "4.5.9",
+    title: "Cinema Room Audio & Sync Reliability",
+    highlights: "Fixed video-only stream capture dropping shared audio, corrected Cinema Room Play/Pause/Seek state for viewers, and reduced forced low-network quality loss.",
     details: [
-      "Updated Android WebView clients avoid popup-based Google authentication.",
-      "Updated Android APKs can use Credential Manager and Firebase credential exchange.",
-      "Web application updates continue to load remotely without bundling site assets into the APK."
+      "Cinema Room now requires live audio and video tracks before sharing; video-only capture falls back to a separate audio capture path.",
+      "Host actions are sent to each Cinema Room viewer over the direct control channel and applied to the live stream presentation.",
+      "Cinema Room no longer lowers the configured video bitrate based on the host's network classification. Actual quality and latency still depend on device and network capacity."
     ]
   },
 

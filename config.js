@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.13)
+ * CINEJAMOX Configuration File (v4.5.14)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,20 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.13",
+  version: "4.5.14",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.13",
-    title: "YouTube & Cinema Room Fixes + Unified Fullscreen HUD",
-    highlights: "Unified fullscreen controls across all modes, clean YouTube player framing with Subtitles (S) toggle, and isolated Cinema Room subtitle & playback stability.",
+    version: "4.5.14",
+    title: "Cinema Room Lip-Sync Fix, YouTube Auto-Unmute + Sound Button & Instant Update Delivery",
+    highlights: "Fixed Cinema Room audio/dialogue lip-sync delay behind video, made YouTube auto-play unmuted with a dedicated Sound (Mute/Unmute) toggle button, and switched core app caching to Network-First so version updates and update popups always appear immediately.",
     details: [
-      "Unified Fullscreen HUD across YouTube, Cinema Room, and all tabs: Exit Fullscreen (top-left), Mic/Type/Chat (top-right), and stacked Exit Room + Subtitles ON/OFF (bottom-right).",
-      "Android Fullscreen now uses true immersive wrapper fullscreen (navigationUI: hide) with centered 16:9 framing so the video top never clips under the status bar.",
-      "YouTube player uses clean 16:9 framing with interactive touch shield to hide top title clutter and prevent accidental YouTube redirects, plus a center Subtitles (S) toggle wired to YouTube Captions.",
-      "Cinema Room subtitle handling stays isolated from YouTube, shows one clean bottom-centered track at a time, and keeps existing high-bitrate sync and unexpected-pause recovery intact."
+      "Cinema Room AV Lip-Sync Fix: Locked live WebRTC MediaStream playbackRate to 1.0, preserved native WebRTC sync group (ev.streams[0]), applied equal 80ms playoutDelayHint/jitterBufferTarget on both audio and video receivers, prevented pause/resume audio sink backlog, deferred Web Audio fallback until playback starts, and tuned Opus SDP (usedtx=0, ptime=20) so dialogue stays tightly synced with action.",
+      "YouTube Sound Control & Auto-Unmute: YouTube now plays unmuted automatically on start/resume; added a dedicated Sound (Mute/Unmute) toggle button in the center control slot between Exit & Disband and Fullscreen (and in the common Fullscreen HUD).",
+      "Guaranteed Update Delivery: Service Worker now serves HTML/JS/CSS Network-First (no stale version cache), and entry update popups plus the Updates Bell always display the latest v4.5.14 release notes reliably."
     ]
   },
 

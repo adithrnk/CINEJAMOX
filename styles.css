@@ -5604,3 +5604,48 @@ body.is-tablet.is-landscape .source-tabs {
   height: 100%;
   background: #000;
 }
+
+
+/* =========================================================
+   v4.5.14 PRO — YOUTUBE SOUND (MUTE/UNMUTE) CENTER BUTTON
+   & COMMON FULLSCREEN SOUND CONTROL
+   ========================================================= */
+.transport-bottom-row .ctrl-sound-btn {
+  grid-column: 2;
+  justify-self: center;
+  height: 36px;
+  min-width: 92px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  gap: 6px;
+}
+
+.transport-bottom-row .ctrl-sound-btn .btn-label {
+  display: inline !important;
+  font-size: 0.76rem;
+}
+
+.ctrl-sound-btn.is-muted,
+.fs-sound-btn.is-muted {
+  color: #fecaca;
+  border-color: rgba(239, 68, 68, 0.65);
+  background: rgba(229, 9, 20, 0.22);
+}
+
+.ctrl-sound-btn:not(.is-muted),
+.fs-sound-btn:not(.is-muted) {
+  color: #f3f4f6;
+}
+
+@media (max-width: 520px) {
+  .transport-bottom-row .ctrl-sound-btn {
+    min-width: 44px;
+    padding: 0 10px;
+    justify-content: center;
+  }
+  .transport-bottom-row .ctrl-sound-btn .btn-label {
+    font-size: 0.72rem;
+  }
+}

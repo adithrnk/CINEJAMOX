@@ -10,7 +10,7 @@
 <table align="center">
   <tr>
     <td align="center">
-      <b>YOUTUBE & CINEMA ROOM UPDATE • v4.5.13</b><br/>
+      <b>LIP-SYNC, YOUTUBE SOUND & INSTANT UPDATE • v4.5.14</b><br/>
       <sub>Featuring improved <b>Cinema Room sync and clarity</b> • <b>Subtitle controls</b> • <b>Instant room alerts</b></sub><br/>
       <sub><i>Shared movie nights together on CINEJAMOX</i></sub>
     </td>
@@ -21,7 +21,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.5.13-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.5.14-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -53,6 +53,7 @@
 
 | Version | Fixed Issues |
 | :--- | :--- |
+| **v4.5.14** | Fixed Cinema Room audio/dialogue lip-sync delay behind video (locked live WebRTC `MediaStream` `playbackRate` to `1.0`, preserved native WebRTC `ev.streams[0]` sync group, applied equal 80ms `playoutDelayHint`/`jitterBufferTarget` on both audio and video receivers, eliminated live pause/resume audio sink backlog, deferred Web Audio fallback until playback starts, and tuned Opus SDP with `usedtx=0;ptime=20`); made YouTube auto-play unmuted with a dedicated Sound (Mute/Unmute) toggle button in the center control slot and common Fullscreen HUD; switched Service Worker app shell to Network-First (`updateViaCache: "none"`) and hardened entry update popups + Updates Bell so new versions always display immediately. |
 | **v4.5.13** | Unified Fullscreen HUD across YouTube, Cinema Room, and all tabs (top-left Exit Fullscreen, top-right Mic/Type/Chat, bottom-right stacked Exit Room + Subtitles ON/OFF); enabled true Android wrapper fullscreen (`navigationUI: "hide"`) with centered 16:9 framing to eliminate top clipping; added YouTube clean 16:9 framing, interactive touch shield, and center Subtitles (`S`) toggle wired to YouTube Captions; isolated YouTube and Cinema Room subtitle states and ensured Cinema Room displays one bottom-centered track at a time without affecting YouTube. |
 | **v4.5.12** | Refined Cinema Room subtitle and fullscreen layout: Fullscreen remains at the original right-side transport position; fullscreen Exit Room and Subtitles ON/OFF controls are stacked at bottom-right; subtitles are compact and bottom-centered in normal and fullscreen views without changing existing element dimensions or spacing. |
 | **v4.5.11** | Configured interactive 48 kHz Web Audio capture where supported; recovers unrequested host pauses; raised Cinema sender bitrate targets and removed the 1280-pixel compatibility-capture downscale; added normal/fullscreen subtitle toggles and centered cue styling; made the Exit Room control available to participants; synchronized and de-duplicated room join/exit notices and chimes. |

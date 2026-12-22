@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.13";
+  const APP_BUILD_VERSION = "4.5.14";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.13 is Live! Unified fullscreen HUD across YouTube & Cinema Room, clean YouTube framing with Subtitles (S) toggle, and isolated Cinema Room stability.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.14 is Live! Fixed Cinema Room dialogue/action lip-sync delay, added YouTube auto-unmute + Sound (Mute/Unmute) button, and instant Network-First update delivery.", time: "v4.5.14", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -289,6 +289,8 @@
     playNext: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h12M3 12h12M3 18h8"/><path d="m17 14 4 3-4 3v-6z" fill="currentColor"/></svg>`,
     micLive: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
     micMuted: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`,
+    soundOn: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
+    soundOff: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
     keyboard: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h.01M12 13h.01M16 13h.01M7 16h10"/></svg>`,
     send: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>`,
     sticker: `<svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15.5 3H6a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V8.5L15.5 3z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>`,
@@ -351,7 +353,12 @@
     pendingReleasePopup: null,
     roomPresenceNotices: new Map(),
     cinemaSubtitlesEnabled: false,
+    cinemaUserMuted: false,
+    cinemaDeferredAudioCapture: false,
+    cinemaAvSyncTimer: null,
     ytSubtitlesEnabled: false,
+    ytMuted: false,
+    ytUserMuted: false,
     user: loadLS("cjx_user", {
       uid: "u_" + Math.random().toString(36).slice(2, 9),
       name: "Guest #" + CLIENT_ID.slice(2, 6).toUpperCase(),
@@ -594,6 +601,7 @@
     }
     $("fsCinemaRightControls")?.classList.toggle("hidden", !state.isFullscreen);
     updateCinemaSubtitleControls();
+    updateSoundToggleControls();
 
     // Delete Room ID & Refresh ID are ALWAYS available to EVERY user (never BOSS-only!)
     if (delModalBtn) {
@@ -807,6 +815,7 @@
     const bottomRow = transportBar?.querySelector(".transport-bottom-row");
     const fsBtn = $("fullscreenBtn");
     const exitRoomBtn = $("exitRoomTopBtn");
+    const ytMuteBtn = $("ytMuteToggleBtn");
     const subtitlesBtn = $("cinemaSubtitlesToggleBtn");
     if (transportBar && leftGroup) {
       const prevBtn = $("prevEpBtn");
@@ -823,6 +832,7 @@
     }
     if (bottomRow) {
       if (exitRoomBtn) bottomRow.appendChild(exitRoomBtn);
+      if (ytMuteBtn) bottomRow.appendChild(ytMuteBtn);
       if (subtitlesBtn) bottomRow.appendChild(subtitlesBtn);
       if (fsBtn) bottomRow.appendChild(fsBtn);
     }
@@ -866,8 +876,12 @@
     if (fsBtn) fsBtn.classList.toggle("is-highlighted-fs", isExternalEmbed);
     if (ytSkipGroup) ytSkipGroup.classList.toggle("hidden", !isYouTube);
     if (durSel) durSel.classList.toggle("hidden", !isExternalEmbed);
-    const subtitlesAvailable = src === "local" || src === "youtube";
-    $("cinemaSubtitlesToggleBtn")?.classList.toggle("hidden", !subtitlesAvailable);
+    // Strictly isolated normal-view center button:
+    // - YouTube tab: Sound (Mute/Unmute) button (#ytMuteToggleBtn)
+    // - Cinema Room tab: Subtitles ON/OFF button (#cinemaSubtitlesToggleBtn)
+    $("ytMuteToggleBtn")?.classList.toggle("hidden", !isYouTube);
+    $("cinemaSubtitlesToggleBtn")?.classList.toggle("hidden", src !== "local");
+    $("fsSoundToggleBtn")?.classList.toggle("hidden", !state.isFullscreen);
     $("fsSubtitlesToggleBtn")?.classList.toggle("hidden", !state.isFullscreen);
     const fullscreenExit = $("fsExitRoomBtn");
     if (fullscreenExit) {
@@ -878,12 +892,116 @@
     }
     $("fsCinemaRightControls")?.classList.toggle("hidden", !state.isFullscreen);
     updateCinemaSubtitleControls();
+    updateSoundToggleControls();
     if (reopenNm) reopenNm.classList.add("hidden");
     if (nmNextEpBtn) nmNextEpBtn.classList.add("hidden");
     if (clearStageBtn) clearStageBtn.classList.toggle("hidden", !hasMediaInTab);
   }
 
   const boundCinemaCueTracks = typeof WeakSet !== "undefined" ? new WeakSet() : null;
+
+  function updateSoundToggleControls() {
+    const src = state.activeSource;
+    const isYouTube = src === "youtube";
+    const isCinema = src === "local";
+    const muted = isYouTube ? !!state.ytMuted : (isCinema ? !!state.cinemaUserMuted : false);
+
+    const ytBtn = $("ytMuteToggleBtn");
+    if (ytBtn) {
+      ytBtn.classList.toggle("hidden", !isYouTube);
+      ytBtn.classList.toggle("is-muted", muted);
+      ytBtn.setAttribute("aria-pressed", String(muted));
+      ytBtn.title = muted ? "Unmute YouTube audio" : "Mute YouTube audio";
+      ytBtn.innerHTML = `${muted ? ICONS.soundOff : ICONS.soundOn}<span class="btn-label">${muted ? "Muted" : "Sound"}</span>`;
+    }
+
+    const fsSoundBtn = $("fsSoundToggleBtn");
+    if (fsSoundBtn) {
+      fsSoundBtn.classList.toggle("hidden", !state.isFullscreen);
+      fsSoundBtn.classList.toggle("is-muted", muted);
+      fsSoundBtn.setAttribute("aria-pressed", String(muted));
+      fsSoundBtn.title = muted ? "Unmute video audio" : "Mute video audio";
+      fsSoundBtn.innerHTML = `${muted ? ICONS.soundOff : ICONS.soundOn}<span>${muted ? "Muted" : "Sound"}</span>`;
+    }
+  }
+
+  // Strictly YouTube ONLY — never touches Cinema Room <video>
+  function syncYouTubeMuteState(forceUnmuteIfNotUserMuted = true) {
+    if (state.ytUserMuted) {
+      state.ytMuted = true;
+      try {
+        if (state.ytPlayer && typeof state.ytPlayer.mute === "function") {
+          state.ytPlayer.mute();
+        } else if (state.ytFallbackMode) {
+          postYtFallbackCommand("mute");
+        }
+      } catch {}
+    } else if (forceUnmuteIfNotUserMuted) {
+      state.ytMuted = false;
+      try {
+        if (state.ytPlayer && typeof state.ytPlayer.unMute === "function") {
+          state.ytPlayer.unMute();
+          if (typeof state.ytPlayer.getVolume === "function" && state.ytPlayer.getVolume() === 0 && typeof state.ytPlayer.setVolume === "function") {
+            state.ytPlayer.setVolume(100);
+          }
+        } else if (state.ytFallbackMode) {
+          postYtFallbackCommand("unMute");
+        }
+      } catch {}
+    }
+    updateSoundToggleControls();
+  }
+
+  function setYouTubeMuted(muted, userInitiated = true) {
+    const nextMuted = !!muted;
+    state.ytMuted = nextMuted;
+    if (userInitiated) state.ytUserMuted = nextMuted;
+    try {
+      if (state.ytPlayer) {
+        if (nextMuted && typeof state.ytPlayer.mute === "function") {
+          state.ytPlayer.mute();
+        } else if (!nextMuted && typeof state.ytPlayer.unMute === "function") {
+          state.ytPlayer.unMute();
+          if (typeof state.ytPlayer.getVolume === "function" && state.ytPlayer.getVolume() === 0 && typeof state.ytPlayer.setVolume === "function") {
+            state.ytPlayer.setVolume(100);
+          }
+        }
+      } else if (state.ytFallbackMode) {
+        postYtFallbackCommand(nextMuted ? "mute" : "unMute");
+      }
+    } catch {}
+    updateSoundToggleControls();
+    if (userInitiated) {
+      showToast(nextMuted ? "🔇 YouTube audio muted" : "🔊 YouTube audio unmuted");
+    }
+  }
+
+  // Strictly Cinema Room ONLY — never touches YouTube player
+  function setCinemaMuted(muted) {
+    const nextMuted = !!muted;
+    state.cinemaUserMuted = nextMuted;
+    const lv = $("localVideoPlayer");
+    if (lv && state.currentMedia?.source === "local") {
+      if (isLocalCinemaRemoteViewer() && !state.cinemaRemoteMeta.playing) {
+        lv.muted = true;
+      } else {
+        lv.muted = nextMuted;
+      }
+      if (!nextMuted) ensureCinemaUnmuteOverlay(false);
+    }
+    updateSoundToggleControls();
+    showToast(nextMuted ? "🔇 Cinema Room audio muted" : "🔊 Cinema Room audio unmuted");
+  }
+
+  function toggleActiveSourceMute() {
+    if (state.activeSource === "youtube") {
+      setYouTubeMuted(!state.ytMuted, true);
+    } else if (state.activeSource === "local") {
+      setCinemaMuted(!state.cinemaUserMuted);
+    } else {
+      showToast("Use the player's built-in volume control for this source.");
+    }
+  }
 
   function updateCinemaSubtitleControls() {
     const src = state.activeSource;
@@ -892,13 +1010,11 @@
     const enabled = isYouTube ? !!state.ytSubtitlesEnabled : (isCinema ? !!state.cinemaSubtitlesEnabled : false);
     const normalBtn = $("cinemaSubtitlesToggleBtn");
     if (normalBtn) {
-      normalBtn.classList.toggle("hidden", !(isCinema || isYouTube));
-      normalBtn.innerHTML = `<span class="sub-short-label">S</span><span class="sub-full-label">Subtitles ${enabled ? "ON" : "OFF"}</span>`;
+      normalBtn.classList.toggle("hidden", !isCinema);
+      normalBtn.innerHTML = `<span class="sub-short-label">CC</span><span class="sub-full-label">Subtitles ${enabled ? "ON" : "OFF"}</span>`;
       normalBtn.setAttribute("aria-pressed", String(enabled));
       normalBtn.classList.toggle("is-on", enabled);
-      normalBtn.title = isYouTube
-        ? `YouTube Subtitles / CC (${enabled ? "ON" : "OFF"})`
-        : `Cinema Room Subtitles (${enabled ? "ON" : "OFF"})`;
+      normalBtn.title = `Cinema Room Subtitles (${enabled ? "ON" : "OFF"})`;
     }
     const fsBtn = $("fsSubtitlesToggleBtn");
     if (fsBtn) {
@@ -1060,6 +1176,9 @@
       isPlayingNow = !!state.currentMedia.playing;
     }
     const willPlay = !isPlayingNow;
+    if (willPlay && !state.ytUserMuted) {
+      syncYouTubeMuteState(true);
+    }
     const t = getCurrentPlaybackTime();
     state.currentMedia.playing = willPlay;
     state.currentMedia.time = t;
@@ -1670,25 +1789,122 @@
     }
   }
 
+  function tuneCinemaSdpForMovieSync(sdp) {
+    if (!sdp || typeof sdp !== "string") return sdp;
+    try {
+      const opusMatch = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i);
+      if (!opusMatch) return sdp;
+      const pt = opusMatch[1];
+      const fmtpRegex = new RegExp(`a=fmtp:${pt} ([^\r\n]+)`, "i");
+      const desiredParams = [
+        ["stereo", "1"],
+        ["sprop-stereo", "1"],
+        ["maxaveragebitrate", "128000"],
+        ["usedtx", "0"],
+        ["ptime", "20"],
+        ["minptime", "10"]
+      ];
+      if (fmtpRegex.test(sdp)) {
+        return sdp.replace(fmtpRegex, (_full, existing) => {
+          let line = existing;
+          desiredParams.forEach(([k, v]) => {
+            const keyRe = new RegExp(`(?:^|;\s*)${k}=[^;\s]+`, "i");
+            if (keyRe.test(line)) {
+              line = line.replace(keyRe, (m) => (m.startsWith(";") ? `;${k}=${v}` : `${k}=${v}`));
+            } else {
+              line += `;${k}=${v}`;
+            }
+          });
+          return `a=fmtp:${pt} ${line}`;
+        });
+      }
+      const rtpmapLine = `a=rtpmap:${pt} opus/48000/2`;
+      const extra = desiredParams.map(([k, v]) => `${k}=${v}`).join(";");
+      return sdp.replace(rtpmapLine, `${rtpmapLine}\r\na=fmtp:${pt} ${extra}`);
+    } catch {
+      return sdp;
+    }
+  }
+
+  function applyCinemaReceiverSyncHints(pc, targetSec = 0.08) {
+    if (!pc || typeof pc.getReceivers !== "function") return;
+    pc.getReceivers().forEach((receiver) => {
+      try {
+        if ("playoutDelayHint" in receiver) receiver.playoutDelayHint = targetSec;
+      } catch {}
+      try {
+        if ("jitterBufferTarget" in receiver) receiver.jitterBufferTarget = Math.round(targetSec * 1000);
+      } catch {}
+    });
+  }
+
+  function stopCinemaAvSyncMonitor() {
+    if (state.cinemaAvSyncTimer) {
+      clearInterval(state.cinemaAvSyncTimer);
+      state.cinemaAvSyncTimer = null;
+    }
+  }
+
+  function startCinemaAvSyncMonitor(pc) {
+    stopCinemaAvSyncMonitor();
+    if (!pc || typeof pc.getStats !== "function") return;
+    state.cinemaAvSyncTimer = setInterval(async () => {
+      if (!isLocalCinemaRemoteViewer() || pc.connectionState !== "connected") {
+        if (!isLocalCinemaRemoteViewer() || pc.connectionState === "closed" || pc.connectionState === "failed") {
+          stopCinemaAvSyncMonitor();
+        }
+        return;
+      }
+      try {
+        const stats = await pc.getStats();
+        let audioDelayMs = null;
+        let videoDelayMs = null;
+        stats.forEach((rep) => {
+          if (rep.type !== "inbound-rtp") return;
+          if (rep.jitterBufferDelay && rep.jitterBufferEmittedCount) {
+            const avgMs = (rep.jitterBufferDelay / rep.jitterBufferEmittedCount) * 1000;
+            if (rep.kind === "audio" || rep.mediaType === "audio") audioDelayMs = avgMs;
+            if (rep.kind === "video" || rep.mediaType === "video") videoDelayMs = avgMs;
+          }
+        });
+        if (audioDelayMs !== null && videoDelayMs !== null && Math.abs(audioDelayMs - videoDelayMs) > 180) {
+          applyCinemaReceiverSyncHints(pc, 0.06);
+        }
+      } catch {}
+    }, 2000);
+  }
+
   function tuneCinemaSenderBitrate(pc) {
     if (!pc || typeof pc.getSenders !== "function") return;
     const video = $("localVideoPlayer");
     const pixelRate = Math.max(1, (video?.videoWidth || 1280) * (video?.videoHeight || 720) * 30);
     const targetBitrate = Math.min(12000000, Math.max(5000000, Math.round(pixelRate * 0.1)));
     pc.getSenders().forEach((sender) => {
-      if (!sender.track || sender.track.kind !== "video" || typeof sender.getParameters !== "function") return;
-      try {
-        const params = sender.getParameters() || {};
-        if (!params.encodings || !params.encodings.length) params.encodings = [{}];
-        params.encodings[0].maxBitrate = targetBitrate;
-        params.encodings[0].maxFramerate = 30;
-        params.degradationPreference = "maintain-resolution";
-        sender.setParameters(params).catch(() => {});
-      } catch {}
+      if (!sender.track || typeof sender.getParameters !== "function") return;
+      if (sender.track.kind === "video") {
+        try {
+          if ("contentHint" in sender.track) sender.track.contentHint = "motion";
+          const params = sender.getParameters() || {};
+          if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+          params.encodings[0].maxBitrate = targetBitrate;
+          params.encodings[0].maxFramerate = 30;
+          params.degradationPreference = "maintain-framerate";
+          sender.setParameters(params).catch(() => {});
+        } catch {}
+      } else if (sender.track.kind === "audio") {
+        try {
+          if ("contentHint" in sender.track) sender.track.contentHint = "music";
+          const params = sender.getParameters() || {};
+          if (!params.encodings || !params.encodings.length) params.encodings = [{}];
+          params.encodings[0].maxBitrate = 128000;
+          params.encodings[0].priority = "high";
+          sender.setParameters(params).catch(() => {});
+        } catch {}
+      }
     });
   }
 
-  function captureHostCinemaStream(videoEl) {
+  function captureHostCinemaStream(videoEl, allowWebAudioFallback = true) {
     if (!videoEl) return null;
     if (
       state.cinemaLocalStream &&
@@ -1700,18 +1916,28 @@
     if (state.cinemaLocalStream) stopCinemaLocalStream();
     stopCinemaCanvasCapture();
     const tracks = [];
+    let nativeStream = null;
+    let hasNativeCaptureFn = false;
 
-    // Prefer native media capture; some WebViews expose video capture but omit its audio track.
+    // 1. Prefer native HTMLMediaElement.captureStream() so video & audio share the exact same
+    //    browser media clock (0ms AV lip-sync skew and zero Web Audio buffer delay on host).
     try {
       const fn = videoEl.captureStream || videoEl.mozCaptureStream;
       if (typeof fn === "function") {
-        const stream = fn.call(videoEl);
-        if (stream) {
-          stream.getVideoTracks().forEach((track) => {
-            if (track.readyState === "live") tracks.push(track);
+        hasNativeCaptureFn = true;
+        nativeStream = fn.call(videoEl);
+        if (nativeStream) {
+          nativeStream.getVideoTracks().forEach((track) => {
+            if (track.readyState === "live") {
+              try { if ("contentHint" in track) track.contentHint = "motion"; } catch {}
+              tracks.push(track);
+            }
           });
-          stream.getAudioTracks().forEach((track) => {
-            if (track.readyState === "live") tracks.push(track);
+          nativeStream.getAudioTracks().forEach((track) => {
+            if (track.readyState === "live") {
+              try { if ("contentHint" in track) track.contentHint = "music"; } catch {}
+              tracks.push(track);
+            }
           });
         }
       }
@@ -1719,7 +1945,27 @@
       console.warn("Native Cinema media capture unavailable; using compatibility capture:", err);
     }
 
-    // Compatibility video path for browsers without a native media video track.
+    // If native captureStream() already gave BOTH live video AND live audio, use THAT stream directly!
+    if (
+      nativeStream &&
+      tracks.some((t) => t.kind === "video") &&
+      tracks.some((t) => t.kind === "audio")
+    ) {
+      state.cinemaDeferredAudioCapture = false;
+      state.cinemaLocalStream = nativeStream;
+      return state.cinemaLocalStream;
+    }
+
+    // CRITICAL LIP-SYNC GUARD:
+    // On Chrome/Android, calling captureStream() at loadedmetadata while paused often exposes
+    // video-only until Play begins. NEVER hijack <video> permanently with createMediaElementSource()
+    // before playback starts—wait for play/playing so native synced audio+video can be captured first!
+    if (hasNativeCaptureFn && videoEl.paused && !allowWebAudioFallback) {
+      state.cinemaDeferredAudioCapture = true;
+      return null;
+    }
+
+    // 2. Compatibility video path for browsers without a native media video track.
     if (!tracks.some((track) => track.kind === "video")) {
       try {
         const vw = videoEl.videoWidth || 960;
@@ -1778,24 +2024,24 @@
 
         if (typeof canvas.captureStream === "function") {
           const cStream = canvas.captureStream(30);
-          cStream.getVideoTracks().forEach((track) => tracks.push(track));
+          cStream.getVideoTracks().forEach((track) => {
+            try { if ("contentHint" in track) track.contentHint = "motion"; } catch {}
+            tracks.push(track);
+          });
         }
       } catch (err) {
         console.warn("Cinema canvas video capture failed:", err);
       }
     }
 
-    // Capture audio independently so a video-only native capture never silently mutes viewers.
-    if (!tracks.some((track) => track.kind === "audio")) {
+    // 3. Web Audio fallback ONLY when native captureStream() cannot expose audio during playback.
+    //    Uses device native sampleRate with latencyHint:"interactive" to avoid resampling buffer lag.
+    if (!tracks.some((track) => track.kind === "audio") && allowWebAudioFallback) {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) {
           if (!state.cinemaAudioCtx) {
-            try {
-              state.cinemaAudioCtx = new AudioCtx({ latencyHint: "interactive", sampleRate: 48000 });
-            } catch {
-              state.cinemaAudioCtx = new AudioCtx({ latencyHint: "interactive" });
-            }
+            state.cinemaAudioCtx = new AudioCtx({ latencyHint: "interactive" });
           }
           if (state.cinemaAudioCtx.state === "suspended") {
             state.cinemaAudioCtx.resume().catch(() => {});
@@ -1817,7 +2063,10 @@
           }
           if (state.cinemaAudioDestNode && state.cinemaAudioDestNode.stream) {
             state.cinemaAudioDestNode.stream.getAudioTracks().forEach((track) => {
-              if (track.readyState === "live") tracks.push(track);
+              if (track.readyState === "live") {
+                try { if ("contentHint" in track) track.contentHint = "music"; } catch {}
+                tracks.push(track);
+              }
             });
           }
         }
@@ -1830,10 +2079,10 @@
     const audioTracks = tracks.filter((track) => track.kind === "audio" && track.readyState === "live");
     if (!videoTracks.length || !audioTracks.length) {
       state.cinemaLocalStream = null;
-      console.error("Cinema Room requires live video and audio tracks for room playback.");
       return null;
     }
 
+    state.cinemaDeferredAudioCapture = false;
     state.cinemaLocalStream = new MediaStream([...new Set([...videoTracks, ...audioTracks])]);
     return state.cinemaLocalStream;
   }
@@ -1886,6 +2135,7 @@
   }
 
   function cleanupAllCinemaConnections() {
+    stopCinemaAvSyncMonitor();
     stopCinemaCanvasCapture();
     cleanupAllCinemaPeers();
     stopCinemaLocalStream();
@@ -2062,12 +2312,27 @@
     const videoEl = $("localVideoPlayer");
     if (!videoEl) return;
 
+    // Always lock live WebRTC MediaStream playbackRate to 1.0 to preserve RTCP AV lip-sync
+    videoEl.playbackRate = 1.0;
+
+    // On a live WebRTC MediaStream, muting while host is paused keeps the media pipeline drained
+    // instead of queuing stale audio frames that cause dialogue to lag behind video on resume.
     if (action === "pause" || (action === "seek" && !playing)) {
-      videoEl.pause();
+      videoEl.muted = true;
       return;
     }
     if (action !== "play" && action !== "seek") return;
-    if (!videoEl.paused) return;
+
+    videoEl.muted = !!state.cinemaUserMuted;
+    if (action === "seek") {
+      const hostPc = state.cinemaHostClientId ? state.cinemaPeers[state.cinemaHostClientId] : null;
+      if (hostPc) applyCinemaReceiverSyncHints(hostPc, 0.08);
+    }
+    if (!videoEl.paused) {
+      ensureCinemaUnmuteOverlay(false);
+      setCinemaLoadingOverlay(false);
+      return;
+    }
     videoEl.play().then(() => {
       ensureCinemaUnmuteOverlay(false);
       setCinemaLoadingOverlay(false);
@@ -2124,26 +2389,11 @@
 
   function correctRemoteCinemaDrift(videoEl) {
     if (!videoEl || !isLocalCinemaRemoteViewer()) return;
-    const meta = state.cinemaRemoteMeta || {};
-    if (!meta.playing || videoEl.paused || !Number.isFinite(videoEl.currentTime)) {
+    // Live WebRTC MediaStream AV lip-sync is governed by the browser's RTCP Sender Report clock.
+    // Modifying playbackRate on a live MediaStream causes audio/dialogue to drift behind video.
+    if (videoEl.playbackRate !== 1) {
       videoEl.playbackRate = 1;
-      return;
     }
-
-    const elapsed = Math.max(0, (Date.now() - (meta.updatedAt || Date.now())) / 1000);
-    const targetTime = (meta.baseTime || 0) + elapsed;
-    const expectedViewerTime = (meta.viewerTimeBase || 0) + (targetTime - (meta.hostTimeBase || 0));
-    const drift = expectedViewerTime - videoEl.currentTime;
-    const absoluteDrift = Math.abs(drift);
-
-    if (absoluteDrift > 2) {
-      meta.viewerTimeBase = videoEl.currentTime;
-      meta.hostTimeBase = targetTime;
-      videoEl.playbackRate = 1;
-      return;
-    }
-
-    videoEl.playbackRate = absoluteDrift < 0.12 ? 1 : (drift > 0 ? 1.04 : 0.96);
   }
 
   function bindCinemaDataChannel(peerId, dc) {
@@ -2229,7 +2479,7 @@
 
     const lv = $("localVideoPlayer");
     if (!state.cinemaLocalStream || state.cinemaLocalStream.getTracks().length === 0) {
-      if (lv) captureHostCinemaStream(lv);
+      if (lv) captureHostCinemaStream(lv, !lv.paused);
     }
     if (!state.cinemaLocalStream || state.cinemaLocalStream.getTracks().length === 0) return;
 
@@ -2237,11 +2487,12 @@
     try {
       const pc = createCinemaHostPeerConnection(viewerId);
       const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
+      const tunedOffer = { type: offer.type, sdp: tuneCinemaSdpForMovieSync(offer.sdp) };
+      await pc.setLocalDescription(tunedOffer);
       sendCinemaSignal(viewerId, {
         signalType: "offer",
         streamEpoch: state.cinemaStreamEpoch,
-        sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : { type: offer.type, sdp: offer.sdp }
+        sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : tunedOffer
       });
     } catch (err) {
       delete state.cinemaNegotiating[viewerId];
@@ -2257,9 +2508,9 @@
       state.cinemaLocalStream.getVideoTracks().some((track) => track.readyState === "live") &&
       state.cinemaLocalStream.getAudioTracks().some((track) => track.readyState === "live");
     if (!streamIsHealthy) {
-      if (Date.now() - state.cinemaLastTrackRecoveryAt < 3000) return;
+      if (Date.now() - state.cinemaLastTrackRecoveryAt < 1800) return;
       state.cinemaLastTrackRecoveryAt = Date.now();
-      captureHostCinemaStream(lv);
+      captureHostCinemaStream(lv, !lv.paused && lv.readyState >= 2);
     }
     const stream = state.cinemaLocalStream;
     if (
@@ -2299,7 +2550,8 @@
     state.cinemaHostName = state.user.name || "Host";
     if (!state.cinemaStreamEpoch) state.cinemaStreamEpoch = Date.now();
 
-    if (!captureHostCinemaStream(videoEl) && !state.cinemaCaptureWarningShown) {
+    const capturedNow = captureHostCinemaStream(videoEl, !videoEl.paused);
+    if (!capturedNow && !state.cinemaDeferredAudioCapture && !state.cinemaCaptureWarningShown) {
       state.cinemaCaptureWarningShown = true;
       showToast("This browser could not capture both movie audio and video for room sharing. Local playback is unaffected.");
     }
@@ -2460,17 +2712,17 @@
               track.addEventListener("ended", requestTrackRecovery, { once: true });
             }
           });
+          // Preserve ev.streams[0] directly so audio & video keep the exact WebRTC msid lip-sync group
           if (incomingStream) {
-            incomingStream.getTracks().forEach((tr) => {
-              if (!state.cinemaRemoteStream.getTracks().some((t) => t.id === tr.id)) {
-                state.cinemaRemoteStream.addTrack(tr);
-              }
-            });
+            state.cinemaRemoteStream = incomingStream;
           } else if (ev.track) {
+            if (!state.cinemaRemoteStream) state.cinemaRemoteStream = new MediaStream();
             if (!state.cinemaRemoteStream.getTracks().some((t) => t.id === ev.track.id)) {
               state.cinemaRemoteStream.addTrack(ev.track);
             }
           }
+
+          applyCinemaReceiverSyncHints(pc, 0.08);
 
           const lv = $("localVideoPlayer");
           if (lv) {
@@ -2478,6 +2730,7 @@
             $("localPlayerWrap")?.classList.remove("hidden");
             lv.autoplay = true;
             lv.playsInline = true;
+            lv.playbackRate = 1.0;
             lv.setAttribute("playsinline", "");
             lv.setAttribute("webkit-playsinline", "");
             if (lv.getAttribute("src")) {
@@ -2491,11 +2744,13 @@
             lv.addEventListener("playing", hideLoader, { once: true });
             if (lv.readyState >= 2) hideLoader();
 
-            lv.muted = false;
             if (state.cinemaRemoteMeta.playing) {
+              lv.muted = !!state.cinemaUserMuted;
               applyCinemaPlaybackAction("play", true);
             } else {
-              lv.pause();
+              // Keep live stream draining while muted so resuming never plays buffered delayed dialogue
+              lv.muted = true;
+              lv.play().catch(() => {});
               hideLoader();
             }
           }
@@ -2505,6 +2760,8 @@
           if (pc.connectionState === "connected") {
             delete state.cinemaNegotiating[peerId];
             state.cinemaReceiverRecoveryAt = 0;
+            applyCinemaReceiverSyncHints(pc, 0.08);
+            startCinemaAvSyncMonitor(pc);
             setCinemaLoadingOverlay(false);
             showToast(`🎬 Live stream connected!`);
           } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
@@ -2532,10 +2789,11 @@
         }
 
         const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
+        const tunedAnswer = { type: answer.type, sdp: tuneCinemaSdpForMovieSync(answer.sdp) };
+        await pc.setLocalDescription(tunedAnswer);
         sendCinemaSignal(peerId, {
           signalType: "answer",
-          sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : { type: answer.type, sdp: answer.sdp }
+          sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : tunedAnswer
         });
       } else if (sig.signalType === "answer" && sig.sdp) {
         const pc = state.cinemaPeers[peerId];
@@ -4007,6 +4265,18 @@
         toggleActiveSourceSubtitles();
       };
 
+      const soundBtn = document.createElement("button");
+      soundBtn.id = "fsSoundToggleBtn";
+      soundBtn.type = "button";
+      soundBtn.className = "fs-ctrl-pill fs-sound-btn hidden";
+      soundBtn.innerHTML = `${ICONS.soundOn}<span>Sound</span>`;
+      soundBtn.setAttribute("aria-pressed", "false");
+      soundBtn.title = "Mute / Unmute audio";
+      soundBtn.onclick = (e) => {
+        e.stopPropagation();
+        toggleActiveSourceMute();
+      };
+
       const exitRoomBtn = document.createElement("button");
       exitRoomBtn.id = "fsExitRoomBtn";
       exitRoomBtn.type = "button";
@@ -4028,10 +4298,12 @@
         cinemaControls.id = "fsCinemaRightControls";
         cinemaControls.className = "fs-cinema-right-controls hidden";
         cinemaControls.appendChild(exitRoomBtn);
+        cinemaControls.appendChild(soundBtn);
         cinemaControls.appendChild(subtitlesBtn);
         stage.appendChild(cinemaControls);
       }
       updateCinemaSubtitleControls();
+      updateSoundToggleControls();
       updateRoomPrivacyUI();
     }
 
@@ -4684,6 +4956,7 @@
             onReady: (e) => {
               state.ytReady = true;
               ensureAndBindYouTubeTouchShield();
+              syncYouTubeMuteState(true);
               if (state.pendingYtVideo) {
                 const pending = state.pendingYtVideo;
                 state.pendingYtVideo = null;
@@ -4765,6 +5038,18 @@
     state.lastYtPollTs = Date.now();
 
     if (st === YT.PlayerState.PLAYING) {
+      try {
+        if (state.ytPlayer && typeof state.ytPlayer.isMuted === "function") {
+          const isPlayerMuted = !!state.ytPlayer.isMuted();
+          if (isPlayerMuted && !state.ytUserMuted) {
+            state.ytMuted = true;
+            updateSoundToggleControls();
+          } else if (!isPlayerMuted && state.ytMuted) {
+            state.ytMuted = false;
+            updateSoundToggleControls();
+          }
+        }
+      } catch {}
       if (!canControlPlayback()) {
         suppressSyncFor(SYNC_SUPPRESS_MS);
         try { state.ytPlayer.pauseVideo(); } catch {}
@@ -5101,19 +5386,25 @@
           }
         }
         if (play) {
+          // Always ensure YouTube starts UNMUTED automatically unless user explicitly muted it
+          if (!state.ytUserMuted) {
+            syncYouTubeMuteState(true);
+          } else {
+            syncYouTubeMuteState(false);
+          }
           state.ytPlayer.playVideo();
           // Mobile autoplay fallback: if browser blocks first remote unmuted play,
-          // start playback muted so video never gets stuck on iPhone/Android.
-          if (!userInitiated) {
+          // start playback muted so sync doesn't stall and reflect Muted state on Sound button.
+          if (!userInitiated && !state.ytUserMuted) {
             setTimeout(() => {
               try {
                 if (!state.ytPlayer || typeof state.ytPlayer.getPlayerState !== "function") return;
                 const ps = state.ytPlayer.getPlayerState();
                 if (ps !== YT.PlayerState.PLAYING && ps !== YT.PlayerState.BUFFERING) {
                   suppressSyncFor(800);
-                  state.ytPlayer.mute();
+                  setYouTubeMuted(true, false);
                   state.ytPlayer.playVideo();
-                  showToast("Synced! Tap video speaker if muted.");
+                  showToast("Synced (browser muted autoplay) — Tap Sound to unmute.");
                 }
               } catch {}
             }, 450);
@@ -7288,9 +7579,11 @@
       // Trigger Notification & Mic permission directly inside user click gesture (required by Chrome/Android/Desktop)
       // Non-blocking so splash screen never stalls, and asks ONLY ONCE until logout/clear data.
       requestEntryPermissionsOnGesture();
+      markVersionBannerSeen(APP_BUILD_VERSION);
       if (state.pendingReleasePopup) {
         const release = state.pendingReleasePopup;
-        setTimeout(() => showReleaseUpdatePopup(release), 600);
+        state.pendingReleasePopup = null;
+        setTimeout(() => showReleaseUpdatePopup(release), 450);
       }
     };
 
@@ -7692,6 +7985,9 @@
     // Fullscreen Button & Exit + Unified Subtitles Button + YouTube Touch Shield
     if ($("fullscreenBtn")) $("fullscreenBtn").onclick = () => setPlayerFullscreen(!state.isFullscreen);
     if ($("exitFullscreenBtn")) $("exitFullscreenBtn").onclick = () => setPlayerFullscreen(false);
+    if ($("ytMuteToggleBtn")) $("ytMuteToggleBtn").onclick = () => {
+      setYouTubeMuted(!state.ytMuted, true);
+    };
     if ($("cinemaSubtitlesToggleBtn")) $("cinemaSubtitlesToggleBtn").onclick = () => {
       toggleActiveSourceSubtitles();
     };
@@ -7861,7 +8157,22 @@
       localVid.addEventListener("playing", () => {
         if (state.currentMedia?.source !== "local") return;
         setCinemaLoadingOverlay(false);
-        correctRemoteCinemaDrift(localVid);
+        if (isLocalCinemaHost()) {
+          if (state.cinemaDeferredAudioCapture || !state.cinemaLocalStream) {
+            const cap = captureHostCinemaStream(localVid, true);
+            if (cap) {
+              refreshCinemaStreamTracksInPlace();
+              const viewerIds = Object.keys(state.cinemaKnownViewers || {}).filter((id) => id !== state.clientId);
+              viewerIds.forEach((vid) => {
+                if (!state.cinemaPeers[vid] || state.cinemaPeers[vid].connectionState !== "connected") {
+                  sendCinemaOfferToViewer(vid, true);
+                }
+              });
+            }
+          }
+        } else {
+          correctRemoteCinemaDrift(localVid);
+        }
       });
 
       const restoreCinemaAfterVisibilityChange = () => {
@@ -9368,7 +9679,6 @@
     const splash = $("splashScreen");
     if (!splash || splash.classList.contains("hidden")) return;
     if (hasSeenVersionBanner(version)) return;
-    markVersionBannerSeen(version);
     ensureSplashUpdateBannerStyles();
     let bar = document.getElementById("cjxSplashUpdateBanner");
     if (!bar) {
@@ -9389,25 +9699,41 @@
       localStorage.setItem("cjx_update_popup_seen", version);
     } catch {}
 
-    const details = Array.isArray(release.details) ? release.details.filter(Boolean).join(" ") : "";
-    const description = [release.highlights, details].filter(Boolean).join(" ");
+    const details = Array.isArray(release.details) ? release.details.filter(Boolean).join("\n• ") : "";
+    const description = details ? `${release.highlights || ""}\n\n• ${details}` : (release.highlights || "");
     if ($("updatePopupVerBadge")) $("updatePopupVerBadge").textContent = `NEW UPDATE v${version}`;
     if ($("updatePopupTitle")) $("updatePopupTitle").textContent = `CINEJAMOX v${version} is Live!`;
-    if ($("updatePopupDesc")) $("updatePopupDesc").textContent = description;
+    if ($("updatePopupDesc")) {
+      $("updatePopupDesc").style.whiteSpace = "pre-line";
+      $("updatePopupDesc").textContent = description;
+    }
     $("newUpdatePopupModal")?.classList.remove("hidden");
   }
 
   function checkAutoReleaseBroadcast() {
     try {
-      const rel = CFG.releaseUpdate;
-      if (!rel || !rel.version) return;
-      const version = String(rel.version);
-      const lastVer = localStorage.getItem("cjx_last_announced_ver");
-      const isNewVer = lastVer !== version;
-      const notifId = "auto_rel_" + version;
-      const msgText = `v${version} — ${rel.title || "Update"}: ${rel.highlights || ""}`;
+      const rel = CFG.releaseUpdate || {
+        version: APP_BUILD_VERSION,
+        title: "CINEJAMOX Update",
+        highlights: `CINEJAMOX v${APP_BUILD_VERSION} is now live.`,
+        details: []
+      };
+      const version = String(rel.version || APP_BUILD_VERSION);
+      if ($("appInfoVersionBadge")) $("appInfoVersionBadge").textContent = `v${version}`;
+      if ($("splashVersionTag")) $("splashVersionTag").textContent = `v${version}`;
+      if ($("updatePopupVerBadge")) $("updatePopupVerBadge").textContent = `NEW UPDATE v${version}`;
+      if ($("updatePopupTitle")) $("updatePopupTitle").textContent = `CINEJAMOX v${version} is Live!`;
 
-      if (!state.notifications.some((n) => n.id === notifId)) {
+      const notifId = "auto_rel_" + version;
+      const detailsBullet = Array.isArray(rel.details) && rel.details.length
+        ? "\n• " + rel.details.filter(Boolean).join("\n• ")
+        : "";
+      const msgText = `v${version} — ${rel.title || "Update"}: ${rel.highlights || ""}${detailsBullet}`;
+
+      // Keep Updates Bell always synced with the latest build release at index 0
+      const existingIdx = state.notifications.findIndex((n) => n.id === notifId);
+      if (existingIdx === -1) {
+        state.notifications = state.notifications.filter((n) => n.id !== "n1");
         state.notifications.unshift({
           id: notifId,
           text: msgText,
@@ -9417,17 +9743,28 @@
         if (state.notifications.length > 35) state.notifications.length = 35;
         saveLS("cjx_notifs", state.notifications);
         renderNotifications();
+      } else if (state.notifications[existingIdx].text !== msgText) {
+        state.notifications[existingIdx].text = msgText;
+        saveLS("cjx_notifs", state.notifications);
+        renderNotifications();
       }
 
-      if (isNewVer) {
-        localStorage.setItem("cjx_last_announced_ver", version);
+      const popupSeenVer = localStorage.getItem("cjx_update_popup_seen");
+      const lastAnnouncedVer = localStorage.getItem("cjx_last_announced_ver");
+
+      if (popupSeenVer !== version) {
         state.pendingReleasePopup = rel;
         showSplashUpdateBanner(version);
-        if ("Notification" in window && Notification.permission === "granted") {
-          sendBrowserNotification(`CINEJAMOX v${version}`, msgText);
-        }
         if (!$("splashScreen") || $("splashScreen").classList.contains("hidden")) {
-          setTimeout(() => showReleaseUpdatePopup(rel), 0);
+          state.pendingReleasePopup = null;
+          setTimeout(() => showReleaseUpdatePopup(rel), 120);
+        }
+      }
+
+      if (lastAnnouncedVer !== version) {
+        localStorage.setItem("cjx_last_announced_ver", version);
+        if ("Notification" in window && Notification.permission === "granted") {
+          sendBrowserNotification(`CINEJAMOX v${version}`, `${rel.title || "Update"}: ${rel.highlights || ""}`);
         }
       }
     } catch {}
@@ -9447,7 +9784,7 @@
         swReloaded = true;
         setTimeout(() => window.location.reload(), 250);
       });
-      navigator.serviceWorker.register("sw.js").then((reg) => {
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then((reg) => {
         try { reg.update(); } catch {}
       }).catch(() => {});
     }

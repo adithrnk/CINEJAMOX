@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.12";
+  const APP_BUILD_VERSION = "4.5.13";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.12 is Live! Cinema fullscreen Exit and Subtitle controls are bottom-right; subtitles stay compact and bottom-center.", time: "Just now", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.13 is Live! Unified fullscreen HUD across YouTube & Cinema Room, clean YouTube framing with Subtitles (S) toggle, and isolated Cinema Room stability.", time: "Just now", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -351,6 +351,7 @@
     pendingReleasePopup: null,
     roomPresenceNotices: new Map(),
     cinemaSubtitlesEnabled: false,
+    ytSubtitlesEnabled: false,
     user: loadLS("cjx_user", {
       uid: "u_" + Math.random().toString(36).slice(2, 9),
       name: "Guest #" + CLIENT_ID.slice(2, 6).toUpperCase(),
@@ -587,12 +588,11 @@
     }
     const fullscreenExit = $("fsExitRoomBtn");
     if (fullscreenExit) {
-      fullscreenExit.classList.toggle("hidden", isDeleted || !state.roomCode || state.activeSource !== "local" || !state.isFullscreen);
+      fullscreenExit.classList.toggle("hidden", isDeleted || !state.roomCode || !state.isFullscreen);
+      const canExitDisband = canDisband;
+      fullscreenExit.title = canExitDisband ? "Exit and permanently disband this room" : "Leave this room";
     }
-    $("fsCinemaRightControls")?.classList.toggle(
-      "hidden",
-      isDeleted || !state.roomCode || state.activeSource !== "local" || !state.isFullscreen
-    );
+    $("fsCinemaRightControls")?.classList.toggle("hidden", !state.isFullscreen);
     updateCinemaSubtitleControls();
 
     // Delete Room ID & Refresh ID are ALWAYS available to EVERY user (never BOSS-only!)
@@ -857,6 +857,7 @@
     if (stage) {
       stage.classList.toggle("is-gdrive-mode", isGdrive);
       stage.classList.toggle("is-cinema-mode", src === "local");
+      stage.classList.toggle("is-youtube-mode", isYouTube);
       stage.closest(".theater-column")?.classList.toggle("cinema-room-controls", src === "local");
     }
     if (transportBar) transportBar.classList.remove("embed-controls-mode");
@@ -865,39 +866,47 @@
     if (fsBtn) fsBtn.classList.toggle("is-highlighted-fs", isExternalEmbed);
     if (ytSkipGroup) ytSkipGroup.classList.toggle("hidden", !isYouTube);
     if (durSel) durSel.classList.toggle("hidden", !isExternalEmbed);
-    const cinemaSubtitlesAvailable = src === "local";
-    $("cinemaSubtitlesToggleBtn")?.classList.toggle("hidden", !cinemaSubtitlesAvailable);
-    $("fsSubtitlesToggleBtn")?.classList.toggle("hidden", !cinemaSubtitlesAvailable);
+    const subtitlesAvailable = src === "local" || src === "youtube";
+    $("cinemaSubtitlesToggleBtn")?.classList.toggle("hidden", !subtitlesAvailable);
+    $("fsSubtitlesToggleBtn")?.classList.toggle("hidden", !state.isFullscreen);
     const fullscreenExit = $("fsExitRoomBtn");
     if (fullscreenExit) {
       fullscreenExit.classList.toggle(
         "hidden",
-        state.activeSource !== "local" || !state.isFullscreen || state.roomDeletedPendingRefresh || !state.roomCode
+        !state.isFullscreen || state.roomDeletedPendingRefresh || !state.roomCode
       );
     }
-    $("fsCinemaRightControls")?.classList.toggle(
-      "hidden",
-      state.activeSource !== "local" || !state.isFullscreen || state.roomDeletedPendingRefresh || !state.roomCode
-    );
+    $("fsCinemaRightControls")?.classList.toggle("hidden", !state.isFullscreen);
     updateCinemaSubtitleControls();
     if (reopenNm) reopenNm.classList.add("hidden");
     if (nmNextEpBtn) nmNextEpBtn.classList.add("hidden");
     if (clearStageBtn) clearStageBtn.classList.toggle("hidden", !hasMediaInTab);
   }
 
+  const boundCinemaCueTracks = typeof WeakSet !== "undefined" ? new WeakSet() : null;
+
   function updateCinemaSubtitleControls() {
-    const enabled = !!state.cinemaSubtitlesEnabled;
-    const isCinema = state.currentMedia?.source === "local";
-    [
-      $("cinemaSubtitlesToggleBtn"),
-      $("fsSubtitlesToggleBtn")
-    ].forEach((button) => {
-      if (!button) return;
-      button.classList.toggle("hidden", !isCinema);
-      button.textContent = `Subtitles ${enabled ? "ON" : "OFF"}`;
-      button.setAttribute("aria-pressed", String(enabled));
-      button.classList.toggle("is-on", enabled);
-    });
+    const src = state.activeSource;
+    const isCinema = src === "local";
+    const isYouTube = src === "youtube";
+    const enabled = isYouTube ? !!state.ytSubtitlesEnabled : (isCinema ? !!state.cinemaSubtitlesEnabled : false);
+    const normalBtn = $("cinemaSubtitlesToggleBtn");
+    if (normalBtn) {
+      normalBtn.classList.toggle("hidden", !(isCinema || isYouTube));
+      normalBtn.innerHTML = `<span class="sub-short-label">S</span><span class="sub-full-label">Subtitles ${enabled ? "ON" : "OFF"}</span>`;
+      normalBtn.setAttribute("aria-pressed", String(enabled));
+      normalBtn.classList.toggle("is-on", enabled);
+      normalBtn.title = isYouTube
+        ? `YouTube Subtitles / CC (${enabled ? "ON" : "OFF"})`
+        : `Cinema Room Subtitles (${enabled ? "ON" : "OFF"})`;
+    }
+    const fsBtn = $("fsSubtitlesToggleBtn");
+    if (fsBtn) {
+      fsBtn.classList.toggle("hidden", !state.isFullscreen);
+      fsBtn.textContent = `Subtitles ${enabled ? "ON" : "OFF"}`;
+      fsBtn.setAttribute("aria-pressed", String(enabled));
+      fsBtn.classList.toggle("is-on", enabled);
+    }
   }
 
   function positionCinemaSubtitleCues(track) {
@@ -908,27 +917,192 @@
         cue.line = -2;
         cue.position = 50;
         cue.align = "center";
+        cue.size = 80;
       } catch {}
     }
   }
 
+  function bindCinemaCueTrackListener(track) {
+    if (!track || typeof track.addEventListener !== "function") return;
+    if (boundCinemaCueTracks && boundCinemaCueTracks.has(track)) return;
+    if (boundCinemaCueTracks) boundCinemaCueTracks.add(track);
+    track.addEventListener("cuechange", () => {
+      if (state.cinemaSubtitlesEnabled) positionCinemaSubtitleCues(track);
+    });
+  }
+
+  // Strictly Cinema Room ONLY — never touches YouTube state or elements
   function setCinemaSubtitlesEnabled(enabled) {
-    if (state.currentMedia?.source !== "local") return;
+    if (state.currentMedia?.source !== "local") {
+      showToast("Open a movie in Cinema Room first to toggle subtitles.");
+      return;
+    }
     const video = $("localVideoPlayer");
     const tracks = video?.textTracks;
-    if (!tracks || !tracks.length) {
+    const validTracks = [];
+    if (tracks) {
+      for (let i = 0; i < tracks.length; i++) {
+        const track = tracks[i];
+        if (["captions", "subtitles"].includes(track.kind)) {
+          validTracks.push(track);
+        }
+      }
+    }
+    if (!validTracks.length) {
+      state.cinemaSubtitlesEnabled = false;
+      updateCinemaSubtitleControls();
       showToast("No embedded subtitle tracks are available for this movie.");
       return;
     }
 
     state.cinemaSubtitlesEnabled = !!enabled;
-    for (let i = 0; i < tracks.length; i++) {
-      const track = tracks[i];
-      if (!["captions", "subtitles"].includes(track.kind)) continue;
-      track.mode = state.cinemaSubtitlesEnabled ? "showing" : "hidden";
-      if (state.cinemaSubtitlesEnabled) positionCinemaSubtitleCues(track);
-    }
+    const preferredTrack =
+      validTracks.find((t) => /^en/i.test(t.language || "")) ||
+      validTracks.find((t) => t.default) ||
+      validTracks[0];
+
+    validTracks.forEach((track) => {
+      bindCinemaCueTrackListener(track);
+      const shouldShow = state.cinemaSubtitlesEnabled && track === preferredTrack;
+      track.mode = shouldShow ? "showing" : "hidden";
+      if (shouldShow) positionCinemaSubtitleCues(track);
+    });
     updateCinemaSubtitleControls();
+  }
+
+  // Strictly YouTube ONLY — never touches Cinema Room state or elements
+  function applyYouTubeCaptionOptions(silent = false) {
+    if (!state.ytPlayer || !state.ytReady) return;
+    if (!state.ytSubtitlesEnabled) {
+      try { state.ytPlayer.setOption("captions", "track", {}); } catch {}
+      try { state.ytPlayer.setOption("cc", "track", {}); } catch {}
+      try { state.ytPlayer.unloadModule("captions"); } catch {}
+      try { state.ytPlayer.unloadModule("cc"); } catch {}
+      return;
+    }
+
+    try { state.ytPlayer.loadModule("captions"); } catch {}
+    try { state.ytPlayer.loadModule("cc"); } catch {}
+
+    const selectTrack = (checkEmpty) => {
+      if (!state.ytSubtitlesEnabled || !state.ytPlayer) return;
+      try {
+        const mods = typeof state.ytPlayer.getOptions === "function" ? (state.ytPlayer.getOptions() || []) : [];
+        const capMod = mods.includes("captions") ? "captions" : (mods.includes("cc") ? "cc" : "captions");
+        const tracks = typeof state.ytPlayer.getOption === "function" ? state.ytPlayer.getOption(capMod, "tracklist") : null;
+        if (Array.isArray(tracks) && tracks.length > 0) {
+          const preferred = tracks.find((t) => /^en/i.test(t.languageCode || "")) || tracks[0];
+          state.ytPlayer.setOption(capMod, "track", preferred);
+          try { state.ytPlayer.setOption(capMod, "fontSize", -1); } catch {}
+        } else if (checkEmpty && Array.isArray(tracks) && tracks.length === 0 && !silent) {
+          state.ytSubtitlesEnabled = false;
+          $("youtubePlayerWrap")?.classList.remove("yt-subs-on");
+          updateCinemaSubtitleControls();
+          showToast("No captions/subtitles available for this YouTube video.");
+        }
+      } catch {}
+    };
+
+    selectTrack(false);
+    setTimeout(() => selectTrack(false), 180);
+    setTimeout(() => selectTrack(true), 550);
+  }
+
+  function setYouTubeSubtitlesEnabled(enabled, silent = false) {
+    if (state.currentMedia?.source !== "youtube") {
+      if (!silent) showToast("Load a YouTube video first to toggle subtitles.");
+      return;
+    }
+    state.ytSubtitlesEnabled = !!enabled;
+    $("youtubePlayerWrap")?.classList.toggle("yt-subs-on", state.ytSubtitlesEnabled);
+    updateCinemaSubtitleControls();
+
+    if (state.ytPlayer && state.ytReady) {
+      applyYouTubeCaptionOptions(silent);
+    } else if (state.ytFallbackMode) {
+      const vidId = extractYouTubeId(state.currentMedia.url);
+      if (vidId) {
+        const cur = Math.floor(getCurrentPlaybackTime() || 0);
+        const iframe = document.getElementById("ytFallbackIframe");
+        if (iframe) {
+          iframe.src = `https://www.youtube-nocookie.com/embed/${vidId}?autoplay=1&controls=0&fs=0&playsinline=1&enablejsapi=1&rel=0&iv_load_policy=3&modestbranding=1&cc_load_policy=${state.ytSubtitlesEnabled ? 1 : 0}&start=${cur}`;
+        }
+      }
+    }
+
+    if (!silent) {
+      showToast(state.ytSubtitlesEnabled ? "YouTube Subtitles ON" : "YouTube Subtitles OFF");
+    }
+  }
+
+  function toggleActiveSourceSubtitles() {
+    if (state.activeSource === "local") {
+      setCinemaSubtitlesEnabled(!state.cinemaSubtitlesEnabled);
+    } else if (state.activeSource === "youtube") {
+      setYouTubeSubtitlesEnabled(!state.ytSubtitlesEnabled, false);
+    } else {
+      showToast("Use the player's built-in subtitle menu for this source.");
+    }
+  }
+
+  function handleYouTubeTouchShieldToggle() {
+    if (!state.currentMedia || state.currentMedia.source !== "youtube") return;
+    if (!canControlPlayback()) return;
+    let isPlayingNow = false;
+    try {
+      if (state.ytPlayer && typeof state.ytPlayer.getPlayerState === "function" && window.YT && window.YT.PlayerState) {
+        const ps = state.ytPlayer.getPlayerState();
+        isPlayingNow = ps === YT.PlayerState.PLAYING || ps === YT.PlayerState.BUFFERING;
+      } else {
+        isPlayingNow = !!state.currentMedia.playing;
+      }
+    } catch {
+      isPlayingNow = !!state.currentMedia.playing;
+    }
+    const willPlay = !isPlayingNow;
+    const t = getCurrentPlaybackTime();
+    state.currentMedia.playing = willPlay;
+    state.currentMedia.time = t;
+    suppressSyncFor(300);
+    const handled = seekAndPlay(t, willPlay, true, false);
+    if (handled) {
+      broadcastEvent({
+        type: "playback",
+        action: willPlay ? "play" : "pause",
+        media: sanitizeMediaForSync(state.currentMedia),
+        time: t,
+        playing: willPlay
+      });
+    }
+  }
+
+  function ensureAndBindYouTubeTouchShield() {
+    const wrap = $("youtubePlayerWrap");
+    if (!wrap) return;
+    let shield = $("ytTouchShield");
+    if (!shield) {
+      shield = document.createElement("div");
+      shield.id = "ytTouchShield";
+      shield.className = "yt-touch-shield";
+      shield.setAttribute("role", "button");
+      shield.setAttribute("tabindex", "0");
+      shield.setAttribute("aria-label", "Play or pause YouTube video");
+      wrap.appendChild(shield);
+    }
+    shield.classList.toggle("hidden", !!state.ytFallbackMode);
+    if (shield.dataset.bound !== "1") {
+      shield.dataset.bound = "1";
+      shield.addEventListener("click", (e) => {
+        e.stopPropagation();
+        handleYouTubeTouchShieldToggle();
+      });
+      shield.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleYouTubeTouchShieldToggle();
+        }
+      });
+    }
   }
 
   // ---------- Self-Contained Cinematic Splash Sound (Zero External Files — Works on iOS, iPad, Android, Mac & Windows) ----------
@@ -3830,7 +4004,7 @@
       subtitlesBtn.setAttribute("aria-pressed", "false");
       subtitlesBtn.onclick = (e) => {
         e.stopPropagation();
-        setCinemaSubtitlesEnabled(!state.cinemaSubtitlesEnabled);
+        toggleActiveSourceSubtitles();
       };
 
       const exitRoomBtn = document.createElement("button");
@@ -3977,7 +4151,6 @@
     if (!stage) return;
 
     state.isFullscreen = !!enable;
-    const isAndroid = isAndroidDevice();
 
     if (state.isFullscreen) {
       stage.classList.add("is-fullscreen");
@@ -3988,14 +4161,14 @@
       if (fsBtn) fsBtn.innerHTML = `${ICONS.exitFullscreen}<span class="btn-label">Exit</span>`;
 
       try {
-        // On Android, use Cinema Viewport Fullscreen + landscape lock without native OS surface takeover
-        // so Exit, Mic, Type & Chat ON/OFF HUD overlays are never hidden behind the video decoder!
-        if (!isAndroid) {
-          if (stage.requestFullscreen && !document.fullscreenElement) {
+        // Request native fullscreen on the wrapper stage (#playerStage) across ALL devices including Android
+        // so status/navigation bars hide while ALL Cinejamox HUD overlays stay visible in the top layer.
+        if (stage.requestFullscreen && !document.fullscreenElement) {
+          stage.requestFullscreen({ navigationUI: "hide" }).catch(() => {
             stage.requestFullscreen().catch(() => {});
-          } else if (stage.webkitRequestFullscreen && !document.webkitFullscreenElement) {
-            stage.webkitRequestFullscreen();
-          }
+          });
+        } else if (stage.webkitRequestFullscreen && !document.webkitFullscreenElement) {
+          stage.webkitRequestFullscreen();
         }
         if (screen.orientation && screen.orientation.lock) {
           screen.orientation.lock("landscape").catch(() => {});
@@ -4226,6 +4399,10 @@
           if (["captions", "subtitles"].includes(tracks[i].kind)) tracks[i].mode = "hidden";
         }
       }
+      updateCinemaSubtitleControls();
+    } else if (media.source === "youtube") {
+      state.ytSubtitlesEnabled = false;
+      $("youtubePlayerWrap")?.classList.remove("yt-subs-on");
       updateCinemaSubtitleControls();
     }
     state.lastYtPollTime = startTime;
@@ -4467,6 +4644,7 @@
   function loadYouTubeVideo(videoId, startSeconds = 0, autoplay = false) {
     if (window.YT && window.YT.Player) {
       state.ytFallbackMode = false;
+      ensureAndBindYouTubeTouchShield();
       if (state.ytPlayer && state.ytReady) {
         suppressSyncFor(LOAD_SUPPRESS_MS);
         if (autoplay && typeof state.ytPlayer.loadVideoById === "function") {
@@ -4490,11 +4668,14 @@
           height: "100%",
           playerVars: {
             autoplay: autoplay ? 1 : 0,
+            controls: 0,
+            disablekb: 1,
             fs: 0,
             rel: 0,
             iv_load_policy: 3,
             modestbranding: 1,
             playsinline: 1,
+            cc_load_policy: state.ytSubtitlesEnabled ? 1 : 0,
             enablejsapi: 1,
             origin: window.location.origin,
             start: Math.floor(startSeconds)
@@ -4502,6 +4683,7 @@
           events: {
             onReady: (e) => {
               state.ytReady = true;
+              ensureAndBindYouTubeTouchShield();
               if (state.pendingYtVideo) {
                 const pending = state.pendingYtVideo;
                 state.pendingYtVideo = null;
@@ -4523,6 +4705,11 @@
                 applyRemotePlayback(cmd);
               }
             },
+            onApiChange: () => {
+              if (state.currentMedia?.source === "youtube" && state.ytSubtitlesEnabled) {
+                applyYouTubeCaptionOptions(true);
+              }
+            },
             onStateChange: handleYouTubeStateChange
           }
         });
@@ -4530,7 +4717,8 @@
     } else {
       state.pendingYtVideo = { videoId, startSeconds, autoplay };
       state.ytFallbackMode = true;
-      $("youtubePlayer").innerHTML = `<iframe id="ytFallbackIframe" width="100%" height="100%" src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&fs=0&playsinline=1&enablejsapi=1&rel=0&start=${Math.floor(startSeconds)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
+      $("youtubePlayer").innerHTML = `<iframe id="ytFallbackIframe" width="100%" height="100%" src="https://www.youtube-nocookie.com/embed/${videoId}?autoplay=${autoplay ? 1 : 0}&controls=0&fs=0&playsinline=1&enablejsapi=1&rel=0&iv_load_policy=3&modestbranding=1&cc_load_policy=${state.ytSubtitlesEnabled ? 1 : 0}&start=${Math.floor(startSeconds)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`;
+      ensureAndBindYouTubeTouchShield();
     }
   }
 
@@ -4996,8 +5184,11 @@
           }
         }
         v.play().catch(() => {
+          if (state.currentMedia?.source === "local") {
+            state.currentMedia.playing = false;
+          }
           if (!userInitiated) {
-            if (state.currentMedia.source === "local") {
+            if (state.currentMedia?.source === "local") {
               showToast("The browser blocked Cinema Room playback. Tap Play on this device to enable audio.");
               return;
             }
@@ -7498,18 +7689,22 @@
       $("settingsLogoutBtn")?.click();
     };
 
-    // Fullscreen Button & Exit
+    // Fullscreen Button & Exit + Unified Subtitles Button + YouTube Touch Shield
     if ($("fullscreenBtn")) $("fullscreenBtn").onclick = () => setPlayerFullscreen(!state.isFullscreen);
     if ($("exitFullscreenBtn")) $("exitFullscreenBtn").onclick = () => setPlayerFullscreen(false);
     if ($("cinemaSubtitlesToggleBtn")) $("cinemaSubtitlesToggleBtn").onclick = () => {
-      setCinemaSubtitlesEnabled(!state.cinemaSubtitlesEnabled);
+      toggleActiveSourceSubtitles();
     };
+    ensureAndBindYouTubeTouchShield();
 
-    document.addEventListener("fullscreenchange", () => {
-      if (!document.fullscreenElement && state.isFullscreen) {
+    const syncNativeFullscreenExit = () => {
+      const nativeEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!nativeEl && state.isFullscreen) {
         setPlayerFullscreen(false);
       }
-    });
+    };
+    document.addEventListener("fullscreenchange", syncNativeFullscreenExit);
+    document.addEventListener("webkitfullscreenchange", syncNativeFullscreenExit);
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && state.isFullscreen) {
@@ -7695,11 +7890,13 @@
         subtitleTracks.addEventListener("addtrack", (event) => {
           const track = event.track;
           if (!track || !["captions", "subtitles"].includes(track.kind)) return;
-          track.mode = state.cinemaSubtitlesEnabled ? "showing" : "hidden";
-          track.addEventListener("cuechange", () => {
-            if (state.cinemaSubtitlesEnabled) positionCinemaSubtitleCues(track);
-          });
-          updateCinemaSubtitleControls();
+          bindCinemaCueTrackListener(track);
+          if (state.cinemaSubtitlesEnabled) {
+            setCinemaSubtitlesEnabled(true);
+          } else {
+            track.mode = "hidden";
+            updateCinemaSubtitleControls();
+          }
         });
       }
 
@@ -7915,7 +8112,8 @@
       state.ytReady = false;
       const wrap = $("youtubePlayerWrap");
       if (wrap) {
-        wrap.innerHTML = `<div id="youtubePlayer"></div>`;
+        wrap.innerHTML = `<div id="youtubePlayer"></div><div id="ytTouchShield" class="yt-touch-shield" role="button" tabindex="0" aria-label="Play or pause YouTube video"></div>`;
+        ensureAndBindYouTubeTouchShield();
       }
       loadYouTubeVideo(vidId, resumeAt, true);
       showToast(`Reloaded YouTube player at ${formatTime(resumeAt)}`);

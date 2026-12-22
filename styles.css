@@ -5374,3 +5374,233 @@ body.is-tablet.is-landscape .source-tabs {
     height: 120px;
   }
 }
+
+
+/* =========================================================
+   v4.5.13 PRO — UNIFIED FULLSCREEN HUD, YOUTUBE CLEAN 16:9
+   FRAMING & STRICTLY ISOLATED CINEMA ROOM / YOUTUBE CONTROLS
+   ========================================================= */
+
+/* 1. Common Transport Bottom Row:
+      Exit Room (LEFT) | Subtitles S (CENTER) | Fullscreen (RIGHT — locked in original position) */
+.transport-bottom-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.transport-bottom-row .ctrl-exit-btn {
+  grid-column: 1;
+  justify-self: start;
+  margin-right: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+
+.transport-bottom-row .ctrl-subtitles-btn,
+.cinema-room-controls .transport-bottom-row .ctrl-subtitles-btn {
+  position: static;
+  left: auto;
+  transform: none;
+  grid-column: 2;
+  justify-self: center;
+  height: 36px;
+  min-width: 112px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.transport-bottom-row .ctrl-fs-btn {
+  grid-column: 3;
+  justify-self: end;
+  margin-left: 0;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+}
+
+.ctrl-subtitles-btn .sub-short-label {
+  display: none;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.ctrl-subtitles-btn .sub-full-label {
+  display: inline;
+}
+
+@media (max-width: 520px) {
+  .transport-bottom-row {
+    gap: 6px;
+  }
+  .transport-bottom-row .ctrl-exit-btn,
+  .transport-bottom-row .ctrl-fs-btn {
+    padding: 0 10px;
+  }
+  .transport-bottom-row .ctrl-subtitles-btn,
+  .cinema-room-controls .transport-bottom-row .ctrl-subtitles-btn {
+    min-width: 40px;
+    width: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .ctrl-subtitles-btn .sub-short-label {
+    display: inline;
+    font-size: 0.86rem;
+  }
+  .ctrl-subtitles-btn .sub-full-label {
+    display: none;
+  }
+}
+
+/* 2. Common Fullscreen Stage & HUD (Identical across YouTube, Cinema Room, JioHotstar, MX Player) */
+.player-stage.is-fullscreen,
+.player-stage:fullscreen,
+.player-stage:-webkit-full-screen {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  width: 100dvw !important;
+  height: 100vh !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  z-index: 2147483600 !important;
+  background: #000 !important;
+  overflow: hidden !important;
+}
+
+.fs-cinema-right-controls {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 2147483646 !important;
+  transform: translateZ(0);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.fs-cinema-right-controls .fs-ctrl-pill {
+  width: 112px;
+  min-width: 112px;
+  justify-content: center;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .player-stage:not(.is-fullscreen) {
+    position: relative !important;
+    top: auto !important;
+  }
+  .player-stage.is-fullscreen .fs-controls-cluster {
+    max-width: 82vw;
+    gap: 5px;
+  }
+  .player-stage.is-fullscreen .fs-ctrl-pill {
+    padding: 0 8px;
+    font-size: 0.68rem;
+  }
+  .player-stage.is-fullscreen .fs-cinema-right-controls .fs-ctrl-pill {
+    width: 104px;
+    min-width: 104px;
+    height: 28px;
+  }
+}
+
+/* 3. YouTube-ONLY Clean 16:9 Framing & Interactive Touch Shield
+      (Strictly scoped to #youtubePlayerWrap — zero effect on Cinema Room) */
+#youtubePlayerWrap {
+  background: #000;
+  overflow: hidden;
+}
+
+#youtubePlayerWrap #youtubePlayer,
+#youtubePlayerWrap iframe {
+  position: absolute;
+  left: 0;
+  width: 100% !important;
+  top: -62px !important;
+  height: calc(100% + 124px) !important;
+  min-height: calc(100% + 124px) !important;
+  border: 0;
+}
+
+/* Keep bottom edge unclipped when YouTube Captions/Subtitles are enabled */
+#youtubePlayerWrap.yt-subs-on #youtubePlayer,
+#youtubePlayerWrap.yt-subs-on iframe {
+  top: 0 !important;
+  height: 100% !important;
+  min-height: 100% !important;
+}
+
+/* Centered exact 16:9 YouTube container in fullscreen — prevents Android landscape top clipping */
+.player-stage.is-fullscreen #youtubePlayerWrap {
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) !important;
+  width: min(100vw, calc(100vh * 16 / 9)) !important;
+  width: min(100dvw, calc(100dvh * 16 / 9)) !important;
+  height: min(100vh, calc(100vw * 9 / 16)) !important;
+  height: min(100dvh, calc(100dvw * 9 / 16)) !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+}
+
+.yt-touch-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* 4. Cinema Room-ONLY Compact Centered Subtitles & Fullscreen Containment
+      (Strictly scoped to .is-cinema-mode / #localPlayerWrap — zero effect on YouTube) */
+.player-stage.is-cinema-mode #localVideoPlayer::cue {
+  color: #ffffff;
+  background-color: rgba(0, 0, 0, 0.62);
+  font-size: 0.7em;
+  line-height: 1.24;
+  text-shadow: 0 1px 2px #000000;
+}
+
+.player-stage.is-cinema-mode.is-fullscreen #localVideoPlayer::cue {
+  font-size: 0.66em;
+  line-height: 1.24;
+}
+
+.player-stage.is-cinema-mode #localVideoPlayer::-webkit-media-text-track-container {
+  width: 76%;
+  left: 12%;
+  right: 12%;
+  bottom: 3%;
+  transform: translateY(-2%);
+}
+
+.player-stage.is-cinema-mode #localVideoPlayer::-webkit-media-text-track-display {
+  text-align: center !important;
+}
+
+.player-stage.is-fullscreen #localPlayerWrap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}

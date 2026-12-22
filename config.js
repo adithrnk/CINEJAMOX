@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.12)
+ * CINEJAMOX Configuration File (v4.5.13)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,20 +10,20 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.12",
+  version: "4.5.13",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.12",
-    title: "Cinema Room Subtitle & Fullscreen Layout",
-    highlights: "Cinema subtitles stay compact and bottom-center, and fullscreen Exit/Subtitles controls are neatly stacked bottom-right.",
+    version: "4.5.13",
+    title: "YouTube & Cinema Room Fixes + Unified Fullscreen HUD",
+    highlights: "Unified fullscreen controls across all modes, clean YouTube player framing with Subtitles (S) toggle, and isolated Cinema Room subtitle & playback stability.",
     details: [
-      "The Fullscreen button remains in its original right-side transport position.",
-      "Fullscreen Exit Room and Subtitles ON/OFF controls are stacked in the bottom-right HUD without changing existing fullscreen control spacing.",
-      "Embedded subtitles remain compact and centered near the bottom in normal and fullscreen Cinema Room views.",
-      "Room join and exit notices now use de-duplicated popups and synchronized chimes. Real latency, clarity, and uninterrupted playback still depend on device and network capacity."
+      "Unified Fullscreen HUD across YouTube, Cinema Room, and all tabs: Exit Fullscreen (top-left), Mic/Type/Chat (top-right), and stacked Exit Room + Subtitles ON/OFF (bottom-right).",
+      "Android Fullscreen now uses true immersive wrapper fullscreen (navigationUI: hide) with centered 16:9 framing so the video top never clips under the status bar.",
+      "YouTube player uses clean 16:9 framing with interactive touch shield to hide top title clutter and prevent accidental YouTube redirects, plus a center Subtitles (S) toggle wired to YouTube Captions.",
+      "Cinema Room subtitle handling stays isolated from YouTube, shows one clean bottom-centered track at a time, and keeps existing high-bitrate sync and unexpected-pause recovery intact."
     ]
   },
 

@@ -5649,3 +5649,44 @@ body.is-tablet.is-landscape .source-tabs {
     font-size: 0.72rem;
   }
 }
+
+
+/* =========================================================
+   v4.5.16 PRO — UNIFIED ANTI-HANG & ULTRA DATA SAVER MONITOR
+   ========================================================= */
+.ultra-saver-monitor-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  line-height: 1.35;
+}
+
+.ultra-saver-monitor-pill.is-active {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.42);
+}
+
+.ultra-saver-admin-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+  padding: 2px 7px;
+  border-radius: 999px;
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+body.ultra-data-saver .sync-pill {
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+}

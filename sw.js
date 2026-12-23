@@ -1,19 +1,21 @@
 /* =========================================================
-   CINEJAMOX — Fast Network-First App Shell + Cached Stickers Service Worker (v4.5.14)
-   - Core Shell (HTML, CSS, JS, Config): Network-First (2.5s timeout, no-store) so new versions
-     and update popups appear immediately after GitHub deploy, with offline/2G cache fallback.
-   - All 145 Stickers: Persistent Cache-First (cinejamox-stickers-v1)
-   - Media / Byte-Range Requests: Bypassed directly to browser for native seeking & streaming
+   CINEJAMOX — Low-Data Smart Cache Service Worker (v4.5.16)
+   - Versioned App Assets (?v=4.5.16): Cache-First (0 KB re-download on repeat opens;
+     instant refresh whenever index.html references a new ?v= build!)
+   - HTML Navigation (index.html / ./): Network-First with HTTP ETag validation (no-cache -> 304)
+     so new deploys & update popups always appear immediately without re-downloading unchanged bytes.
+   - All 145 Stickers: Persistent Cache-First (cinejamox-stickers-v1), loaded strictly on-demand.
+   - Media / Byte-Range Requests: Bypassed directly to browser for native seeking & streaming.
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.5.14";
+const CACHE_NAME = "cinejamox-cache-v4.5.16";
 const STICKER_CACHE_NAME = "cinejamox-stickers-v1";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=4.5.14",
-  "./app.js?v=4.5.14",
-  "./config.js?v=4.5.14",
+  "./styles.css?v=4.5.16",
+  "./app.js?v=4.5.16",
+  "./config.js?v=4.5.16",
   "./manifest.json"
 ];
 
@@ -23,7 +25,7 @@ self.addEventListener("install", (event) => {
     caches.open(CACHE_NAME).then((cache) =>
       Promise.allSettled(
         CORE_ASSETS.map((url) =>
-          fetch(new Request(url, { cache: "no-store" }))
+          fetch(new Request(url, { cache: "no-cache" }))
             .then((res) => (res && res.status === 200 ? cache.put(url, res) : null))
             .catch(() => null)
         )
@@ -107,11 +109,31 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. OTT Releases JSON: Fast Network-First (1.8s timeout) with instant Cache fallback on 2G
+  // 2. Versioned static assets (?v=...) & SVG/PNG/Manifest: Cache-First (0 KB on repeat opens!)
+  const isVersionedAsset = url.searchParams.has("v") && /\.(css|js)$/i.test(url.pathname);
+  const isStaticGraphic = /\.(svg|png|ico)$/i.test(url.pathname) || /manifest\.json$/i.test(url.pathname);
+  if (isVersionedAsset || isStaticGraphic) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req.url).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.status === 200 && res.type === "basic") {
+              cache.put(req.url, res.clone()).catch(() => {});
+            }
+            return res;
+          });
+        })
+      )
+    );
+    return;
+  }
+
+  // 3. OTT Releases JSON: ETag-validated Network-First (1.8s timeout) with cache fallback
   if (/ott-releases\.json$/i.test(url.pathname)) {
     const cleanKey = url.origin + url.pathname;
     event.respondWith(
-      fetchWithTimeout(new Request(req.url, { cache: "no-store" }), 1800)
+      fetchWithTimeout(new Request(req.url, { cache: "no-cache" }), 1800)
         .then((res) => {
           if (res && res.status === 200) {
             const copy = res.clone();
@@ -124,17 +146,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3. Core Shell (HTML, CSS, JS, Manifest): Network-First so new deploys & versions ALWAYS load immediately
-  const isNavOrShell =
-    req.mode === "navigate" ||
-    /\.(html|css|js|json)$/i.test(url.pathname) ||
-    url.pathname.endsWith("/");
-  if (isNavOrShell) {
-    const cacheKey = req.mode === "navigate" || url.pathname.endsWith("/") || /\.html$/i.test(url.pathname)
-      ? (url.origin + url.pathname)
-      : req.url;
+  // 4. HTML Navigation (index.html / ./): ETag Network-First (304 Not Modified = ~0 KB when unchanged,
+  //    instant update delivery the moment a new version is deployed!)
+  const isHtmlNav = req.mode === "navigate" || /\.html$/i.test(url.pathname) || url.pathname.endsWith("/");
+  if (isHtmlNav) {
+    const cacheKey = url.origin + url.pathname;
     event.respondWith(
-      fetchWithTimeout(new Request(req.url, { cache: "no-store" }), 2500)
+      fetchWithTimeout(new Request(req.url, { cache: "no-cache" }), 2500)
         .then((res) => {
           if (res && res.status === 200 && res.type === "basic") {
             const copy = res.clone();
@@ -144,23 +162,25 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(() =>
           caches.open(CACHE_NAME).then((cache) =>
-            cache.match(cacheKey).then((exact) => exact || cache.match(req, { ignoreSearch: true }))
+            cache.match(cacheKey).then((exact) => exact || cache.match("./index.html"))
           )
         )
     );
     return;
   }
 
-  // 4. Static icons / SVG / PNG: Fast network-first with cache fallback
+  // 5. Default: Cache-First with network fallback
   event.respondWith(
-    fetchWithTimeout(req, 1800)
-      .then((res) => {
-        if (res && res.status === 200 && res.type === "basic") {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-        }
-        return res;
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetchWithTimeout(req, 2000).then((res) => {
+          if (res && res.status === 200 && res.type === "basic") {
+            cache.put(req, res.clone()).catch(() => {});
+          }
+          return res;
+        });
       })
-      .catch(() => caches.match(req, { ignoreSearch: true }))
+    )
   );
 });

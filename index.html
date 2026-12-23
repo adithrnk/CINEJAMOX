@@ -16,7 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="styles.css?v=4.5.14" />
+  <link rel="stylesheet" href="styles.css?v=4.5.16" />
 
   <!-- Instant Pre-Paint Maintenance Gate (Prevents App/Splash Flash on Refresh) -->
   <script>
@@ -78,7 +78,7 @@
         <span>Tap to Enter with Sound</span>
       </button>
       <span class="splash-note">Audio unlock enabled for iPhone, iPad, Android, Mac &amp; Windows</span>
-      <span id="splashVersionTag" class="splash-note" style="margin-top:6px; opacity:0.85; font-weight:700;">v4.5.14</span>
+      <span id="splashVersionTag" class="splash-note" style="margin-top:6px; opacity:0.85; font-weight:700;">v4.5.16</span>
     </div>
   </div>
 
@@ -836,16 +836,19 @@
       </div>
 
       <div class="settings-section">
-        <div class="settings-section-title">Performance &amp; Anti-Lag Mode (Android)</div>
-        <div class="lite-mode-row">
-          <div>
-            <strong>Anti-Lag Lite Mode (Android &lt;12 / ≤4GB RAM)</strong>
-            <div class="muted-text">Disables background motions, blur &amp; heavy GPU effects to stop lag/hanging on Android. Saved permanently to your account across refreshes.</div>
+        <div class="settings-section-title">Anti-Hang &amp; Ultra Data Saver Mode</div>
+        <div class="lite-mode-row" style="flex-direction:column; align-items:stretch; gap:8px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+            <div>
+              <strong>Anti-Hang &amp; Ultra Data Saver Mode</strong>
+              <div class="muted-text">OFF = Full Original HD quality &amp; visual effects (for 5G / Wi-Fi). ON = Zero hanging + Ultra Data Saver (~240–280 MB/hr so 1 GB lasts ~3.5–4.5 hrs with crisp video &amp; fast cached stickers). Stays ON across refresh &amp; logout until you turn it OFF.</div>
+            </div>
+            <label class="pro-switch-wrap">
+              <input type="checkbox" id="liteModeToggle" />
+              <span id="liteModeLabel">OFF</span>
+            </label>
           </div>
-          <label class="pro-switch-wrap">
-            <input type="checkbox" id="liteModeToggle" />
-            <span id="liteModeLabel">OFF</span>
-          </label>
+          <div id="ultraSaverMonitorInfo" class="ultra-saver-monitor-pill">Mode: OFF — Full HD Quality (5G / Wi-Fi)</div>
         </div>
       </div>
 
@@ -854,7 +857,7 @@
         <div class="app-info-card">
           <div class="app-info-head">
             <strong class="brand-mini" style="font-size:1.25rem;">CINEJAMOX</strong>
-            <span id="appInfoVersionBadge" class="count-badge">v4.5.14</span>
+            <span id="appInfoVersionBadge" class="count-badge">v4.5.16</span>
           </div>
           <p class="muted-text">CINEJAMOX is a synchronized multi-device watch party platform built for shared cinema across iPad, iPhone, Android, Mac, and Windows.</p>
           <ul class="app-info-list">
@@ -876,8 +879,8 @@
     <div class="modal-card android-lite-prompt-card">
       <div class="modal-header">
         <div>
-          <span class="e2ee-pill">ANDROID PERFORMANCE GUARD</span>
-          <h2>Enable Anti-Lag Lite Mode?</h2>
+          <span class="e2ee-pill">PERFORMANCE &amp; DATA GUARD</span>
+          <h2>Enable Anti-Hang &amp; Ultra Data Saver?</h2>
         </div>
         <button type="button" class="icon-btn close-modal" data-close="androidLitePromptModal" aria-label="Close">
           <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -886,14 +889,14 @@
       <div class="stack-form">
         <div class="android-device-badge" id="androidLiteDeviceInfo">Detected: Android Device (≤4 GB RAM / Android &lt;12)</div>
         <p class="muted-text" style="font-size:0.84rem; color:#e5e7eb;">
-          Your Android device can experience smoother video playback and faster chat if you turn on <strong>Anti-Lag Lite Mode</strong>. It reduces background animations and heavy blur effects while keeping video quality and sync.
+          Turn on <strong>Anti-Hang &amp; Ultra Data Saver Mode</strong> for zero lag and up to 80% less mobile data (1 GB lasts ~3.5–4.5 hrs) while keeping crisp video quality and fast stickers.
         </p>
         <p class="muted-text" style="font-size:0.78rem;">
-          Once turned ON, it stays saved automatically on every login and refresh. You can change it anytime in <strong>Settings</strong>.
+          Once turned ON, it stays locked ON across refresh &amp; logout until you turn it OFF in <strong>Settings</strong>.
         </p>
         <div class="row-gap" style="margin-top:6px;">
-          <button type="button" id="acceptAndroidLiteBtn" class="btn btn-primary full-width">⚡ Turn ON Anti-Lag Mode</button>
-          <button type="button" id="dismissAndroidLiteBtn" class="btn btn-ghost full-width">Keep Full Mode</button>
+          <button type="button" id="acceptAndroidLiteBtn" class="btn btn-primary full-width">⚡ Turn ON Anti-Hang &amp; Data Saver</button>
+          <button type="button" id="dismissAndroidLiteBtn" class="btn btn-ghost full-width">Keep Full HD Mode</button>
         </div>
       </div>
     </div>
@@ -904,8 +907,8 @@
     <div class="modal-card update-popup-card">
       <div class="modal-header">
         <div>
-          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.5.14</span>
-          <h2 id="updatePopupTitle">CINEJAMOX v4.5.14 is Live!</h2>
+          <span class="e2ee-pill" id="updatePopupVerBadge">NEW UPDATE v4.5.16</span>
+          <h2 id="updatePopupTitle">CINEJAMOX v4.5.16 is Live!</h2>
         </div>
         <button type="button" class="icon-btn close-modal" data-close="newUpdatePopupModal" aria-label="Close">
           <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -929,7 +932,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
-  <script src="config.js?v=4.5.14" defer></script>
-  <script src="app.js?v=4.5.14" defer></script>
+  <script src="config.js?v=4.5.16" defer></script>
+  <script src="app.js?v=4.5.16" defer></script>
 </body>
 </html>

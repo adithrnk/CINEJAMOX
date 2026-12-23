@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.14)
+ * CINEJAMOX Configuration File (v4.5.16)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,20 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.14",
+  version: "4.5.16",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.14",
-    title: "Cinema Room Lip-Sync Fix, YouTube Auto-Unmute + Sound Button & Instant Update Delivery",
-    highlights: "Fixed Cinema Room audio/dialogue lip-sync delay behind video, made YouTube auto-play unmuted with a dedicated Sound (Mute/Unmute) toggle button, and switched core app caching to Network-First so version updates and update popups always appear immediately.",
+    version: "4.5.16",
+    title: "Unified Anti-Hang & Ultra Data Saver Switch + Full HD Default",
+    highlights: "Full original HD quality stays untouched by default for 5G/Wi-Fi users; one single Anti-Hang & Ultra Data Saver switch unlocks zero-hang performance + ~3.5–4.5 hrs per 1 GB with permanent persistence across refresh/logout and BOSS monitoring.",
     details: [
-      "Cinema Room AV Lip-Sync Fix: Locked live WebRTC MediaStream playbackRate to 1.0, preserved native WebRTC sync group (ev.streams[0]), applied equal 80ms playoutDelayHint/jitterBufferTarget on both audio and video receivers, prevented pause/resume audio sink backlog, deferred Web Audio fallback until playback starts, and tuned Opus SDP (usedtx=0, ptime=20) so dialogue stays tightly synced with action.",
-      "YouTube Sound Control & Auto-Unmute: YouTube now plays unmuted automatically on start/resume; added a dedicated Sound (Mute/Unmute) toggle button in the center control slot between Exit & Disband and Fullscreen (and in the common Fullscreen HUD).",
-      "Guaranteed Update Delivery: Service Worker now serves HTML/JS/CSS Network-First (no stale version cache), and entry update popups plus the Updates Bell always display the latest v4.5.14 release notes reliably."
+      "Full HD Default (Switch OFF): 5G & Wi-Fi users keep full original HD video quality, full YouTube auto quality, and all visual themes/motions untouched.",
+      "Single Anti-Hang & Ultra Data Saver Switch (Switch ON): Works on all devices (Android, iPhone, iPad, Desktop) — disables heavy GPU blur/animations to stop hanging AND caps stream bitrate cleanly (~560 kbps VP9/H.264 @ 24fps + 48 kbps stereo Opus ≈ 265 MB/hr so 1 GB lasts ~3.5–4.5 hrs, plus 40 kbps pause throttling & fast viewport-only cached stickers).",
+      "Locked Persistence & Monitoring: Once turned ON, the switch NEVER resets on page refresh, app restart, or logout until manually turned OFF. BOSS Admin Console live-monitors which users have Ultra Data Saver enabled.",
+      "Cinema Room Auto-Pause Protection stays COMMON (always ON for every user regardless of the switch)."
     ]
   },
 

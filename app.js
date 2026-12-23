@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.14";
+  const APP_BUILD_VERSION = "4.5.16";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.14 is Live! Fixed Cinema Room dialogue/action lip-sync delay, added YouTube auto-unmute + Sound (Mute/Unmute) button, and instant Network-First update delivery.", time: "v4.5.14", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.16 is Live! Full HD stays default for 5G/Wi-Fi users; one unified Anti-Hang & Ultra Data Saver switch gives zero hanging + 1 GB lasting ~3.5–4.5 hrs with permanent lock across refresh & logout.", time: "v4.5.16", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -356,6 +356,26 @@
     cinemaUserMuted: false,
     cinemaDeferredAudioCapture: false,
     cinemaAvSyncTimer: null,
+    cinemaPauseThrottleTimer: null,
+    cinemaSendersThrottled: false,
+    cinemaIntentionalPauseAt: 0,
+    cinemaLastRemoteCmdTs: 0,
+    cinemaLastTapTs: 0,
+    ultraSaverMode: (function () {
+      try {
+        const v = localStorage.getItem("cjx_ultra_saver_mode");
+        if (v === "1") return true;
+        if (v === "0") return false;
+        return localStorage.getItem("cjx_lite_mode") === "1";
+      } catch { return false; }
+    })(),
+    ultraSaverSince: (function () {
+      try { return Number(localStorage.getItem("cjx_ultra_saver_since") || "0"); } catch { return 0; }
+    })(),
+    wakeLockSentinel: null,
+    voicePeerIds: [],
+    bossComplaintsLoaded: false,
+    globalProfileSyncedOnce: false,
     ytSubtitlesEnabled: false,
     ytMuted: false,
     ytUserMuted: false,
@@ -1525,14 +1545,49 @@
     return pc;
   }
 
+  function tuneVoiceSdpLowData(sdp) {
+    if (!sdp || typeof sdp !== "string") return sdp;
+    try {
+      const opusMatch = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i);
+      if (!opusMatch) return sdp;
+      const pt = opusMatch[1];
+      const fmtpRegex = new RegExp(`a=fmtp:${pt} ([^\r\n]+)`, "i");
+      const params = [
+        ["stereo", "0"],
+        ["sprop-stereo", "0"],
+        ["maxaveragebitrate", "28000"],
+        ["usedtx", "1"],
+        ["ptime", "20"]
+      ];
+      if (fmtpRegex.test(sdp)) {
+        return sdp.replace(fmtpRegex, (_full, existing) => {
+          let line = existing;
+          params.forEach(([k, v]) => {
+            const keyRe = new RegExp(`(?:^|;\s*)${k}=[^;\s]+`, "i");
+            if (keyRe.test(line)) {
+              line = line.replace(keyRe, (m) => (m.startsWith(";") ? `;${k}=${v}` : `${k}=${v}`));
+            } else {
+              line += `;${k}=${v}`;
+            }
+          });
+          return `a=fmtp:${pt} ${line}`;
+        });
+      }
+      return sdp;
+    } catch {
+      return sdp;
+    }
+  }
+
   async function initiateRtcOffer(peerId) {
     try {
       const pc = getOrCreatePeerConnection(peerId);
       const offer = await pc.createOffer({ offerToReceiveAudio: true });
-      await pc.setLocalDescription(offer);
+      const tuned = { type: offer.type, sdp: tuneVoiceSdpLowData(offer.sdp) };
+      await pc.setLocalDescription(tuned);
       sendRtcSignal(peerId, {
         signalType: "offer",
-        sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : { type: offer.type, sdp: offer.sdp }
+        sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : tuned
       });
     } catch (err) {
       console.warn("WebRTC offer error:", err);
@@ -1554,10 +1609,11 @@
           delete state.rtcPendingIce[peerId];
         }
         const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
+        const tunedAns = { type: answer.type, sdp: tuneVoiceSdpLowData(answer.sdp) };
+        await pc.setLocalDescription(tunedAns);
         sendRtcSignal(peerId, {
           signalType: "answer",
-          sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : { type: answer.type, sdp: answer.sdp }
+          sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : tunedAns
         });
       } else if (sig.signalType === "answer" && sig.sdp) {
         const pc = state.rtcPeers[peerId];
@@ -1590,10 +1646,19 @@
     const audioTrack = state.localStream.getAudioTracks()[0];
     if (!audioTrack) return;
 
-    const peerIds = Object.keys(state.rtcPeers);
-    for (const peerId of peerIds) {
-      const pc = state.rtcPeers[peerId];
-      if (!pc) continue;
+    // Lazy Voice Mesh: connect to known room peers ONLY when someone actually unmutes their mic!
+    const knownPeerIds = Array.from(new Set([
+      ...Object.keys(state.rtcPeers),
+      ...(state.voicePeerIds || [])
+    ])).filter((id) => id && id !== state.clientId);
+
+    for (const peerId of knownPeerIds) {
+      let pc = state.rtcPeers[peerId];
+      if (!pc) {
+        pc = getOrCreatePeerConnection(peerId);
+        await initiateRtcOffer(peerId);
+        continue;
+      }
       const senders = pc.getSenders();
       const audioSender = senders.find((s) => s.track && s.track.kind === "audio");
       if (audioSender) {
@@ -1623,38 +1688,39 @@
     state.voicePeersRef = roomRef.child("voicePeers");
     state.rtcSignalRef = roomRef.child(`rtcSignals/${state.clientId}`);
 
-    // Register this device as a voice-ready peer
+    // Register this device as a voice-ready peer (0 WebRTC traffic until a user actually unmutes!)
     const myPeerRef = state.voicePeersRef.child(state.clientId);
     myPeerRef.set({ uid: state.user.uid, name: state.user.name, joinedAt: Date.now() });
     myPeerRef.onDisconnect().remove();
     state.rtcSignalRef.onDisconnect().remove();
 
-    // Listen for incoming WebRTC signals addressed to this device
+    // Always listen for incoming voice offers so we can hear anyone who unmutes immediately
     state.rtcSignalRef.on("child_added", (snap) => {
       const sig = snap.val();
       snap.ref.remove().catch(() => {});
       handleIncomingRtcSignal(sig);
     });
 
-    // Connect to all other devices in the room
+    // Track room peers lazily — only open WebRTC connections if our mic is live
     state.voicePeersRef.on("value", (snap) => {
       const peers = snap.val() || {};
       const activeIds = Object.keys(peers).filter((id) => id !== state.clientId);
+      state.voicePeerIds = activeIds;
 
       // Clean up disconnected peers
       Object.keys(state.rtcPeers).forEach((pid) => {
         if (!peers[pid]) cleanupPeerConnection(pid);
       });
 
-      // Establish WebRTC connection with each active peer (smaller clientId initiates offer)
-      activeIds.forEach((peerId) => {
-        if (!state.rtcPeers[peerId]) {
-          getOrCreatePeerConnection(peerId);
-          if (state.clientId < peerId) {
+      // Only initiate WebRTC voice connections when our mic is actually LIVE (saves idle ICE/DTLS data)
+      if (state.micActive && state.localStream) {
+        activeIds.forEach((peerId) => {
+          if (!state.rtcPeers[peerId]) {
+            getOrCreatePeerConnection(peerId);
             initiateRtcOffer(peerId);
           }
-        }
-      });
+        });
+      }
     });
   }
 
@@ -1789,6 +1855,93 @@
     }
   }
 
+  function getCinemaQualityProfile() {
+    // 1. Unified Switch ON: Anti-Hang & Ultra Data Saver Mode
+    //    Crisp qHD/540p @ 24fps (~560 kbps video + 48 kbps stereo Opus ≈ 265 MB/hr -> 1 GB lasts ~3.7–4.5 hrs!)
+    if (state.ultraSaverMode) {
+      if (state.isLowNetwork) {
+        return {
+          mode: "ultra-saver-2g",
+          maxVideoBitrate: 420000,  // ~200 MB/hr (~5 hrs per 1 GB)
+          maxAudioBitrate: 40000,
+          maxWidth: 854,
+          maxHeight: 480,
+          maxFramerate: 24,
+          ytQuality: "small",
+          degradation: "balanced"
+        };
+      }
+      return {
+        mode: "ultra-saver",
+        maxVideoBitrate: 560000,    // ~265 MB/hr (~3.8–4.5 hrs per 1 GB, crisp VP9/H.264)
+        maxAudioBitrate: 48000,
+        maxWidth: 960,
+        maxHeight: 540,
+        maxFramerate: 24,
+        ytQuality: "medium",
+        degradation: "balanced"
+      };
+    }
+
+    // 2. Switch OFF (Default): Full Original HD Quality untouched for 5G / Wi-Fi users!
+    const video = $("localVideoPlayer");
+    const pixelRate = Math.max(1, (video?.videoWidth || 1280) * (video?.videoHeight || 720) * 30);
+    const fullBitrate = Math.min(8000000, Math.max(4000000, Math.round(pixelRate * 0.085)));
+    return {
+      mode: "full-hd",
+      maxVideoBitrate: fullBitrate,
+      maxAudioBitrate: 128000,
+      maxWidth: 3840,
+      maxHeight: 2160,
+      maxFramerate: 30,
+      ytQuality: "default",
+      degradation: "maintain-resolution"
+    };
+  }
+
+  async function requestCinemaWakeLock() {
+    try {
+      if (!("wakeLock" in navigator) || !navigator.wakeLock || document.hidden) return;
+      if (state.wakeLockSentinel && !state.wakeLockSentinel.released) return;
+      state.wakeLockSentinel = await navigator.wakeLock.request("screen");
+      state.wakeLockSentinel.addEventListener("release", () => {
+        state.wakeLockSentinel = null;
+      });
+    } catch {}
+  }
+
+  function releaseCinemaWakeLock() {
+    try {
+      if (state.wakeLockSentinel && !state.wakeLockSentinel.released) {
+        state.wakeLockSentinel.release().catch(() => {});
+      }
+      state.wakeLockSentinel = null;
+    } catch {}
+  }
+
+  function preferEfficientCinemaVideoCodec(pc) {
+    try {
+      if (!pc || typeof RTCRtpSender === "undefined" || typeof RTCRtpSender.getCapabilities !== "function") return;
+      const caps = RTCRtpSender.getCapabilities("video");
+      if (!caps || !Array.isArray(caps.codecs) || !caps.codecs.length) return;
+      // Prefer VP9 -> H264 -> AV1 -> VP8 (VP9 & H264 give 30-40% sharper video at low bitrate!)
+      const rank = (mime) => {
+        const m = String(mime || "").toLowerCase();
+        if (m === "video/vp9") return 1;
+        if (m === "video/h264") return 2;
+        if (m === "video/av1") return 3;
+        if (m === "video/vp8") return 4;
+        return 5;
+      };
+      const sorted = [...caps.codecs].sort((a, b) => rank(a.mimeType) - rank(b.mimeType));
+      pc.getTransceivers().forEach((tr) => {
+        if (tr.sender && tr.sender.track && tr.sender.track.kind === "video" && typeof tr.setCodecPreferences === "function") {
+          try { tr.setCodecPreferences(sorted); } catch {}
+        }
+      });
+    } catch {}
+  }
+
   function tuneCinemaSdpForMovieSync(sdp) {
     if (!sdp || typeof sdp !== "string") return sdp;
     try {
@@ -1796,10 +1949,11 @@
       if (!opusMatch) return sdp;
       const pt = opusMatch[1];
       const fmtpRegex = new RegExp(`a=fmtp:${pt} ([^\r\n]+)`, "i");
+      const profile = getCinemaQualityProfile();
       const desiredParams = [
         ["stereo", "1"],
         ["sprop-stereo", "1"],
-        ["maxaveragebitrate", "128000"],
+        ["maxaveragebitrate", String(profile.maxAudioBitrate)],
         ["usedtx", "0"],
         ["ptime", "20"],
         ["minptime", "10"]
@@ -1874,11 +2028,24 @@
     }, 2000);
   }
 
-  function tuneCinemaSenderBitrate(pc) {
+  function tuneCinemaSenderBitrate(pc, pausedThrottle = false) {
     if (!pc || typeof pc.getSenders !== "function") return;
     const video = $("localVideoPlayer");
-    const pixelRate = Math.max(1, (video?.videoWidth || 1280) * (video?.videoHeight || 720) * 30);
-    const targetBitrate = Math.min(12000000, Math.max(5000000, Math.round(pixelRate * 0.1)));
+    const profile = getCinemaQualityProfile();
+    const vw = video?.videoWidth || 1280;
+    const vh = video?.videoHeight || 720;
+
+    // Cleanly scale down 1080p/4K source video to target max resolution (e.g. 720p in Smart HD)
+    // so ~850 kbps looks razor-sharp instead of stretched/blocky!
+    const scaleW = vw > profile.maxWidth ? (vw / profile.maxWidth) : 1;
+    const scaleH = vh > profile.maxHeight ? (vh / profile.maxHeight) : 1;
+    const scaleDown = Math.max(1, Math.min(4, Math.max(scaleW, scaleH)));
+
+    // Gently share upload budget if host streams to multiple viewers simultaneously
+    const peerCount = Math.max(1, Object.keys(state.cinemaPeers || {}).length);
+    const multiPeerFactor = peerCount >= 3 ? 0.78 : (peerCount === 2 ? 0.88 : 1.0);
+    const activeVideoBitrate = Math.round(profile.maxVideoBitrate * multiPeerFactor);
+
     pc.getSenders().forEach((sender) => {
       if (!sender.track || typeof sender.getParameters !== "function") return;
       if (sender.track.kind === "video") {
@@ -1886,9 +2053,16 @@
           if ("contentHint" in sender.track) sender.track.contentHint = "motion";
           const params = sender.getParameters() || {};
           if (!params.encodings || !params.encodings.length) params.encodings = [{}];
-          params.encodings[0].maxBitrate = targetBitrate;
-          params.encodings[0].maxFramerate = 30;
-          params.degradationPreference = "maintain-framerate";
+          if (pausedThrottle) {
+            // Cut paused stream data by ~95% while keeping last frame visible & WebRTC alive
+            params.encodings[0].maxBitrate = state.ultraSaverMode ? 40000 : 80000;
+            params.encodings[0].maxFramerate = 1;
+          } else {
+            params.encodings[0].maxBitrate = activeVideoBitrate;
+            params.encodings[0].maxFramerate = profile.maxFramerate;
+            params.encodings[0].scaleResolutionDownBy = scaleDown;
+          }
+          params.degradationPreference = profile.degradation || "balanced";
           sender.setParameters(params).catch(() => {});
         } catch {}
       } else if (sender.track.kind === "audio") {
@@ -1896,12 +2070,56 @@
           if ("contentHint" in sender.track) sender.track.contentHint = "music";
           const params = sender.getParameters() || {};
           if (!params.encodings || !params.encodings.length) params.encodings = [{}];
-          params.encodings[0].maxBitrate = 128000;
+          params.encodings[0].maxBitrate = pausedThrottle ? 16000 : profile.maxAudioBitrate;
           params.encodings[0].priority = "high";
           sender.setParameters(params).catch(() => {});
         } catch {}
       }
     });
+  }
+
+  function setCinemaSendersPausedThrottle(throttled) {
+    if (!isLocalCinemaHost()) return;
+    if (state.cinemaPauseThrottleTimer) {
+      clearTimeout(state.cinemaPauseThrottleTimer);
+      state.cinemaPauseThrottleTimer = null;
+    }
+    const next = !!throttled;
+    state.cinemaSendersThrottled = next;
+    Object.values(state.cinemaPeers || {}).forEach((pc) => {
+      if (pc && pc.connectionState === "connected") {
+        tuneCinemaSenderBitrate(pc, next);
+      }
+    });
+  }
+
+  function scheduleCinemaPauseDataThrottle() {
+    if (!isLocalCinemaHost()) return;
+    if (state.cinemaPauseThrottleTimer) clearTimeout(state.cinemaPauseThrottleTimer);
+    // Wait 1.2s so the exact paused frame reaches viewers cleanly, then drop to ~55 kbps idle
+    state.cinemaPauseThrottleTimer = setTimeout(() => {
+      state.cinemaPauseThrottleTimer = null;
+      const lv = $("localVideoPlayer");
+      if (isLocalCinemaHost() && lv && lv.paused) {
+        setCinemaSendersPausedThrottle(true);
+      }
+    }, 1200);
+  }
+
+  function applyYouTubeDataSaverQuality() {
+    if (!state.ytPlayer || typeof state.ytPlayer.setPlaybackQuality !== "function") return;
+    try {
+      if (state.ultraSaverMode) {
+        const targetQ = state.isLowNetwork ? "small" : "medium";
+        state.ytPlayer.setPlaybackQuality(targetQ);
+        if (typeof state.ytPlayer.setPlaybackQualityRange === "function") {
+          state.ytPlayer.setPlaybackQualityRange("small", "large");
+        }
+      } else {
+        // Switch OFF: restore full original auto HD quality for 5G / Wi-Fi users!
+        state.ytPlayer.setPlaybackQuality(state.isLowNetwork ? "medium" : "default");
+      }
+    } catch {}
   }
 
   function captureHostCinemaStream(videoEl, allowWebAudioFallback = true) {
@@ -1968,10 +2186,17 @@
     // 2. Compatibility video path for browsers without a native media video track.
     if (!tracks.some((track) => track.kind === "video")) {
       try {
-        const vw = videoEl.videoWidth || 960;
-        const vh = videoEl.videoHeight || 540;
-        const cw = Math.max(320, Math.round(vw / 2) * 2);
-        const ch = Math.max(180, Math.round(vh / 2) * 2);
+        const calcCanvasDims = (rawW, rawH) => {
+          const prof = getCinemaQualityProfile();
+          const sw = rawW || 960;
+          const sh = rawH || 540;
+          const ratio = Math.min(1, prof.maxWidth / sw, prof.maxHeight / sh);
+          return [
+            Math.max(320, Math.round((sw * ratio) / 2) * 2),
+            Math.max(180, Math.round((sh * ratio) / 2) * 2)
+          ];
+        };
+        const [cw, ch] = calcCanvasDims(videoEl.videoWidth, videoEl.videoHeight);
 
         let canvas = state.cinemaCanvasEl;
         if (!canvas) {
@@ -1985,8 +2210,7 @@
         const drawFrame = () => {
           if (!videoEl) return;
           if (videoEl.videoWidth > 0 && videoEl.videoHeight > 0) {
-            const tw = Math.max(320, Math.round(videoEl.videoWidth / 2) * 2);
-            const th = Math.max(180, Math.round(videoEl.videoHeight / 2) * 2);
+            const [tw, th] = calcCanvasDims(videoEl.videoWidth, videoEl.videoHeight);
             if (canvas.width !== tw || canvas.height !== th) {
               canvas.width = tw;
               canvas.height = th;
@@ -2003,7 +2227,8 @@
         const loopDraw = (ts) => {
           state.cinemaCanvasRaf = 0;
           if (!isLocalCinemaHost() || document.hidden || videoEl.paused || videoEl.ended) return;
-          if (ts - lastDrawTs >= 33) {
+          const minIntervalMs = getCinemaQualityProfile().maxFramerate <= 24 ? 41 : 33;
+          if (ts - lastDrawTs >= minIntervalMs) {
             lastDrawTs = ts;
             drawFrame();
           }
@@ -2023,7 +2248,7 @@
         state.cinemaCanvasLoopFn();
 
         if (typeof canvas.captureStream === "function") {
-          const cStream = canvas.captureStream(30);
+          const cStream = canvas.captureStream(getCinemaQualityProfile().maxFramerate);
           cStream.getVideoTracks().forEach((track) => {
             try { if ("contentHint" in track) track.contentHint = "motion"; } catch {}
             tracks.push(track);
@@ -2135,6 +2360,12 @@
   }
 
   function cleanupAllCinemaConnections() {
+    if (state.cinemaPauseThrottleTimer) {
+      clearTimeout(state.cinemaPauseThrottleTimer);
+      state.cinemaPauseThrottleTimer = null;
+    }
+    state.cinemaSendersThrottled = false;
+    releaseCinemaWakeLock();
     stopCinemaAvSyncMonitor();
     stopCinemaCanvasCapture();
     cleanupAllCinemaPeers();
@@ -2246,6 +2477,13 @@
   function executeHostCinemaCommand(cmd) {
     if (!cmd || !isLocalCinemaHost() || !["play", "pause", "seek"].includes(cmd.action)) return;
     if (cmd.from === state.clientId) return;
+    // Reject stale / delayed Firebase snapshot echoes (>6s old or older than last processed command)
+    const cmdTs = Number(cmd.ts || 0);
+    if (cmdTs > 0) {
+      if (serverNow() - cmdTs > 6000) return;
+      if (cmdTs < state.cinemaLastRemoteCmdTs) return;
+      state.cinemaLastRemoteCmdTs = cmdTs;
+    }
     if (cmd.cmdId && state.cinemaHandledCmdIds[cmd.cmdId]) return;
     if (cmd.cmdId) {
       state.cinemaHandledCmdIds[cmd.cmdId] = Date.now();
@@ -2258,13 +2496,15 @@
     const lv = $("localVideoPlayer");
     if (!lv) return;
 
-    suppressSyncFor(350);
+    suppressSyncFor(450);
     if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "suspended") {
       state.cinemaAudioCtx.resume().catch(() => {});
     }
 
     if (cmd.action === "play") {
       if (state.currentMedia) state.currentMedia.playing = true;
+      setCinemaSendersPausedThrottle(false);
+      requestCinemaWakeLock();
       const t = typeof cmd.time === "number" && cmd.time >= 0 ? cmd.time : lv.currentTime || 0;
       if (Math.abs((lv.currentTime || 0) - t) > 0.6) {
         try { lv.currentTime = t; } catch {}
@@ -2273,23 +2513,32 @@
         showToast("The browser blocked remote playback. Tap Play on the host device to continue with audio.");
       });
     } else if (cmd.action === "pause") {
+      state.cinemaIntentionalPauseAt = Date.now();
       if (state.currentMedia) state.currentMedia.playing = false;
       lv.pause();
       if (typeof cmd.time === "number" && cmd.time >= 0 && Math.abs((lv.currentTime || 0) - cmd.time) > 0.4) {
         try { lv.currentTime = cmd.time; } catch {}
       }
       drawCinemaCanvasOnce();
+      scheduleCinemaPauseDataThrottle();
+      releaseCinemaWakeLock();
     } else if (cmd.action === "seek") {
-      if (state.currentMedia) state.currentMedia.playing = !!cmd.playing;
+      const wantPlay = !!cmd.playing;
+      if (!wantPlay) state.cinemaIntentionalPauseAt = Date.now();
+      if (state.currentMedia) state.currentMedia.playing = wantPlay;
+      setCinemaSendersPausedThrottle(false);
       const targetT = Math.max(0, typeof cmd.time === "number" ? cmd.time : 0);
       try { lv.currentTime = targetT; } catch {}
-      if (cmd.playing) {
+      if (wantPlay) {
+        requestCinemaWakeLock();
         lv.play().catch(() => {
           showToast("The browser blocked remote playback. Tap Play on the host device to continue with audio.");
         });
       } else {
         lv.pause();
         setTimeout(() => drawCinemaCanvasOnce(), 60);
+        scheduleCinemaPauseDataThrottle();
+        releaseCinemaWakeLock();
       }
     }
 
@@ -2438,6 +2687,7 @@
       stream.getTracks().forEach((track) => {
         try { pc.addTrack(track, stream); } catch {}
       });
+      preferEfficientCinemaVideoCodec(pc);
     }
 
     pc.onicecandidate = (ev) => {
@@ -2452,7 +2702,8 @@
     pc.onconnectionstatechange = () => {
       if (pc.connectionState === "connected") {
         delete state.cinemaNegotiating[viewerId];
-        tuneCinemaSenderBitrate(pc);
+        const lv = $("localVideoPlayer");
+        tuneCinemaSenderBitrate(pc, !!(lv && lv.paused));
         pushHostStateOverDataChannel(viewerId);
       } else if (pc.connectionState === "failed" || pc.connectionState === "closed") {
         cleanupCinemaPeer(viewerId);
@@ -3016,8 +3267,17 @@
                     persistUserProfile();
                     syncPresenceToRoom();
                   }
-                  if (isAndroidDevice() && typeof prof.liteMode === "boolean") {
-                    applyLitePerformanceMode(prof.liteMode, true);
+                  const localExplicit = readSavedLitePref();
+                  if (localExplicit === null) {
+                    const cloudVal = typeof prof.ultraSaverMode === "boolean"
+                      ? prof.ultraSaverMode
+                      : (typeof prof.liteMode === "boolean" ? prof.liteMode : null);
+                    if (cloudVal !== null) {
+                      applyLitePerformanceMode(cloudVal, true);
+                    }
+                  } else {
+                    // Preserve device's locked switch state and sync it to account profile
+                    applyLitePerformanceMode(localExplicit === "1", true);
                   }
                 }).catch(() => {});
               }
@@ -3088,10 +3348,13 @@
 
   function readSavedLitePref() {
     try {
-      const acctVal = localStorage.getItem(getLitePrefKey());
-      if (acctVal === "1" || acctVal === "0") return acctVal;
+      // Primary device-locked key (persists across refresh, restart, login & logout!)
+      const lockedVal = localStorage.getItem("cjx_ultra_saver_mode");
+      if (lockedVal === "1" || lockedVal === "0") return lockedVal;
       const globalVal = localStorage.getItem("cjx_lite_mode");
       if (globalVal === "1" || globalVal === "0") return globalVal;
+      const acctVal = localStorage.getItem(getLitePrefKey());
+      if (acctVal === "1" || acctVal === "0") return acctVal;
     } catch {}
     return null;
   }
@@ -3165,14 +3428,50 @@
     }, 3200);
   }
 
-  function applyLitePerformanceMode(enabled, savePref = false) {
-    // Apple devices keep full background motions & animations
-    const on = isAppleDevice() ? false : !!enabled;
-    document.body.classList.toggle("android-lite", on);
+  function updateUltraSaverMonitorUI() {
+    const on = !!state.ultraSaverMode;
     const sw = $("liteModeToggle");
     const lbl = $("liteModeLabel");
     if (sw) sw.checked = on;
     if (lbl) lbl.textContent = on ? "ON" : "OFF";
+
+    const pill = $("syncStatusPill");
+    if (pill) {
+      if (on) {
+        pill.textContent = state.isLowNetwork ? "Synced • Ultra Saver (2G)" : "Synced • Ultra Saver";
+      } else {
+        pill.textContent = state.isLowNetwork ? "Synced • Low Net" : "Synced";
+      }
+    }
+
+    const infoEl = $("ultraSaverMonitorInfo");
+    if (infoEl) {
+      infoEl.classList.toggle("is-active", on);
+      if (on) {
+        const sinceStr = state.ultraSaverSince
+          ? new Date(state.ultraSaverSince).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+          : "Active";
+        infoEl.textContent = `⚡ Active (Locked ON since ${sinceStr}) • Anti-Hang + ~240–280 MB/hr (1 GB ≈ 3.5–4.5 hrs)`;
+      } else {
+        infoEl.textContent = "Mode: OFF — Full Original HD Quality (5G / Wi-Fi)";
+      }
+    }
+  }
+
+  function applyLitePerformanceMode(enabled, savePref = false) {
+    // Works on ALL devices (Android, iPhone, iPad, Mac, Windows) whenever user turns ON the switch!
+    const on = !!enabled;
+    const wasOn = !!state.ultraSaverMode;
+    state.ultraSaverMode = on;
+
+    if (on && (!state.ultraSaverSince || !wasOn)) {
+      state.ultraSaverSince = Date.now();
+    } else if (!on) {
+      state.ultraSaverSince = 0;
+    }
+
+    document.body.classList.toggle("android-lite", on);
+    document.body.classList.toggle("ultra-data-saver", on);
 
     const bgLayer = $("bgMotionLayer");
     if (on && bgLayer) {
@@ -3181,30 +3480,75 @@
       try { loadSavedTheme(); } catch {}
     }
 
+    // Live-apply Ultra Data Saver or Full HD bitrate to all connected Cinema Room peers immediately!
+    if (isLocalCinemaHost()) {
+      const lv = $("localVideoPlayer");
+      const isPaused = !!(lv && lv.paused);
+      Object.values(state.cinemaPeers || {}).forEach((pc) => {
+        if (pc && pc.connectionState === "connected") {
+          tuneCinemaSenderBitrate(pc, isPaused && state.cinemaSendersThrottled);
+        }
+      });
+    }
+
+    // Live-apply YouTube quality hint (OFF = Full HD default, ON = Ultra Data Saver)
+    applyYouTubeDataSaverQuality();
+
     if (savePref) {
       try {
+        localStorage.setItem("cjx_ultra_saver_mode", on ? "1" : "0");
         localStorage.setItem("cjx_lite_mode", on ? "1" : "0");
         localStorage.setItem(getLitePrefKey(), on ? "1" : "0");
+        if (on) {
+          localStorage.setItem("cjx_ultra_saver_since", String(state.ultraSaverSince || Date.now()));
+        } else {
+          localStorage.removeItem("cjx_ultra_saver_since");
+        }
       } catch {}
+
       if (state.firebaseActive && state.db && isRegisteredUser()) {
         const safeKey = state.user.email.toLowerCase().trim().replace(/[.#$\[\]\/]/g, "_");
-        state.db.ref(`global/userProfiles/${safeKey}/liteMode`).set(on).catch(() => {});
+        state.db.ref(`global/userProfiles/${safeKey}`).update({
+          liteMode: on,
+          ultraSaverMode: on,
+          ultraSaverSince: on ? (state.ultraSaverSince || Date.now()) : null,
+          ultraSaverUpdatedAt: Date.now()
+        }).catch(() => {});
       }
+      // Report switch state immediately to BOSS Admin monitor
+      syncGlobalAccountStatus(true);
     }
+
+    updateUltraSaverMonitorUI();
   }
 
   function initLitePerformanceMode() {
-    if (!isAndroidDevice()) {
-      applyLitePerformanceMode(false, false);
-      return;
-    }
     const saved = readSavedLitePref();
     if (saved === "1") {
       applyLitePerformanceMode(true, false);
-      return;
+    } else {
+      applyLitePerformanceMode(false, false);
+      if (isAndroidDevice()) {
+        runSmartAndroidAntiLagPrompt();
+      }
     }
-    applyLitePerformanceMode(false, false);
-    runSmartAndroidAntiLagPrompt();
+
+    // Cross-tab & resume integrity monitor: guarantees ON state never drops until user manually switches OFF
+    window.addEventListener("storage", (ev) => {
+      if (ev.key === "cjx_ultra_saver_mode") {
+        const nextOn = ev.newValue === "1";
+        if (nextOn !== state.ultraSaverMode) {
+          applyLitePerformanceMode(nextOn, false);
+        }
+      }
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      const locked = readSavedLitePref();
+      if (locked === "1" && !state.ultraSaverMode) {
+        applyLitePerformanceMode(true, false);
+      }
+    });
   }
 
   async function detectClientIp() {
@@ -3234,72 +3578,114 @@
     return !!(state.user.email && state.user.email.includes("@") && state.user.email !== "guest@local");
   }
 
-  function syncGlobalAccountStatus() {
+  function syncGlobalAccountStatus(fullSync = false) {
     if (!state.firebaseActive || !state.db) return;
     const now = Date.now();
     const device = getDeviceLabel();
+    const isInitial = fullSync || !state.globalProfileSyncedOnce;
+    state.globalProfileSyncedOnce = true;
+
+    // Never re-upload multi-KB base64 avatar strings on periodic status heartbeats!
+    const rawAvatar = String(state.user.avatar || "assets/icon.svg");
+    const safeSmallAvatar = (rawAvatar.startsWith("data:") || rawAvatar.length > 512) ? "assets/icon.svg" : rawAvatar;
 
     if (isRegisteredUser()) {
-      ["global", "rooms/__site_global__"].forEach((basePath) => {
-        state.db.ref(`${basePath}/guestSessions/${state.clientId}`).remove().catch(() => {});
-      });
-      delete state.guestSessions[state.clientId];
+      if (isInitial) {
+        state.db.ref(`global/guestSessions/${state.clientId}`).remove().catch(() => {});
+        delete state.guestSessions[state.clientId];
+      }
       const safeKey = state.user.uid.replace(/[.#$\[\]\/]/g, "_");
       const existing = state.registeredAccounts.find((a) => a.uid === state.user.uid || a.email === state.user.email);
       const totalSec = Math.max((existing?.watchSeconds || 0), state.sessionSeconds);
-      const acctPayload = {
-        uid: state.user.uid,
-        name: state.user.name,
-        email: state.user.email,
-        avatar: state.user.avatar || "assets/icon.svg",
-        isBoss: state.user.isBoss,
-        online: true,
-        roomCode: "🔒 Private",
-        device,
-        ip: state.clientIp,
-        watchSeconds: totalSec,
-        lastSeen: "Online",
-        lastSeenAt: now
-      };
-      ["global", "rooms/__site_global__"].forEach((basePath) => {
-        const ref = state.db.ref(`${basePath}/registeredAccounts/${safeKey}`);
-        ref.update(acctPayload).catch(() => {});
+      const ref = state.db.ref(`global/registeredAccounts/${safeKey}`);
+      if (isInitial) {
+        ref.update({
+          uid: state.user.uid,
+          name: state.user.name,
+          email: state.user.email,
+          avatar: safeSmallAvatar,
+          isBoss: state.user.isBoss,
+          online: true,
+          roomCode: "🔒 Private",
+          device,
+          ip: state.clientIp,
+          watchSeconds: totalSec,
+          ultraSaverMode: !!state.ultraSaverMode,
+          ultraSaverSince: state.ultraSaverMode ? (state.ultraSaverSince || now) : null,
+          lastSeen: "Online",
+          lastSeenAt: now
+        }).catch(() => {});
         ref.onDisconnect().update({
           online: false,
           lastSeen: "Offline",
           lastSeenAt: firebase.database.ServerValue.TIMESTAMP
         }).catch(() => {});
-      });
+      } else {
+        // Tiny delta write instead of re-sending full profile to two paths!
+        ref.update({
+          online: true,
+          watchSeconds: totalSec,
+          ultraSaverMode: !!state.ultraSaverMode,
+          lastSeenAt: now
+        }).catch(() => {});
+      }
     } else {
-      const guestPayload = {
-        clientId: state.clientId,
-        uid: state.user.uid,
-        name: state.user.name || "Cinema Guest",
-        ip: state.clientIp,
-        device,
-        roomCode: "🔒 Private",
-        online: true,
-        watchSeconds: state.sessionSeconds,
-        lastSeen: "Online",
-        lastSeenAt: now
-      };
-      ["global", "rooms/__site_global__"].forEach((basePath) => {
-        const gRef = state.db.ref(`${basePath}/guestSessions/${state.clientId}`);
-        gRef.update(guestPayload).catch(() => {});
+      const gRef = state.db.ref(`global/guestSessions/${state.clientId}`);
+      if (isInitial) {
+        gRef.update({
+          clientId: state.clientId,
+          uid: state.user.uid,
+          name: state.user.name || "Cinema Guest",
+          ip: state.clientIp,
+          device,
+          roomCode: "🔒 Private",
+          online: true,
+          watchSeconds: state.sessionSeconds,
+          ultraSaverMode: !!state.ultraSaverMode,
+          ultraSaverSince: state.ultraSaverMode ? (state.ultraSaverSince || now) : null,
+          lastSeen: "Online",
+          lastSeenAt: now
+        }).catch(() => {});
         gRef.onDisconnect().update({
           online: false,
           lastSeen: "Offline",
           lastSeenAt: firebase.database.ServerValue.TIMESTAMP
         }).catch(() => {});
-      });
+      } else {
+        gRef.update({
+          online: true,
+          watchSeconds: state.sessionSeconds,
+          ultraSaverMode: !!state.ultraSaverMode,
+          lastSeenAt: now
+        }).catch(() => {});
+      }
     }
+  }
+
+  function loadBossComplaintsOnDemand() {
+    if (!state.firebaseActive || !state.db || !state.user.isBoss || state.bossComplaintsLoaded) return;
+    state.bossComplaintsLoaded = true;
+    state.db.ref("global/complaints").limitToLast(25).on("value", (snap) => {
+      const val = snap.val() || {};
+      const prevCount = state.complaints.length;
+      const list = Object.entries(val)
+        .map(([key, item]) => ({ ...item, _fbKey: key }))
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      if (!list.length && prevCount > 0) return;
+      state.complaints = list;
+      updateComplaintsTabBadge();
+      if (!$("adminModal")?.classList.contains("hidden")) {
+        renderAdminDashboard();
+      }
+    }, () => {});
   }
 
   function bindBossOnlyGlobalListeners() {
     if (!state.firebaseActive || !state.db || !state.user.isBoss || state.bossGlobalListenersBound) return;
     state.bossGlobalListenersBound = true;
 
-    const handleRegSnap = (snap) => {
+    // Single primary listener (no duplicate __site_global__ subscription & no auto-downloading screenshot complaints on boot!)
+    state.db.ref("global/registeredAccounts").on("value", (snap) => {
       const val = snap.val() || {};
       const list = Object.values(val);
       if (list.length) {
@@ -3309,45 +3695,15 @@
           renderAdminDashboard();
         }
       }
-    };
+    }, () => {});
 
-    const handleGuestSnap = (snap) => {
+    state.db.ref("global/guestSessions").on("value", (snap) => {
       const val = snap.val() || {};
-      if (Object.keys(val).length || !Object.keys(state.guestSessions).length) {
-        state.guestSessions = { ...state.guestSessions, ...val };
-        if (!$("adminModal")?.classList.contains("hidden")) {
-          renderAdminDashboard();
-        }
-      }
-    };
-
-    const handleComplaintsSnap = (snap) => {
-      const val = snap.val() || {};
-      const prevCount = state.complaints.length;
-      const list = Object.entries(val)
-        .map(([key, item]) => ({ ...item, _fbKey: key }))
-        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-      if (!list.length && prevCount > 0) return;
-      state.complaints = list;
-      updateComplaintsTabBadge();
-
-      if (state.user.isBoss && list.length > prevCount && prevCount > 0) {
-        const newest = list[0];
-        if (newest && Date.now() - (newest.createdAt || 0) < 15000) {
-          showToast(`📩 New report from ${newest.name || "User"}: ${newest.subject || "Feedback"}`);
-        }
-      }
-
+      state.guestSessions = val;
       if (!$("adminModal")?.classList.contains("hidden")) {
         renderAdminDashboard();
       }
-    };
-
-    ["global", "rooms/__site_global__"].forEach((basePath) => {
-      state.db.ref(`${basePath}/registeredAccounts`).on("value", handleRegSnap, () => {});
-      state.db.ref(`${basePath}/guestSessions`).on("value", handleGuestSnap, () => {});
-      state.db.ref(`${basePath}/complaints`).limitToLast(40).on("value", handleComplaintsSnap, () => {});
-    });
+    }, () => {});
 
     state.db.ref("rooms/__room_registry__").on("value", (snap) => {
       state.bossRoomRegistry = snap.val() || {};
@@ -3496,15 +3852,32 @@
       state.maintenanceMode
     ) return false;
 
+    // Respect explicit user/room pause commands from the last 1.2s
+    if (Date.now() - (state.cinemaIntentionalPauseAt || 0) < 1200) return false;
+
     videoEl.playbackRate = 1;
-    if (!document.hidden) {
+    const attemptResume = (delayMs) => {
       setTimeout(() => {
-        if (isLocalCinemaHost() && state.currentMedia?.playing && videoEl.paused && !videoEl.ended) {
-          videoEl.play().catch((err) => {
-            console.warn("Cinema playback resume after an unrequested pause failed:", err);
-          });
+        if (
+          document.hidden ||
+          !isLocalCinemaHost() ||
+          !state.currentMedia?.playing ||
+          !videoEl.paused ||
+          videoEl.ended ||
+          Date.now() - (state.cinemaIntentionalPauseAt || 0) < 1200
+        ) return;
+        if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "suspended") {
+          state.cinemaAudioCtx.resume().catch(() => {});
         }
-      }, 0);
+        videoEl.play().catch((err) => {
+          console.warn(`Cinema unexpected-pause auto-resume (${delayMs}ms) retry:`, err);
+        });
+      }, delayMs);
+    };
+    if (!document.hidden) {
+      attemptResume(60);
+      attemptResume(350);
+      attemptResume(950);
     }
     return true;
   }
@@ -4957,6 +5330,7 @@
               state.ytReady = true;
               ensureAndBindYouTubeTouchShield();
               syncYouTubeMuteState(true);
+              applyYouTubeDataSaverQuality();
               if (state.pendingYtVideo) {
                 const pending = state.pendingYtVideo;
                 state.pendingYtVideo = null;
@@ -5038,6 +5412,8 @@
     state.lastYtPollTs = Date.now();
 
     if (st === YT.PlayerState.PLAYING) {
+      requestCinemaWakeLock();
+      applyYouTubeDataSaverQuality();
       try {
         if (state.ytPlayer && typeof state.ytPlayer.isMuted === "function") {
           const isPlayerMuted = !!state.ytPlayer.isMuted();
@@ -5342,13 +5718,15 @@
 
       // Host receives a Play / Pause / Seek / -10s / +10s command from a remote viewer
       if (isLocalCinemaHost()) {
-        if (packet.isHeartbeat) return;
+        if (packet.isHeartbeat || packet.isHostSync) return;
+        if (packet.ts && serverNow() - packet.ts > 6000) return;
         executeHostCinemaCommand({
           cmdId: packet.cmdId || packetKey,
           from: packet.clientId || packet.sender,
           action: packet.action,
           time: isPlayingState ? targetTime : rawTime,
-          playing: isPlayingState
+          playing: isPlayingState,
+          ts: packet.ts || serverNow()
         });
         return;
       }
@@ -5448,6 +5826,7 @@
       const v = $("localVideoPlayer");
       if (!v) return false;
       if (state.currentMedia.source === "local") {
+        if (!play) state.cinemaIntentionalPauseAt = Date.now();
         state.currentMedia.playing = !!play;
         state.currentMedia.time = Math.max(0, typeof time === "number" ? time : getCurrentPlaybackTime());
       }
@@ -5457,6 +5836,8 @@
       if (!play) {
         // Pause IMMEDIATELY (0ms delay) and snap timestamp tightly
         v.pause();
+        if (isLocalCinemaHost()) scheduleCinemaPauseDataThrottle();
+        releaseCinemaWakeLock();
         if (typeof time === "number" && time >= 0) {
           const diff = Math.abs(time - (v.currentTime || 0));
           if (forceSeek || diff > 0.12) {
@@ -5474,6 +5855,8 @@
             setTimeout(() => { try { v.playbackRate = 1.0; } catch {} }, 600);
           }
         }
+        if (isLocalCinemaHost()) setCinemaSendersPausedThrottle(false);
+        requestCinemaWakeLock();
         v.play().catch(() => {
           if (state.currentMedia?.source === "local") {
             state.currentMedia.playing = false;
@@ -6080,7 +6463,7 @@
     stickerState.workersRunning = true;
     const urls = getExactStickerUrls();
     // Adaptive concurrency: keeps 2G responsive while loading all 145 stickers smoothly
-    const concurrency = state.isLowNetwork ? 3 : (stickerState.scrollBurstTriggered ? 10 : 6);
+    const concurrency = (state.ultraSaverMode || state.isLowNetwork) ? 3 : (stickerState.scrollBurstTriggered ? 10 : 6);
 
     const runWorker = async () => {
       while (stickerState.priorityQueue.length > 0) {
@@ -6122,16 +6505,17 @@
         return;
       }
       const r = btn.getBoundingClientRect();
-      // Prioritize stickers in view or within 420px above/below the scroll viewport
-      if (gridRect.height > 0 && r.bottom >= gridRect.top - 160 && r.top <= gridRect.bottom + 420) {
+      // In Ultra Data Saver mode, load ONLY stickers visible or right next to viewport (never waste data on off-screen stickers!)
+      const lookaheadPx = state.ultraSaverMode ? 120 : 420;
+      if (gridRect.height > 0 && r.bottom >= gridRect.top - 100 && r.top <= gridRect.bottom + lookaheadPx) {
         visibleSoon.push(idx);
-      } else if (queueAllRemaining) {
+      } else if (queueAllRemaining && !state.ultraSaverMode) {
         remaining.push(idx);
       }
     });
 
     if (visibleSoon.length) enqueueStickerIndices(visibleSoon, true);
-    if (queueAllRemaining && remaining.length) enqueueStickerIndices(remaining, false);
+    if (queueAllRemaining && !state.ultraSaverMode && remaining.length) enqueueStickerIndices(remaining, false);
   }
 
   function attachStickerIntersectionObserver(gridId, grid) {
@@ -6219,33 +6603,11 @@
   }
 
   async function preloadAllStickersInBackground() {
+    // Low-Data Optimization (v4.5.16): NEVER download animated .webp stickers on page startup!
+    // Stickers load strictly on-demand when the user taps the Sticker button, and stay permanently cached afterward.
     if (stickerState.preloadStarted) return;
     stickerState.preloadStarted = true;
-
-    const urls = getExactStickerUrls();
-    buildStickerGridDOM("stickerGrid", "stickerPickerPopover");
-
-    // ALWAYS load the first 10 stickers immediately on startup (even on 2G / 90% data used!)
-    // Uses controlled concurrency (2 on 2G, 4 on normal net) & single fetch per sticker (zero double download)
-    const firstIndices = [];
-    for (let i = 0; i < Math.min(STICKER_PRIORITY_COUNT, urls.length); i++) {
-      firstIndices.push(i);
-    }
-    const initWorkers = state.isLowNetwork ? 2 : 4;
-    let cursor = 0;
-    const runInit = async () => {
-      while (cursor < firstIndices.length) {
-        const idx = firstIndices[cursor++];
-        const u = urls[idx];
-        if (!u || stickerState.loadedSet.has(u) || stickerState.inFlightSet.has(idx)) continue;
-        stickerState.inFlightSet.add(idx);
-        const ok = await warmSingleStickerUrl(u, 0, true);
-        stickerState.inFlightSet.delete(idx);
-        if (ok) revealStickerIndexInAllGrids(idx, u);
-      }
-    };
-    await Promise.all(Array.from({ length: initWorkers }, runInit));
-    // Stickers 11..145 load seamlessly on picker open + scroll via IntersectionObserver & scroll listener
+    getExactStickerUrls();
   }
 
   function populateStickerGrid(gridId, onPickCloseId) {
@@ -6540,7 +6902,7 @@
     saveLS("cjx_accounts", state.registeredAccounts);
 
     refreshUserUI();
-    syncGlobalAccountStatus();
+    syncGlobalAccountStatus(true);
     if (state.user.isBoss) bindBossOnlyGlobalListeners();
     applyMaintenanceOverlay();
   }
@@ -6902,11 +7264,12 @@
     const totalRegSec = regList.reduce((acc, u) => acc + (u.watchSeconds || 0), 0);
     const totalGuestSec = guestList.reduce((acc, g) => acc + (g.watchSeconds || 0), 0);
     const totalSec = totalRegSec + totalGuestSec;
+    const ultraSaverCount = regList.filter((u) => u.ultraSaverMode).length + guestList.filter((g) => g.ultraSaverMode).length;
 
     $("adminStatsGrid").innerHTML = `
       <div class="stat-card"><span>Registered Accounts</span><strong>${regList.length} <small class="online-sub">(${onlineReg} online)</small></strong></div>
       <div class="stat-card"><span>Guest Viewers</span><strong>${guestList.length} <small class="online-sub">(${onlineGuests} online)</small></strong></div>
-      <div class="stat-card"><span>Total Watch Time</span><strong>${formatWatchTimeDetailed(totalSec)}</strong></div>
+      <div class="stat-card"><span>Watch Time / Ultra Saver</span><strong>${formatWatchTimeDetailed(totalSec)} <small class="online-sub">(⚡ ${ultraSaverCount} Saver ON)</small></strong></div>
     `;
 
     // Detailed Time Insights (Registered + Guests combined, sorted by watch time)
@@ -6953,8 +7316,8 @@
             <div class="account-row">
               <div>
                 <span class="status-dot ${u.online ? "is-online" : "is-offline"}"></span>
-                <strong>${escapeHtml(u.name)}</strong> ${u.isBoss ? `<span class="boss-pill">BOSS</span>` : ""}
-                <div class="muted-text">${escapeHtml(u.email)} • ${formatWatchTimeDetailed(u.watchSeconds)} watched • Room ${escapeHtml(u.roomCode || "-")}</div>
+                <strong>${escapeHtml(u.name)}</strong> ${u.isBoss ? `<span class="boss-pill">BOSS</span>` : ""}${u.ultraSaverMode ? `<span class="ultra-saver-admin-badge">⚡ Ultra Saver</span>` : ""}
+                <div class="muted-text">${escapeHtml(u.email)} • ${formatWatchTimeDetailed(u.watchSeconds)} watched • Room ${escapeHtml(u.roomCode || "-")}${u.ultraSaverMode && u.ultraSaverSince ? ` • Saver ON since ${new Date(u.ultraSaverSince).toLocaleDateString([], { month: "short", day: "numeric" })}` : ""}</div>
               </div>
               <span class="status-pill ${u.online ? "online" : "offline"}">${u.online ? "Online" : "Offline"}</span>
             </div>
@@ -6969,7 +7332,7 @@
             <div class="account-row">
               <div>
                 <span class="status-dot ${g.online ? "is-online" : "is-offline"}"></span>
-                <strong>${escapeHtml(g.name || "Cinema Guest")}</strong> <span class="guest-ip-pill">IP: ${escapeHtml(g.ip || "Unknown")}</span>
+                <strong>${escapeHtml(g.name || "Cinema Guest")}</strong> <span class="guest-ip-pill">IP: ${escapeHtml(g.ip || "Unknown")}</span>${g.ultraSaverMode ? `<span class="ultra-saver-admin-badge">⚡ Ultra Saver</span>` : ""}
                 <div class="muted-text">${escapeHtml(g.device || "Web")} • ${formatWatchTimeDetailed(g.watchSeconds)} watched • Room ${escapeHtml(g.roomCode || "-")}</div>
               </div>
               <span class="status-pill ${g.online ? "online" : "offline"}">${g.online ? "Online" : "Offline"}</span>
@@ -8054,8 +8417,10 @@
     if (localVid) {
       localVid.addEventListener("play", () => {
         if (state.currentMedia?.source === "local") state.currentMedia.playing = true;
+        requestCinemaWakeLock();
         if (isLocalCinemaRemoteViewer()) return;
         if (isLocalCinemaHost()) {
+          setCinemaSendersPausedThrottle(false);
           if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "suspended") {
             state.cinemaAudioCtx.resume().catch(() => {});
           }
@@ -8090,6 +8455,8 @@
         if (isLocalCinemaHost()) {
           drawCinemaCanvasOnce();
           pushHostStateOverDataChannel(null, "pause");
+          scheduleCinemaPauseDataThrottle();
+          releaseCinemaWakeLock();
         }
         if (isSyncSuppressed() || localVid.ended) return;
         if (!canControlCurrentPlayback()) return;
@@ -8216,17 +8583,25 @@
         handleMediaEnded();
       });
 
-      // Tap anywhere on native video to Play/Pause in sync (or unmute live Cinema Room stream)
+      // Cinema Room Auto-Pause Protection:
+      // Single-tap unmutes if muted (never accidentally pauses the room when waking screen / adjusting phone!).
+      // Deliberate double-tap toggles Play/Pause in sync (or use the dedicated Play / Pause buttons).
       localVid.addEventListener("click", () => {
         if (!state.currentMedia) return;
+        if (isLocalCinemaRemoteViewer() && localVid.muted && state.cinemaRemoteMeta?.playing && !state.cinemaUserMuted) {
+          localVid.muted = false;
+          localVid.play().catch(() => {});
+          ensureCinemaUnmuteOverlay(false);
+          updateSoundToggleControls();
+          showToast("🔊 Movie audio unmuted");
+          return;
+        }
+        const nowTap = Date.now();
+        const isDoubleTap = nowTap - (state.cinemaLastTapTs || 0) <= 320;
+        state.cinemaLastTapTs = isDoubleTap ? 0 : nowTap;
+        if (!isDoubleTap) return;
+
         if (isLocalCinemaRemoteViewer()) {
-          if (localVid.muted) {
-            localVid.muted = false;
-            localVid.play().catch(() => {});
-            ensureCinemaUnmuteOverlay(false);
-            showToast("🔊 Movie audio unmuted");
-            return;
-          }
           if (!canControlCurrentPlayback()) return;
           const willPlay = !(state.cinemaRemoteMeta && state.cinemaRemoteMeta.playing);
           const t = getCurrentPlaybackTime();
@@ -8680,18 +9055,22 @@
 
     if ($("liteModeToggle")) $("liteModeToggle").onchange = (e) => {
       applyLitePerformanceMode(e.target.checked, true);
-      showToast(e.target.checked ? "⚡ Anti-Lag Lite Mode ON — Saved Permanently" : "✨ Full Visual Mode ON");
+      showToast(
+        e.target.checked
+          ? "⚡ Anti-Hang & Ultra Data Saver ON (1 GB ≈ 3.5–4.5 hrs) — Locked ON until you turn it OFF"
+          : "✨ Full Original HD Mode ON (5G / Wi-Fi)"
+      );
     };
 
     if ($("acceptAndroidLiteBtn")) $("acceptAndroidLiteBtn").onclick = () => {
       applyLitePerformanceMode(true, true);
       $("androidLitePromptModal")?.classList.add("hidden");
-      showToast("⚡ Anti-Lag Mode ON — Saved permanently for all future sessions!");
+      showToast("⚡ Anti-Hang & Ultra Data Saver ON — Locked across refresh & logout!");
     };
 
     if ($("dismissAndroidLiteBtn")) $("dismissAndroidLiteBtn").onclick = () => {
       $("androidLitePromptModal")?.classList.add("hidden");
-      showToast("Keeping Full Visual Mode. You can enable Anti-Lag anytime in Settings.");
+      showToast("Keeping Full HD Mode. You can enable Anti-Hang & Ultra Data Saver anytime in Settings.");
     };
 
     document.querySelectorAll(".swatch").forEach((sw) => {
@@ -8822,8 +9201,9 @@
       checkAutoReleaseBroadcast();
     };
 
-    // BOSS Admin Console
+    // BOSS Admin Console (loads heavy screenshot reports on-demand to save startup data)
     if ($("adminPanelBtn")) $("adminPanelBtn").onclick = () => {
+      loadBossComplaintsOnDemand();
       renderAdminDashboard();
       $("adminModal").classList.remove("hidden");
     };
@@ -8928,26 +9308,26 @@
         syncSeekSliderUI();
       }
       state.sessionSeconds += 1;
-      // Adaptive playback sync heartbeat: 2s on high-speed network, 5s on low-network/2G
-      const hbInterval = state.isLowNetwork ? 5 : 2;
-      if (state.sessionSeconds % hbInterval === 0 && state.currentMedia && !isSyncSuppressed()) {
-        if (state.currentMedia.source === "local" || !state.hostLocked || state.user.isBoss) {
+      // Low-Data Playback Sync Heartbeat:
+      // - Cinema Room host syncs over free P2P WebRTC DataChannel every 3s (0 Firebase heartbeat writes!)
+      // - YouTube/Embeds sync via Firebase every 12s (creator/BOSS only, while Play/Pause/Seek stay instant <50ms!)
+      if (state.currentMedia && !isSyncSuppressed()) {
+        if (state.currentMedia.source === "local") {
+          if (state.sessionSeconds % 3 === 0 && isLocalCinemaHost()) {
+            const lv = $("localVideoPlayer");
+            if (lv && !lv.paused && !lv.ended) {
+              pushHostStateOverDataChannel();
+            }
+          }
+        } else if (state.sessionSeconds % 12 === 0 && (isCurrentUserRoomCreator() || state.user.isBoss)) {
           let isPlayingNow = false;
           if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
             try { isPlayingNow = state.ytPlayer.getPlayerState() === YT.PlayerState.PLAYING; } catch {}
-          } else if (state.currentMedia.source === "local") {
-            if (isLocalCinemaHost()) {
-              const lv = $("localVideoPlayer");
-              isPlayingNow = !!(lv && !lv.paused && !lv.ended);
-            }
           } else if (state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url)) {
             const lv = $("localVideoPlayer");
             isPlayingNow = !!(lv && !lv.paused && !lv.ended);
           }
           if (isPlayingNow) {
-            if (isLocalCinemaHost()) {
-              pushHostStateOverDataChannel();
-            }
             const curDur = getCurrentMediaDuration();
             broadcastEvent({
               type: "playback",
@@ -8962,17 +9342,19 @@
         }
       }
 
-      if (state.sessionSeconds % 15 === 0) {
+      // Tiny delta watch-time sync (60s normal, 120s in Ultra Data Saver mode; 0 base64 avatar traffic)
+      const statusSyncSec = state.ultraSaverMode ? 120 : 60;
+      if (state.sessionSeconds % statusSyncSec === 0) {
         const idx = state.registeredAccounts.findIndex((a) => a.uid === state.user.uid);
         if (idx >= 0) {
-          state.registeredAccounts[idx].watchSeconds = (state.registeredAccounts[idx].watchSeconds || 0) + 15;
+          state.registeredAccounts[idx].watchSeconds = (state.registeredAccounts[idx].watchSeconds || 0) + statusSyncSec;
           saveLS("cjx_accounts", state.registeredAccounts);
         }
-        syncGlobalAccountStatus();
+        if (!document.hidden) syncGlobalAccountStatus(false);
       }
 
-      // 15-second Room Auto-Disband Watchdog & Creator Heartbeat
-      if (state.sessionSeconds % 15 === 0) {
+      // 60-second Room Auto-Disband Watchdog & Creator Heartbeat (4x fewer DB writes)
+      if (state.sessionSeconds % 60 === 0) {
         if (isCurrentUserRoomCreator()) {
           const nowTs = Date.now();
           localStorage.setItem("cjx_last_room_ts", String(nowTs));
@@ -9474,6 +9856,8 @@
         try { localStorage.removeItem("cjx_mic_perm_granted"); localStorage.removeItem("cjx_notif_perm_asked"); } catch {}
         saveLS("cjx_user", state.user);
         refreshUserUI();
+        // Keep Anti-Hang & Ultra Data Saver locked ON across logout until user explicitly switches it OFF
+        applyLitePerformanceMode(readSavedLitePref() === "1", false);
         syncPresenceToRoom();
         applyMaintenanceOverlay();
         modal.classList.add("hidden");
@@ -9579,25 +9963,20 @@
     state.isLowNetwork = isSlow;
     document.body.classList.toggle("low-network-mode", isSlow);
 
-    const pill = $("syncStatusPill");
-    if (pill) {
-      pill.textContent = isSlow ? "Synced • Low Net" : "Synced";
-    }
+    updateUltraSaverMonitorUI();
 
     const lv = $("localVideoPlayer");
     if (lv) {
       lv.preload = state.currentMedia?.source === "local" || isSlow ? "metadata" : "auto";
     }
 
-    if (state.ytPlayer && typeof state.ytPlayer.setPlaybackQuality === "function") {
-      try {
-        if (isSlow) {
-          state.ytPlayer.setPlaybackQuality(eff === "3g" ? "medium" : "small");
-        } else {
-          // Restore maximum crisp HD quality automatically when high-speed network is available
-          state.ytPlayer.setPlaybackQuality("default");
+    applyYouTubeDataSaverQuality();
+    if (isLocalCinemaHost()) {
+      Object.values(state.cinemaPeers || {}).forEach((pc) => {
+        if (pc && pc.connectionState === "connected") {
+          tuneCinemaSenderBitrate(pc, !!state.cinemaSendersThrottled);
         }
-      } catch {}
+      });
     }
   }
 

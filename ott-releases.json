@@ -1,10 +1,26 @@
 {
-  "updatedAt": "2026-12-22T10:57:44.538Z",
+  "updatedAt": "2026-12-23T11:06:41.905Z",
   "weekStart": "2026-12-21",
   "weekEnd": "2026-12-27",
   "source": "Multi-Source Web News + TMDB + Wikipedia",
   "categories": {
     "mollywood": [
+      {
+        "title": "Hail Mary",
+        "detailUrl": "https://www.themoviedb.org/movie/1704200",
+        "category": "mollywood",
+        "poster": "https://image.tmdb.org/t/p/w342/3AwDx1ltLo7ueIe625XyfBeVuu1.jpg",
+        "platform": "Netflix",
+        "releaseDate": "24 Dec 2026",
+        "releaseDateIso": "2026-12-24",
+        "releaseStatus": "Releases This Week",
+        "director": "Vishnu Revikumar",
+        "cast": "Kunchacko Boban, Suraj Venjaramoodu, Jagadish, Hakkim Shajahan, Suhasini Maniratnam, Vinay Forrt",
+        "genre": "Thriller, Crime, Mystery",
+        "description": "Madhu, a school bus driver in Kochi, whose peaceful life takes an unexpected turn when the Kerala Police reopen a 23-year-old cold case involving a missing girl.",
+        "source": "TMDB, The Week",
+        "verified": true
+      },
       {
         "title": "Bachelor Party D'eux",
         "detailUrl": "https://www.themoviedb.org/movie/1533928",
@@ -38,26 +54,10 @@
         "verified": true
       },
       {
-        "title": "Hail Mary",
-        "detailUrl": "https://www.themoviedb.org/movie/1704200",
-        "category": "mollywood",
-        "poster": "https://image.tmdb.org/t/p/w342/3AwDx1ltLo7ueIe625XyfBeVuu1.jpg",
-        "platform": "TBA",
-        "releaseDate": "24 Dec 2026",
-        "releaseDateIso": "2026-12-24",
-        "releaseStatus": "Releases This Week",
-        "director": "Vishnu Revikumar",
-        "cast": "Kunchacko Boban, Suraj Venjaramoodu, Jagadish, Hakkim Shajahan, Suhasini Maniratnam, Vinay Forrt",
-        "genre": "Thriller, Crime, Mystery",
-        "description": "Madhu, a school bus driver in Kochi, whose peaceful life takes an unexpected turn when the Kerala Police reopen a 23-year-old cold case involving a missing girl.",
-        "source": "TMDB, The Week",
-        "verified": true
-      },
-      {
         "title": "Udumbanchola Vision",
         "detailUrl": "https://www.themoviedb.org/movie/1244547",
         "category": "mollywood",
-        "poster": "https://image.tmdb.org/t/p/w342/cilIUbqAJUWOGeohLUChxLSAlG6.jpg",
+        "poster": "https://image.tmdb.org/t/p/w342/il0Dcehjz3cjBRwqlGW34RcgFto.jpg",
         "platform": "TBA",
         "releaseDate": "24 Dec 2026",
         "releaseDateIso": "2026-12-24",
@@ -71,7 +71,7 @@
       },
       {
         "title": "Melcow Pondicherry is",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi4wFBVV95cUxPWUJGTjR6Tm5nLXZUX2pBR3lPWmZSZHNXOHdmdWdGOUNTUmFvbDQzbWFLa2ptNnBIMmdNVHRNRFFkTjhkVklTaGpTemZjNGljSkNEZkt1RlpkeWY3Vm5DQTVMUFowaWswZzBBUWpOWkxrTHZzUUZRSXFNNkVBRngtNEV6aU1ldzhoMnFfNUxIQWdfenR1THhyaDZHb1I5S2dxSk1nYTg0SFFMY3BfR1V3Y3lkOG11M3gzRllDbHY4dHdTTmNUdHFHSHJaTUJhRWRhYnpIckFpVG52S093NEhmeHpVaw?oc=5",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi5AFBVV95cUxQQW1Pc3RJQk5feWZCWjZDX0hpYzBBQm93R2xpemdfWHFRLTY1eUZwakRPYk9ENDV2WjYwbERGRlRNTnh1anVuTjdZa3hMNllXd0NldE9PM2Y1TUhuXzUzSEVMSTdpT2kyd1RJOWU3c0NELUVpS2NjaGFraW14d1lfSXdXRjNGT0hNNzlvekpOU1U3SDdHQVBxOUEzODA1cWhvQzJFR1FvSkN4TmpwN051ZDMyaENYSkZiZEJzQ2xMdGtuUk5ILWxRVXU1UEktX0VtVUpKYU9oRDZONG5qZFN0RDRtdkE?oc=5",
         "category": "mollywood",
         "poster": "",
         "platform": "JioHotstar",
@@ -83,6 +83,22 @@
         "genre": "Horror, Comedy",
         "description": "Melcow Pondicherry is now streaming on JioHotstar in Malayalam, Tamil, Hindi, Telugu and Kannada. Arjun Ashokan #MelcowPondicherry #ArjunAshokan #Horror #Comedy #JioHotstar Facebook",
         "source": "Facebook",
+        "verified": false
+      },
+      {
+        "title": "Watch Melcow Pondicherry",
+        "detailUrl": "https://news.google.com/rss/articles/CBMiVkFVX3lxTFBVdE9uV1FiaExqQlZBMEhoOE9nMkJ6eHEyM3JlcVpaQVVQblVTXzRyNFpHd215dkNOSjJOb0U1M25SMDl2VXlrZk9xVTNxenIzSzUwMHpR?oc=5",
+        "category": "mollywood",
+        "poster": "",
+        "platform": "JioHotstar",
+        "releaseDate": "21 Dec 2026",
+        "releaseDateIso": "2026-12-21",
+        "releaseStatus": "Streaming Now",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "Horror, Comedy",
+        "description": "Watch Melcow Pondicherry, now streaming on JioHotstar! ❤️ Available in Malayalam, Tamil, Hindi, Telugu and Kannada. @arjun_ashokan @balu__varghese @althaf.c.salim @imarungopy @nikhilmohan_7...",
+        "source": "Instagram",
         "verified": false
       },
       {
@@ -230,22 +246,6 @@
         "verified": false
       },
       {
-        "title": "Anali",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi7AFBVV95cUxQZFVwc3BtdWFaWmFCVDA5RU1RM0tKV1o5aWRqVGp4dy1DNF94VnhJYnhwWWxKMnp4VnJGcU5Dc081dTdiU3NKbjlvd2pZNmRYWXViVWRUdi1SZ1A2MHMyeFBuSmlncnFzUGEzcXhBTWJ1QnJaOWZsNUxvYk91MmpjR2doY3JPejlXX2lORnpFbjhYbERQM1RlLWItZ0ZIU3REYUFuaUo0SFR6cGNDRHdmdDBVOGY5eUdxd0ZFTE5TRHE3Y2pvTHBHTnQ5YXMzNVdDNjJZSFNZMUUtUkZhTmFLdjVXOHNVeXlocm1rVtIB8gFBVV95cUxQQ2xIaDBPN0Nld1dFREd1dzBFYTVNbWhaaU9EdVdlWHNjSVFkQ2NRT0tvVHFGd3F6R21SYlpEZXdZS1dtLW9jN2dkbWRZZjRndXdiUHMyZlEyR1FveDlUNEp6MVUwcWMzR0lpdDE3Y1BFMkNMdG5vamxBQlN3Qi1mSDRnSDN6cnVEX1I1R21hRmZ2T0R3UU1nd2FrUFFaTzBQTDA2VUJmQ1BDRWxJcTg4Sm9qMTJBT3NLRndKOFdtQkdUSXZoTUVDOHN4Ukl0dVZrdzlPdWxoeWw1eEJDbVJ3dzM2VWdSTE9sQkkyaEdKc09qQQ?oc=5",
-        "category": "mollywood",
-        "poster": "",
-        "platform": "JioHotstar",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "TBA",
-        "description": "Anali OTT Release: JioHotstar Malayalam Series Based On Koodathayi Murders Gets Kerala HC Nod Mathrubhumi English",
-        "source": "Mathrubhumi English",
-        "verified": false
-      },
-      {
         "title": "Ramayana",
         "detailUrl": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxOYld6TTdwUlZIXzhVb2MxY3FMUXROMmQ0dnZMVE9yQjlkR3pMS2N1VmN4LWFucHFYUnQ5ekJRSnB1a2w0M2RHMXVKMFYzTzJwaHd5MlRvZmduOEJHVGdIRUpBOUh4WUdWSk1NWGluUGVraGh3dXpqS3ZIMWJOZUFHQ2M2bU1vMUNKb3Y3MFQwQXR2TW1JNG1vUkRXNGFQckRCSXZac3ZFWjdvMkc1YWhkRTlfSGgtaXZVSXRmWjFsNFIyaGJxdzVld3pIbU43b1U1VHJHTi1tMk8?oc=5",
         "category": "mollywood",
@@ -278,6 +278,22 @@
         "verified": false
       },
       {
+        "title": "King",
+        "detailUrl": "https://news.google.com/rss/articles/CBMipwJBVV95cUxQUWFpLUplZzUyemhpOGFqMS1hQmJjX3hlYnhhSGpPQy05bExkS25pZFpsUnRZTnJ5UzJjd1AzU2M3UlVwbmhnYlJURFB3VWFndjZiNFl6THJGV3Q0a3dFODdLa3ZUbU9DZ21kaHBzbUcxYkhGNUZ3ZmJMMWlhWHRmWGl6VUh5NDQybWZqQ2FuUUU5eGd2X1k3TW5odi1KdjJNOWxDOUZyc3NoWnAxN1FsekRCWTQ2b2o3Mlp2Nk1aMkRlbWRiLURDejYwN1NuSU1abW5SN3JOQ0hnLWdOa3E4b21SRmNjYjdURUR1NXYtS0tncExLa3h6T0kzRzJ2VldYenM5djNURzFMbzJpZDU1RmF0NW95cW1PY1NXeXJhRkVaSFpCVWRz0gGsAkFVX3lxTFB4cEhvSDhTdUN0Z2ltbXpfOG5VZTJfLV9kZUVzRkxHWGNzMDF2TF9Nb2NUdG5PaVdGU2swSnNpa2ZQRlF1N01hUnB4VURFNjVqcl9DeU1vWl9rYUtqS1NiYUYtcWVHTEl2R1Y3VGhwSXZfcmstVEVFUXV2akljNkxlUDdfd3dtRGpWbUZJaEtKempUQnhKdE1QTVJTSTU4M3dYY0RzNGRMR3N3bE5hUDV6ZzVScUJMY2swSkNIMUJ5aUk1M3J5aDJKNzFUMlpTLWh4V1FueHVOUEJ5OUNfSWptSDFjY1hBMVRXQjY5X2ZFdTd0amsxaXloQzRsU3MtbnB5OFY3c3M3My00VkZ0NVpHYWdWMmJhc3hzTWxHd0VfeERWbmVuNk5aYWFSZQ?oc=5",
+        "category": "mollywood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "Action, Thriller",
+        "description": "King OTT release and platform details: Where to watch Shah Rukh Khan, Suhana Khan's action-thriller online The Economic Times",
+        "source": "The Economic Times",
+        "verified": false
+      },
+      {
         "title": "9 new shows",
         "detailUrl": "https://news.google.com/rss/articles/CBMimgJBVV95cUxPSUt2V2lVRjVDNGRBakdxZzZjbDlEc3BNbG1yeEViVXB2UkJObDFvU2ZPVGd1djNHeENSN002ckgtdmRDNURFV0pSdWk3TElnREIxUW45ZFlkU3lxMmFwTm1ZTGpuWFhER2RBWDgyUzRRUVRpVTZ0Y1pDUXRCajVJNmlUOWkwd09QSTJ0cHpOMFdsY3RyaHNIZVJVN09nSHFRNzd1SWtoemRicHVpTDM0V2ZhYVFRQjc4bFRuQl9odFU2TTFLODVHSDNYMUFIWXkwaVV0ekN1bEE3OWVGby1FQW5ESGJoM0JiTnAyRDNtaXZGR3BLTE9XS2RqXy1GQ0R6c3RhaDl5aXNoOVpNWEFuM3BYb2lkRmpkLVHSAZ8CQVVfeXFMTXNBYUZFbHRlMlZycWRQcG1HNnZPeV9CNURBSm1FcWpiLTdGblRvQXpkcGY2dzFxeGExb2RYOXRDeUQ1bVpYNGxqWm95QkxWbkhlQ2dxbXg2Q0lhcnhwSldoc092YXJtRzgyLUtIT3hfVjlDVEwzS3A4emxVdjVaOWNHWmJPSFd0d3lONklNcnFxRXBHa2JOSzgyMm15b2VWWnhFdkNMVDd4QnFLbTFVTGYtbjFHS3BGMDV5OTJ6c1ZSRWpuNWhkdWxKekFoTndqZXlGLVdrWlJ2eElDbVBoMHdzRWpodUwtR09FZ08zMHNLVGhYYWlrenhCcE5kS0R5Y1VVZnlQOEFaQy04MFlfb1VVVzVHLXdxSjBJNEVRTzQ?oc=5",
         "category": "mollywood",
@@ -294,24 +310,8 @@
         "verified": false
       },
       {
-        "title": "Aakasamlo Oka Tara",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi2AJBVV95cUxQRFN3SWN3TnZtcFpONTlGaDhiMi1DMjNPSWpoOXJEY2p0Z0Faci1Nak9QQ05xZVFIT1UwVzV4MFR6X1R3VVZ5eVZmTTY2NnMxeGhiS3NqbW1pZTFMMUFKUE9CXzNlNkhaR1d0TDkwaTctU1hvZ2tJRGFodUJTaGsybE5xcWM3RTNOSF9CMkhPcXctTFkzZ0hCV3NINDVLaUFWNWlDQXJvNzROSkRfYk5zUFpkb2ZpOTc3OEUzclBwaFZxVUFFclJzbWFlNU9mNllGY203N2g1dXdNT0pJcDR5dVVLTEl5LWctcXNDbXhpZ2NCcHZ2aGlfNEVFTjRwZEFkbWtlVEJsdURNQ0JaakZTOU9HdFR4T2wyUU5YZy1HdUtoSV9DLUxFallvQWZRdkNnZGJEcFNfWEJfcDNKR3ZIVDFBUFFXUVZ3WjhsdjZka0d1a202NVF6adIB3gJBVV95cUxPampzSzFPLU9LTHllTnBkbmFtMWM2dGlvVDNKSGNBc2hnRUFPaTFnTUVVdFh6ZzkzT3hscUNlNy0ydFlodFFNajg2X2dNWkxYbGpwaDZkN1lCbG5XcldUcWFra2pSd2ozN0JRMGN2dWtZRnM5a1pSc0Mwa25ZamFpdnpTeWUyYzlvN3JhSWxLQm5tLUN1QkdJTjByVHQtalRhNTFLNW1NVk5NdGhGSERxUWszQU1iM25YN29vcHF0elJfMTNIaTlxa0pDMDV2REs4cWowcGpkMEtqeDN6RTctWWJoR0Q3N3pFNjFxUlNyc0IwUi1XWTlWVTRBSUtpVTN3RGdvQ29oVmZ1aUlydEgxOXEtaFVOVHlaYXhJb3MtMlhXQjRORlNpLWFyTG1yNkVCUU9BZl9fUWI5YlV2MjBDMVJGd2hrQldqYUxtSU9FS1dlZW9EOE5HNDhjSDBpdw?oc=5",
-        "category": "mollywood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "TBA",
-        "description": "'Aakasamlo Oka Tara' OTT release date: Here's when and where to stream Dulquer Salmaan and Satvika Veerav The Times of India",
-        "source": "The Times of India",
-        "verified": false
-      },
-      {
         "title": "Aakasamlo Oka Tara to Hail Mary",
-        "detailUrl": "https://economictimes.indiatimes.com/entertainment/ott/christmas-week-south-indian-ott-releases-aakasamlo-oka-tara-to-hail-mary-new-malayalam-tamil-kannada-and-telugu-movies-and-series-to-watch-on-netflix-jiohotstar-zee5-and-more/articleshow/136910063.cms",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi6wJBVV95cUxPX0FEOTVwazViUHMtbTQzN0c3a09hLXNIdWh1cE9IWlNYclpzd2tWdG95M3NYSEJRdEFFdXRMY0MwR190Q0FlSG92Tlp0ekVsS1lLVjZlV054bHpCME80c1M4QUdsWUpuRFN1QXZOTGM5eHBFcGhXckNNcFZFenJkc2xaTmxmQTNqNDhUZWlmWG5UYzBncG9pTG05Z1QtdE5ReDdrX0lXeHhET2hyb3lfVEpFcUlZWHhzZm1UVmFDR0xVRnBVOXFnV0UtQ0dHRUFWOS16X2JvNVQyblRUNEdwR3F4dEFDV3dtNnJ3STM5bF9takkyZnJjMjRZQVZxQzhOSERyTXNEM1pqaGRhbkFiUUpzNW90Y0V3NVpHRVdqdHNXRHNjRWF2SGJTZVdsbFd1cXlMWFV2ZGJXMU11MDVaclJyaEVBSXpYemQ5dnphSGxvWkY5aDhpazdPYTRoV0JRbWRwbklRMjZsX0HSAfACQVVfeXFMTm41Q2t6S2w3Rm9ydkx4WU9lZ1JvVlVSSXNBRWF5Q3Q1QnJqaE51Z2FqRy1BeHA2Xzlta2NVdkFETXdUQkYwYjRHZjg5R2lzMmppWE91UjRYNUg1dGJKamJfQ2tXZmpIMkxGVHJQeEhIU3drZ0NvZGh2cXczXzVXV2doUDRvMFdUS3JyVE1ubzZ2OV9DZmc3N0FVaFVkWWh3V1hhVUlRNXRzalNjZmpSb2J5clJhNU02MjNZSTVuWnB6UmJvMGxFZFpvRXVOdnBLS05XMTFPTTc1UXdtcGltVU81eU1ad2Zmcjd0Y2JNLXVhQ090Q3NsZ3Zpc1hpdWg4aHNxWi1TMVZxQ3Y4WXZISFFrSWFVcjV3N2lYWGRqRTZPUktBS2hWVmpIZzlrcUhVYzliVE5yel9YM2xIZEt4aHJ5RzYzdlktTllielNSNVkzcnAyeXlNM2tHLWdwb2VuZ014Vm9XUkFkMUVJaFZZcVc?oc=5",
         "category": "mollywood",
         "poster": "",
         "platform": "TBA",
@@ -536,6 +536,38 @@
         "verified": true
       },
       {
+        "title": "Naga Chaitanya's supernatural thriller Vrushakarma gets",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi9gFBVV95cUxOd0NXZVZQb1Z2TkpuT2Izck5qRGpDUEtqc3BTc3VWSEp4N0piTjRTcVloamxXVmotMTNBOHpmVWZqd3JLdU5lYm5HdE9xNklHVFkxM3VnZ3RVX1lwVlpXQ0llc0NvQTluWGkzVi1oTENTSUtxZm5VQUNJa2gtc092UTROSmxFZnBSbEZGT0IxU2hYZnRRbUFnZEw4RmRLMGozdFUtc3NSWlQ4czVnTldhMldlaEJJaEpPcjRJblBUbmlsQlFRMU54U01Wb2ZEVlJIOUdrM0N1VThWVzUzbUFQbldWdUxzaTdsX2xSU29SdDJtdS00b0HSAfsBQVVfeXFMT29oUmpkMDZSMmg5bnZ3Zk1majhIZFhZN3VleUt2YzBrQ1BHallfWXZaTXJoVjV3dmNCVE1NcWVlNm5FVC1GaldseXR1bHBpS3dZWlpjcldpa2xmZFB4dTNUZ1gwS3FrZEE0NHBpRDlaVUVOekE0bjhXTXJjdUVwZ0FndEwxX0pZQUFnYkFoSmVxQTcxV2RyUENCNzQ2U2RibGVSV0tCeVpqdTdPcFhta3NEMGpUVXM5dGNMM3JJdjRjLVl4NlhGaEQzNWRIcnNQcmZIQWpFUlU3RVI0QXhKeXFhMFVPdWJsQ0ExMmt1TFF1YzFNTnNYNzQxeDQ?oc=5",
+        "category": "kollywood",
+        "poster": "",
+        "platform": "ZEE5",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "Thriller",
+        "description": "Naga Chaitanya's supernatural thriller Vrushakarma gets OTT release date; film to stream on ZEE5 Mathrubhumi English",
+        "source": "Mathrubhumi English",
+        "verified": false
+      },
+      {
+        "title": "Udta Teer",
+        "detailUrl": "https://news.google.com/rss/articles/CBMimgFBVV95cUxQYkNELW5PWWttbHJuTmV4MUZXaXgtVHJMWG54MXNLZ0daTzIwaUsxZjg1TzdJSElJMDByQ0tzWlFBRHJsRVZ1anVrUGxSZ2JUTVVCU2Y3TXlNZTB6THRVTEFJRVhCVXNZbmd3Nk9MY000cHpMcy1paUlzcVNMVjlONnpHTTYxVFcyRTBzM0ZhYXdEeWFjdm5LX2ZR0gGcAUFVX3lxTE1sZVdaR3kybnoyNTYtR1dHU0V3dVduSTZ6WWJwSWdsRUVnWWxoS3pGUGhXTGdSb3Q2SE1lXzV2aHpjSEFxM2puaWh2NXJhYXhBSE9TTGxHWFdUUExkM2VxeUpLWktXMXQ0MDZUQ1NFdWdmeWtQVTI2MGNLVVMyNmRIdjd5SHZwSzFhZkNpU2k1T1N5NzhpMlg2Tnk0SQ?oc=5",
+        "category": "kollywood",
+        "poster": "",
+        "platform": "Netflix",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "Comedy",
+        "description": "Udta Teer OTT release: Ayushmann Khurrana and Sara Ali Khan's spy comedy arrives on Netflix after collecting ₹50 crore | Bollywood Hindustan Times",
+        "source": "Rediff.com",
+        "verified": false
+      },
+      {
         "title": "Ramayana",
         "detailUrl": "https://news.google.com/rss/articles/CBMimgFBVV95cUxQYkNELW5PWWttbHJuTmV4MUZXaXgtVHJMWG54MXNLZ0daTzIwaUsxZjg1TzdJSElJMDByQ0tzWlFBRHJsRVZ1anVrUGxSZ2JUTVVCU2Y3TXlNZTB6THRVTEFJRVhCVXNZbmd3Nk9MY000cHpMcy1paUlzcVNMVjlONnpHTTYxVFcyRTBzM0ZhYXdEeWFjdm5LX2ZR0gGcAUFVX3lxTE1sZVdaR3kybnoyNTYtR1dHU0V3dVduSTZ6WWJwSWdsRUVnWWxoS3pGUGhXTGdSb3Q2SE1lXzV2aHpjSEFxM2puaWh2NXJhYXhBSE9TTGxHWFdUUExkM2VxeUpLWktXMXQ0MDZUQ1NFdWdmeWtQVTI2MGNLVVMyNmRIdjd5SHZwSzFhZkNpU2k1T1N5NzhpMlg2Tnk0SQ?oc=5",
         "category": "kollywood",
@@ -549,22 +581,6 @@
         "genre": "TBA",
         "description": "Ramayana OTT Release: Extended Version Is Now Streaming On JioHotstar, Is It Free To Watch? News18",
         "source": "Rediff.com",
-        "verified": false
-      },
-      {
-        "title": "Haiwaan",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi9wFBVV95cUxPMDBnUHJ1dVpKeTBWbHlSLVRFNm9paU5BTXBieXYzVmNGeGgxMUpoUXpyNkRnYTdKOEkxRDZMU0JySlctQ0Y5bWs0M0FadTJKMVREYVN0RjlEYzNKUDZON2M1LW0ycHdMbGpsMmgtWHdSbG1IYmJKdGtyeW9STEQzc1JtckhnQjJQMVQ5SFpsVEVXZkNsd2QwOWJBZzdFbGh3dmFmd2ZKUWdRVTJZX1NaUHlPdnJxUmtETGRZMi1TTFlKNnI4WmNMaW5VSkZwZWQ3VUNEZ3c4X0VZb3AwN09McGhsbzJzSGNHeFhwT19xS0dISVFDdUxr?oc=5",
-        "category": "kollywood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "Thriller",
-        "description": "Haiwaan OTT release date: When and where to watch Akshay Kumar and Saif Ali Khan's film online The Economic Times",
-        "source": "Deccan Herald",
         "verified": false
       },
       {
@@ -601,7 +617,7 @@
       },
       {
         "title": "Aakasamlo Oka Tara to Hail Mary",
-        "detailUrl": "https://economictimes.indiatimes.com/entertainment/ott/south-indian-ott-releases-this-christmas-week-aakasamlo-oka-tara-to-hail-mary-new-malayalam-tamil-kannada-and-telugu-movies-and-series-to-watch-on-netflix-jiohotstar-zee5-and-more/articleshow/136910063.cms",
+        "detailUrl": "https://economictimes.indiatimes.com/entertainment/ott/christmas-week-south-indian-ott-releases-aakasamlo-oka-tara-to-hail-mary-new-malayalam-tamil-kannada-and-telugu-movies-and-series-to-watch-on-netflix-jiohotstar-zee5-and-more/articleshow/136910063.cms",
         "category": "kollywood",
         "poster": "",
         "platform": "TBA",
@@ -630,22 +646,6 @@
         "description": "OTT release update for this week.",
         "source": "News18",
         "verified": false
-      },
-      {
-        "title": "Call Me Bae 2",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxOYld6TTdwUlZIXzhVb2MxY3FMUXROMmQ0dnZMVE9yQjlkR3pMS2N1VmN4LWFucHFYUnQ5ekJRSnB1a2w0M2RHMXVKMFYzTzJwaHd5MlRvZmduOEJHVGdIRUpBOUh4WUdWSk1NWGluUGVraGh3dXpqS3ZIMWJOZUFHQ2M2bU1vMUNKb3Y3MFQwQXR2TW1JNG1vUkRXNGFQckRCSXZac3ZFWjdvMkc1YWhkRTlfSGgtaXZVSXRmWjFsNFIyaGJxdzVld3pIbU43b1U1VHJHTi1tMk8?oc=5",
-        "category": "kollywood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "TBA",
-        "description": "OTT release update for this week.",
-        "source": "Mashable India",
-        "verified": false
       }
     ],
     "bollywood": [
@@ -662,7 +662,7 @@
         "cast": "Imran Khan, Bhumi Pednekar, Gurfateh Pirzada, Cyrus Sahukar, Preeti Mamgain, Gauahar Khan",
         "genre": "Comedy, Romance",
         "description": "Former cricket star Raghav Dhawan scrambles to reclaim his life and estranged wife, only to find her dating the captain of the team he coaches.",
-        "source": "TMDB, Koimoi",
+        "source": "TMDB, Deccan Herald",
         "verified": true
       },
       {
@@ -938,6 +938,22 @@
         "verified": true
       },
       {
+        "title": "King",
+        "detailUrl": "https://www.themoviedb.org/movie/1145110",
+        "category": "bollywood",
+        "poster": "https://image.tmdb.org/t/p/w342/mCeqj456ZX9ylpdgOfUAdffF8xM.jpg",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "Siddharth Anand",
+        "cast": "Shah Rukh Khan, Suhana Khan, Deepika Padukone, Abhishek Bachchan, Rani Mukerji, Anil Kapoor",
+        "genre": "Action, Thriller",
+        "description": "Mentor and disciple embark on a perilous journey, pushing their survival skills to the limit against overwhelming odds and unforgiving environments.",
+        "source": "TMDB, The Economic Times",
+        "verified": true
+      },
+      {
         "title": "Vrushakarma",
         "detailUrl": "https://www.themoviedb.org/movie/1395627",
         "category": "bollywood",
@@ -952,22 +968,6 @@
         "description": "In a desperate quest to decode ancient cave carvings, a treasure hunter hungry for untold riches, an obsessed archaeologist, and a devoted history student race against time to unravel a prophecy...",
         "source": "TMDB, Koimoi",
         "verified": true
-      },
-      {
-        "title": "Ramayana",
-        "detailUrl": "https://news.google.com/rss/articles/CBMimgFBVV95cUxQYkNELW5PWWttbHJuTmV4MUZXaXgtVHJMWG54MXNLZ0daTzIwaUsxZjg1TzdJSElJMDByQ0tzWlFBRHJsRVZ1anVrUGxSZ2JUTVVCU2Y3TXlNZTB6THRVTEFJRVhCVXNZbmd3Nk9MY000cHpMcy1paUlzcVNMVjlONnpHTTYxVFcyRTBzM0ZhYXdEeWFjdm5LX2ZR0gGcAUFVX3lxTE1sZVdaR3kybnoyNTYtR1dHU0V3dVduSTZ6WWJwSWdsRUVnWWxoS3pGUGhXTGdSb3Q2SE1lXzV2aHpjSEFxM2puaWh2NXJhYXhBSE9TTGxHWFdUUExkM2VxeUpLWktXMXQ0MDZUQ1NFdWdmeWtQVTI2MGNLVVMyNmRIdjd5SHZwSzFhZkNpU2k1T1N5NzhpMlg2Tnk0SQ?oc=5",
-        "category": "bollywood",
-        "poster": "",
-        "platform": "JioHotstar",
-        "releaseDate": "17 Dec 2026",
-        "releaseDateIso": "2026-12-17",
-        "releaseStatus": "Now Streaming",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "TBA",
-        "description": "Ramayana OTT Release: Where to Watch Online, Rental Price & Languages Tata Play Binge",
-        "source": "Rediff.com",
-        "verified": false
       }
     ],
     "tollywood": [
@@ -984,7 +984,7 @@
         "cast": "Dulquer Salmaan, Satvika Veeravalli, Shruti Haasan, Ruhani Sharma, Swasika, Murali Sharma",
         "genre": "Drama, Romance",
         "description": "A girl from a remote village dreams of becoming an astronaut and wishes to defy the odds and doubts from those around her.",
-        "source": "TMDB, Moneycontrol.com",
+        "source": "TMDB, The Economic Times",
         "verified": true
       },
       {
@@ -1007,7 +1007,7 @@
         "title": "Bhogi",
         "detailUrl": "https://www.themoviedb.org/movie/1450342",
         "category": "tollywood",
-        "poster": "https://image.tmdb.org/t/p/w342/iZohKbCpE79UcpfaieWzyk5Uu08.jpg",
+        "poster": "https://image.tmdb.org/t/p/w342/vxmMTSkoXSYlBWa7I43APetlnbX.jpg",
         "platform": "Amazon Prime Video",
         "releaseDate": "10 Dec 2026",
         "releaseDateIso": "2026-12-10",
@@ -1212,6 +1212,54 @@
         "verified": true
       },
       {
+        "title": "Naga Chaitanya's supernatural thriller Vrushakarma gets",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi9gFBVV95cUxOd0NXZVZQb1Z2TkpuT2Izck5qRGpDUEtqc3BTc3VWSEp4N0piTjRTcVloamxXVmotMTNBOHpmVWZqd3JLdU5lYm5HdE9xNklHVFkxM3VnZ3RVX1lwVlpXQ0llc0NvQTluWGkzVi1oTENTSUtxZm5VQUNJa2gtc092UTROSmxFZnBSbEZGT0IxU2hYZnRRbUFnZEw4RmRLMGozdFUtc3NSWlQ4czVnTldhMldlaEJJaEpPcjRJblBUbmlsQlFRMU54U01Wb2ZEVlJIOUdrM0N1VThWVzUzbUFQbldWdUxzaTdsX2xSU29SdDJtdS00b0HSAfsBQVVfeXFMT29oUmpkMDZSMmg5bnZ3Zk1majhIZFhZN3VleUt2YzBrQ1BHallfWXZaTXJoVjV3dmNCVE1NcWVlNm5FVC1GaldseXR1bHBpS3dZWlpjcldpa2xmZFB4dTNUZ1gwS3FrZEE0NHBpRDlaVUVOekE0bjhXTXJjdUVwZ0FndEwxX0pZQUFnYkFoSmVxQTcxV2RyUENCNzQ2U2RibGVSV0tCeVpqdTdPcFhta3NEMGpUVXM5dGNMM3JJdjRjLVl4NlhGaEQzNWRIcnNQcmZIQWpFUlU3RVI0QXhKeXFhMFVPdWJsQ0ExMmt1TFF1YzFNTnNYNzQxeDQ?oc=5",
+        "category": "tollywood",
+        "poster": "",
+        "platform": "ZEE5",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "Thriller",
+        "description": "Naga Chaitanya's supernatural thriller Vrushakarma gets OTT release date; film to stream on ZEE5 Mathrubhumi English",
+        "source": "Mathrubhumi English",
+        "verified": false
+      },
+      {
+        "title": "Udta Teer",
+        "detailUrl": "https://news.google.com/rss/articles/CBMimgFBVV95cUxQYkNELW5PWWttbHJuTmV4MUZXaXgtVHJMWG54MXNLZ0daTzIwaUsxZjg1TzdJSElJMDByQ0tzWlFBRHJsRVZ1anVrUGxSZ2JUTVVCU2Y3TXlNZTB6THRVTEFJRVhCVXNZbmd3Nk9MY000cHpMcy1paUlzcVNMVjlONnpHTTYxVFcyRTBzM0ZhYXdEeWFjdm5LX2ZR0gGcAUFVX3lxTE1sZVdaR3kybnoyNTYtR1dHU0V3dVduSTZ6WWJwSWdsRUVnWWxoS3pGUGhXTGdSb3Q2SE1lXzV2aHpjSEFxM2puaWh2NXJhYXhBSE9TTGxHWFdUUExkM2VxeUpLWktXMXQ0MDZUQ1NFdWdmeWtQVTI2MGNLVVMyNmRIdjd5SHZwSzFhZkNpU2k1T1N5NzhpMlg2Tnk0SQ?oc=5",
+        "category": "tollywood",
+        "poster": "",
+        "platform": "Netflix",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "Comedy",
+        "description": "Udta Teer OTT release: Ayushmann Khurrana and Sara Ali Khan's spy comedy arrives on Netflix after collecting ₹50 crore | Bollywood Hindustan Times",
+        "source": "Rediff.com",
+        "verified": false
+      },
+      {
+        "title": "Naga Chaitanya’s Vrushakarma",
+        "detailUrl": "https://www.pinkvilla.com/entertainment/south/6-tamil-telugu-ott-releases-to-watch-this-week-naga-chaitanyas-vrushakarma-vishaka-to-aakasamlo-oka-tara-1407091",
+        "category": "tollywood",
+        "poster": "",
+        "platform": "ZEE5",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "Naga Chaitanya's Vrushakarma to stream on Zee5 from Christmas, just 21 days after theatrical release | Hindustan Times Hindustan Times",
+        "source": "Pinkvilla",
+        "verified": false
+      },
+      {
         "title": "Ramayana",
         "detailUrl": "https://news.google.com/rss/articles/CBMimgFBVV95cUxQYkNELW5PWWttbHJuTmV4MUZXaXgtVHJMWG54MXNLZ0daTzIwaUsxZjg1TzdJSElJMDByQ0tzWlFBRHJsRVZ1anVrUGxSZ2JUTVVCU2Y3TXlNZTB6THRVTEFJRVhCVXNZbmd3Nk9MY000cHpMcy1paUlzcVNMVjlONnpHTTYxVFcyRTBzM0ZhYXdEeWFjdm5LX2ZR0gGcAUFVX3lxTE1sZVdaR3kybnoyNTYtR1dHU0V3dVduSTZ6WWJwSWdsRUVnWWxoS3pGUGhXTGdSb3Q2SE1lXzV2aHpjSEFxM2puaWh2NXJhYXhBSE9TTGxHWFdUUExkM2VxeUpLWktXMXQ0MDZUQ1NFdWdmeWtQVTI2MGNLVVMyNmRIdjd5SHZwSzFhZkNpU2k1T1N5NzhpMlg2Tnk0SQ?oc=5",
         "category": "tollywood",
@@ -1228,8 +1276,8 @@
         "verified": false
       },
       {
-        "title": "24 New",
-        "detailUrl": "https://news.google.com/rss/articles/CBMiVkFVX3lxTE14UHVIMWJnRWZhUmxOclZhTHdQNTBCQWN3dXRXQjVtM0MwTzBySW83QTE3RUxQYTdXcVIweWtxcVB6OEtKNDh0aXk1S3R0NTVBcVpLcTVR?oc=5",
+        "title": "King",
+        "detailUrl": "https://news.google.com/rss/articles/CBMipwJBVV95cUxQUWFpLUplZzUyemhpOGFqMS1hQmJjX3hlYnhhSGpPQy05bExkS25pZFpsUnRZTnJ5UzJjd1AzU2M3UlVwbmhnYlJURFB3VWFndjZiNFl6THJGV3Q0a3dFODdLa3ZUbU9DZ21kaHBzbUcxYkhGNUZ3ZmJMMWlhWHRmWGl6VUh5NDQybWZqQ2FuUUU5eGd2X1k3TW5odi1KdjJNOWxDOUZyc3NoWnAxN1FsekRCWTQ2b2o3Mlp2Nk1aMkRlbWRiLURDejYwN1NuSU1abW5SN3JOQ0hnLWdOa3E4b21SRmNjYjdURUR1NXYtS0tncExLa3h6T0kzRzJ2VldYenM5djNURzFMbzJpZDU1RmF0NW95cW1PY1NXeXJhRkVaSFpCVWRz0gGsAkFVX3lxTFB4cEhvSDhTdUN0Z2ltbXpfOG5VZTJfLV9kZUVzRkxHWGNzMDF2TF9Nb2NUdG5PaVdGU2swSnNpa2ZQRlF1N01hUnB4VURFNjVqcl9DeU1vWl9rYUtqS1NiYUYtcWVHTEl2R1Y3VGhwSXZfcmstVEVFUXV2akljNkxlUDdfd3dtRGpWbUZJaEtKempUQnhKdE1QTVJTSTU4M3dYY0RzNGRMR3N3bE5hUDV6ZzVScUJMY2swSkNIMUJ5aUk1M3J5aDJKNzFUMlpTLWh4V1FueHVOUEJ5OUNfSWptSDFjY1hBMVRXQjY5X2ZFdTd0amsxaXloQzRsU3MtbnB5OFY3c3M3My00VkZ0NVpHYWdWMmJhc3hzTWxHd0VfeERWbmVuNk5aYWFSZQ?oc=5",
         "category": "tollywood",
         "poster": "",
         "platform": "TBA",
@@ -1238,56 +1286,8 @@
         "releaseStatus": "This Week",
         "director": "TBA",
         "cast": "TBA",
-        "genre": "Thriller",
-        "description": "24 New OTT Release Movies Telugu: New OTT Telugu Movies 2026: OTT Thriller Movies: OTT Movies Telugu YouTube",
-        "source": "YouTube",
-        "verified": false
-      },
-      {
-        "title": "Haiwaan",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi9wFBVV95cUxPMDBnUHJ1dVpKeTBWbHlSLVRFNm9paU5BTXBieXYzVmNGeGgxMUpoUXpyNkRnYTdKOEkxRDZMU0JySlctQ0Y5bWs0M0FadTJKMVREYVN0RjlEYzNKUDZON2M1LW0ycHdMbGpsMmgtWHdSbG1IYmJKdGtyeW9STEQzc1JtckhnQjJQMVQ5SFpsVEVXZkNsd2QwOWJBZzdFbGh3dmFmd2ZKUWdRVTJZX1NaUHlPdnJxUmtETGRZMi1TTFlKNnI4WmNMaW5VSkZwZWQ3VUNEZ3c4X0VZb3AwN09McGhsbzJzSGNHeFhwT19xS0dISVFDdUxr?oc=5",
-        "category": "tollywood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "Thriller",
-        "description": "Haiwaan OTT release date: When and where to watch Akshay Kumar and Saif Ali Khan's film online The Economic Times",
-        "source": "Deccan Herald",
-        "verified": false
-      },
-      {
-        "title": "Kunchacko Boban’s Thriller Hail Mary Confirms Telugu",
-        "detailUrl": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPUWRvd1RDR2JrWDZxcWp0RDNlZTRlcE40ODdnbzJTYjVMS1NnYWtqUFlBZjBTMzZpdkJtYkNQNXlhVU1Ma3lXampVOFltd2ZsaExwUDFZaDFSdUtXWTVOdzFfS2xOdGllYVZGYmdUSjc1YUxOQ3gxUGI0X2NYU2ZDc1d5SkU3VU4tSEdJSjhjdlFaT0lhQ0x30gGfAUFVX3lxTE0wYWxfb25kU3NkOUxUTExBRVpUUDJoVmk1blM2T0tPV0JYUW5WZkYxemZQbWtWOW12MlY5UG9RckNtcWFxQUpnekV5Sjg1MVhiTWVsSGJfRFpCcHEyWW1sS3FteFZidk5RYVZUOHJVRW9OdmNoejhHbmE5c0JtaE1PRkVxTjBkN2gwaTg4LWFWZHFGZTMxZVRBeEcyQXlGOA?oc=5",
-        "category": "tollywood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "Thriller",
-        "description": "Kunchacko Boban’s Thriller Hail Mary Confirms Telugu OTT Streaming 123telugu.com",
-        "source": "123telugu.com",
-        "verified": false
-      },
-      {
-        "title": "9 new shows",
-        "detailUrl": "https://news.google.com/rss/articles/CBMimgJBVV95cUxPSUt2V2lVRjVDNGRBakdxZzZjbDlEc3BNbG1yeEViVXB2UkJObDFvU2ZPVGd1djNHeENSN002ckgtdmRDNURFV0pSdWk3TElnREIxUW45ZFlkU3lxMmFwTm1ZTGpuWFhER2RBWDgyUzRRUVRpVTZ0Y1pDUXRCajVJNmlUOWkwd09QSTJ0cHpOMFdsY3RyaHNIZVJVN09nSHFRNzd1SWtoemRicHVpTDM0V2ZhYVFRQjc4bFRuQl9odFU2TTFLODVHSDNYMUFIWXkwaVV0ekN1bEE3OWVGby1FQW5ESGJoM0JiTnAyRDNtaXZGR3BLTE9XS2RqXy1GQ0R6c3RhaDl5aXNoOVpNWEFuM3BYb2lkRmpkLVHSAZ8CQVVfeXFMTXNBYUZFbHRlMlZycWRQcG1HNnZPeV9CNURBSm1FcWpiLTdGblRvQXpkcGY2dzFxeGExb2RYOXRDeUQ1bVpYNGxqWm95QkxWbkhlQ2dxbXg2Q0lhcnhwSldoc092YXJtRzgyLUtIT3hfVjlDVEwzS3A4emxVdjVaOWNHWmJPSFd0d3lONklNcnFxRXBHa2JOSzgyMm15b2VWWnhFdkNMVDd4QnFLbTFVTGYtbjFHS3BGMDV5OTJ6c1ZSRWpuNWhkdWxKekFoTndqZXlGLVdrWlJ2eElDbVBoMHdzRWpodUwtR09FZ08zMHNLVGhYYWlrenhCcE5kS0R5Y1VVZnlQOEFaQy04MFlfb1VVVzVHLXdxSjBJNEVRTzQ?oc=5",
-        "category": "tollywood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "TBA",
-        "description": "OTT release update for this week.",
+        "genre": "Action, Thriller",
+        "description": "King OTT release and platform details: Where to watch Shah Rukh Khan, Suhana Khan's action-thriller online The Economic Times",
         "source": "The Economic Times",
         "verified": false
       }
@@ -1327,7 +1327,7 @@
       },
       {
         "title": "Vrushakarma",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi9gJBVV95cUxPSUpCTE9SVU4wc0dkMGZaa0dkMTE1QmxVa1RwZEFtTGFHcTBtRjVmQXRadXJ6UFVTeWpfdTBHMzRzV0lCeFBrTWVNVFktR1FqbEtsT21Ob1ZseFZiUzllRmFoTzdKek9vWmducjJIa1l5NWFhdlpTa1ZIZjM1TkZFOXJKS3c3eENMVy1zOTliZ2RCcUFMX0xMUkpiOXBvQUwxZlpKdGJiOTZGbURVOE9ycGYwMXJEemlvUFZ4S2drenRvRlVFSDdDdUF1cFF3V2RqN3FrR0Ryejhma3ZrdHJsZ1VqT3RBdDdXR1VwQTR1dDFtSE1EVjJjaFBSNDBSdkpMVndaTXNwcS1ieEtsVHBHZC10SkhuU3lRSWZXbVJPWUdLOXFab3JnQTNWZE5GcXlvUlNNNHdrRzR3VDR0N3FCWjR3OFF2QTV6Tlh1bEJKZEFVQVNVdGJJNGV3VmYwaWZWazdpTVpBQlhoRDJOTFRNaGZmMXkzZ9IB-wJBVV95cUxNd3YwRjljdVRJUWE0RWptUEo5RmdYeVoyS3FSY0VDMUtnZEcxT0dwTXVZOGxldTBuYzk5cGRHRjFEMEpPSUg1VUtKM0JPLUw5MmU4aUNjY2VXd2FCMzBUNnpLX291eldROW4zUGZqR3k0blBGN21Sb0dHU1ZreERPV2l1N3JRX010dm5MUy1SckQxaV9yWGtVdDBnd0ZVLUxsZ2ZGWGpHanY4U2doTnc5aGRtU1VaSjRHcHlIbE5EWUVPLXJpdHN5bHE1OHN6UHFJZmE0ejhLNTNzZ2pHNERhZTJRU05xRkJ3ZkhodDItMDVydS1TWFNZdUNJcmZfVTlZc3VockV5cG44d21oZkpQclBqVHRUTndfVkZEbWgwZ3VFSUYwZEUwOVNRenJ6c05NdXEyZDZkaWg2cE5VM1loa1ZtVk1HZUZkSTg4NlN0REtqRmdVclpBMm1iaXowckh5QmZHZndPaEhWTF8wX1gxRVhFeHJ1OUpsZ0pr?oc=5",
+        "detailUrl": "https://news.google.com/rss/articles/CBMiiwJBVV95cUxQelhmWlRSN2VPbnZxTTQyb3RrNUNHVXp6MDBlUUpBQ3VVdHd5RjJsam1VSTFoQTlreDl6UVRrM3pLM3AyQXRrR0VsS1FlYlh2VklwSFZzNnRJdXNFM0lKMnFIbkl4SVoxblFtbmstenZfYjR6d0ZDV2YwVDl6Y1pfbmxEc0M3Z3pnLU0tT281TnNWdVJ3eXhtM1dqWW9Bc0MwM1hMYUl5Mjd5NS1Bal96bF9iQVpEX3djMkxhR19lWTd6dEVGWXRZTUZkbnBhYzV5QUxFMTVGQXlNRXdUVmhwNkNwdE10VWZUTnNFOWdzS0ZRQzJaRG83WkpSTmdLT0xLR2N3YWU3WVB5X28?oc=5",
         "category": "sandalwood",
         "poster": "",
         "platform": "ZEE5",
@@ -1338,7 +1338,7 @@
         "cast": "TBA",
         "genre": "Thriller, Adventure",
         "description": "‘Vrushakarma’ OTT: Naga Chaitanya’s mythological adventure thriller joins Christmas OTT releases just day The Times of India",
-        "source": "The Times of India",
+        "source": "Koimoi",
         "verified": false
       },
       {
@@ -1401,13 +1401,13 @@
         "director": "TBA",
         "cast": "TBA",
         "genre": "TBA",
-        "description": "'Aakasamlo Oka Tara' OTT release date: Here's when and where to stream Dulquer Salmaan and Satvika Veerav The Times of India",
-        "source": "The Times of India",
+        "description": "OTT release update for this week.",
+        "source": "NDTV Profit",
         "verified": false
       },
       {
         "title": "Aakasamlo Oka Tara to Hail Mary",
-        "detailUrl": "https://economictimes.indiatimes.com/entertainment/ott/south-indian-ott-releases-this-christmas-week-aakasamlo-oka-tara-to-hail-mary-new-malayalam-tamil-kannada-and-telugu-movies-and-series-to-watch-on-netflix-jiohotstar-zee5-and-more/articleshow/136910063.cms",
+        "detailUrl": "https://economictimes.indiatimes.com/entertainment/ott/christmas-week-south-indian-ott-releases-aakasamlo-oka-tara-to-hail-mary-new-malayalam-tamil-kannada-and-telugu-movies-and-series-to-watch-on-netflix-jiohotstar-zee5-and-more/articleshow/136910063.cms",
         "category": "sandalwood",
         "poster": "",
         "platform": "TBA",
@@ -1454,6 +1454,22 @@
         "verified": false
       },
       {
+        "title": "Chiranjeevi's Megaverse",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi0AJBVV95cUxNTU9wNjdBUERiWUV6VGhlXzNfbXIySXplMEhuYWVtR1NlY2hnTHpJeFp6ZmdXN2lZNVBLQnBzZ2o1ZnNnMTdMeEhQUkp6SW1aVHIwZHB5Q3BTSVNxUnE1QklnLVAzSWlqeGlYc3VMNEIzRF9idG45ZjNoRHdNaks2VUE4a1VlaTEwQU1IZ1RrXzdZYnlYVnIyVEw0NzZvZkFqamlCa1paRDRWdHhVSkdsU0dVR2RreEJuYTk0c3dKR3VNazF6S3dTajJydEYxRWQ5ZFhIWV9iZEdieHVIU3ZLUG5KYnQ5ZlhSbnBudWp1MG50YWVuSkE2YUVLTC03ejJlRDBsc3ZhRzJnWU1iUUdJN1NJUk5sVWRZYTU5enVGVDYyQzBhUURzZkNlRzRESHpFUjFlemotZlFUcExlZFN6VDg2TnVlY19ka3E0N1lVODDSAdYCQVVfeXFMUDVzMVlLRHItTjlzWUZ2QzhlcV9RQXAtZzVpcGVsZEVxSzJTRHdjUkRkdktiMUc3R1BIcVFuaG5ZTzFLazlPeGpMOV9yZFBRam9weklFT0J3RndkSkNOZ01MbDU3X1dSaHNLVVdvZE5xb0EySTRhTzhPTTdNNlFCV0RDMXcyaWhSeWZjRXlLZUEyRHhtQ3h5dkViX0Q0S2t1S3dqRFI4Rkh2cnNFQ2dQMmNSZ1Z4enAtX1RhVllMcVkwRldCYWpja2s1V0RIQ1ZhRkxPTWZzSHRhd25LR0J6T2tSb3BaS0pQUkxfZlBGYlFRTm03WXdMZ1U5ZVJxUkZxRmlSRk8yUGpISmVnVU1qelpOMEhuUUpSa2lJQksxeE80cmV5TVJWT21pVmRJcnQxMUZjakdlX0tyTjhtclUxUmUzS3N2bWtscDhpLUQ5LXpnM1g5TnB3?oc=5",
+        "category": "sandalwood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "OTT release update for this week.",
+        "source": "Moneycontrol.com",
+        "verified": false
+      },
+      {
         "title": "Doomsday Avengers",
         "detailUrl": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxOYld6TTdwUlZIXzhVb2MxY3FMUXROMmQ0dnZMVE9yQjlkR3pMS2N1VmN4LWFucHFYUnQ5ekJRSnB1a2w0M2RHMXVKMFYzTzJwaHd5MlRvZmduOEJHVGdIRUpBOUh4WUdWSk1NWGluUGVraGh3dXpqS3ZIMWJOZUFHQ2M2bU1vMUNKb3Y3MFQwQXR2TW1JNG1vUkRXNGFQckRCSXZac3ZFWjdvMkc1YWhkRTlfSGgtaXZVSXRmWjFsNFIyaGJxdzVld3pIbU43b1U1VHJHTi1tMk8?oc=5",
         "category": "sandalwood",
@@ -1470,8 +1486,8 @@
         "verified": false
       },
       {
-        "title": "Emily In Paris",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi-gFBVV95cUxOdTdWY0ZlYjZFUi14RUtJNE5CbXFlcU1CaFQzeU00RFBnMGx1dm1SZ2VLSTZ0c0Z1MzQ1SmM1WU42Sy1VZmZRRzBaMWk1dGt3Tm84THlIWnNrTU5HcjZuOGNCajdsQkNtUDJFSjFJbUJHVlU4R2FyS1BXLXJWbXpnSVVaV3RhbEM4SWl1amtYb3h6dlN2N25hRDdFdEhINFFXNEhsZlNuYXpxT25lM3psR2VyVnVaeGpKaFVzZzk3d0pKNHBqREx3LWJmaU5HczVxYkU1ekNsak4xVkJiUUdhX01SZW1tc1dPQXNjd0NiVTYybHJsUV82eVRn0gH_AUFVX3lxTFAxVTB1QUhxQ0JxcXhjQy1yaVdyTXJ1c1lTb0NlNWFubGZzX1FBNDFiNmNMTFFkTXpjSlpiX2V0ODRpdkFYNnVJNDdqYkdvTUxRUG1uRVBZRm1LZjMxbklvSW1JdXJNZm82OUh2a3U1OVBoakxZWnlXaEN5cWVpenNRdjZrVnZWM29wcmJtQzYyNkZKY2FPUGM1ZkRqd3ktUlZrNlI5YldheDhpOExRTDBrOEZHMGl3eWZydWNFdW9qMS1vUlh2a3dHb3Z0S3BzYXY2MG9hV0xORldyVHBydUt3Q0loYzVoWWZyWElZcHg2UDg3NTZEU3Y3b0U1b1RaYw?oc=5",
+        "title": "Emily in Paris",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi9wFBVV95cUxPMDBnUHJ1dVpKeTBWbHlSLVRFNm9paU5BTXBieXYzVmNGeGgxMUpoUXpyNkRnYTdKOEkxRDZMU0JySlctQ0Y5bWs0M0FadTJKMVREYVN0RjlEYzNKUDZON2M1LW0ycHdMbGpsMmgtWHdSbG1IYmJKdGtyeW9STEQzc1JtckhnQjJQMVQ5SFpsVEVXZkNsd2QwOWJBZzdFbGh3dmFmd2ZKUWdRVTJZX1NaUHlPdnJxUmtETGRZMi1TTFlKNnI4WmNMaW5VSkZwZWQ3VUNEZ3c4X0VZb3AwN09McGhsbzJzSGNHeFhwT19xS0dISVFDdUxr?oc=5",
         "category": "sandalwood",
         "poster": "",
         "platform": "TBA",
@@ -1482,7 +1498,7 @@
         "cast": "TBA",
         "genre": "TBA",
         "description": "OTT release update for this week.",
-        "source": "CNBC TV18",
+        "source": "Deccan Herald",
         "verified": false
       },
       {
@@ -1567,7 +1583,7 @@
       },
       {
         "title": "new Malayalam",
-        "detailUrl": "https://economictimes.indiatimes.com/entertainment/ott/south-indian-ott-releases-this-christmas-week-aakasamlo-oka-tara-to-hail-mary-new-malayalam-tamil-kannada-and-telugu-movies-and-series-to-watch-on-netflix-jiohotstar-zee5-and-more/articleshow/136910063.cms",
+        "detailUrl": "https://economictimes.indiatimes.com/entertainment/ott/christmas-week-south-indian-ott-releases-aakasamlo-oka-tara-to-hail-mary-new-malayalam-tamil-kannada-and-telugu-movies-and-series-to-watch-on-netflix-jiohotstar-zee5-and-more/articleshow/136910063.cms",
         "category": "sandalwood",
         "poster": "",
         "platform": "TBA",
@@ -1596,25 +1612,25 @@
         "description": "OTT release update for this week.",
         "source": "Moneycontrol.com",
         "verified": false
-      },
-      {
-        "title": "Ramayana",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi2AFBVV95cUxOYld6TTdwUlZIXzhVb2MxY3FMUXROMmQ0dnZMVE9yQjlkR3pMS2N1VmN4LWFucHFYUnQ5ekJRSnB1a2w0M2RHMXVKMFYzTzJwaHd5MlRvZmduOEJHVGdIRUpBOUh4WUdWSk1NWGluUGVraGh3dXpqS3ZIMWJOZUFHQ2M2bU1vMUNKb3Y3MFQwQXR2TW1JNG1vUkRXNGFQckRCSXZac3ZFWjdvMkc1YWhkRTlfSGgtaXZVSXRmWjFsNFIyaGJxdzVld3pIbU43b1U1VHJHTi1tMk8?oc=5",
-        "category": "sandalwood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "TBA",
-        "description": "Ramayana OTT release: Five additional scenes leak online, netizens question makers over 7-minute extended... Moneycontrol.com",
-        "source": "Mashable India",
-        "verified": false
       }
     ],
     "hollywood": [
+      {
+        "title": "Untold: One Giant Upset",
+        "detailUrl": "https://www.themoviedb.org/movie/1827575",
+        "category": "hollywood",
+        "poster": "https://image.tmdb.org/t/p/w342/3R0iPW2KjkkIP4YGA1ELO9Df5T2.jpg",
+        "platform": "Netflix",
+        "releaseDate": "21 Dec 2026",
+        "releaseDateIso": "2026-12-21",
+        "releaseStatus": "Streaming Now",
+        "director": "Paul Camarata, Emily Cameron",
+        "cast": "Eli Manning, Michael Strahan, Tom Brady, Antonio Pierce, Tom Coughlin, Shaun O'Hara",
+        "genre": "Documentary",
+        "description": "The story of the greatest upset in Super Bowl history as the New York Giants defeated the undefeated New England Patriots in Super Bowl XLII.",
+        "source": "TMDB",
+        "verified": true
+      },
       {
         "title": "After You",
         "detailUrl": "https://www.themoviedb.org/movie/1885337",
@@ -1667,11 +1683,11 @@
         "title": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
         "detailUrl": "https://www.themoviedb.org/movie/1457866",
         "category": "hollywood",
-        "poster": "https://image.tmdb.org/t/p/w342/5jO6rhfethzH7xdWl6KCOxCNCzQ.jpg",
+        "poster": "https://image.tmdb.org/t/p/w342/thX8Rs7nfgmPHfCgjoFuRovy49l.jpg",
         "platform": "TBA",
         "releaseDate": "23 Dec 2026",
         "releaseDateIso": "2026-12-23",
-        "releaseStatus": "Releases This Week",
+        "releaseStatus": "Streaming Now",
         "director": "David Fincher",
         "cast": "Brad Pitt, Elizabeth Debicki, Scott Caan, Yahya Abdul-Mateen II, Carla Gugino, Peter Weller",
         "genre": "Thriller, Comedy, Drama",
@@ -1694,6 +1710,22 @@
         "description": "The People Below is a poignant drama about human connection, loneliness, and the unseen struggles people carry beneath the surface of everyday life. Through an intimate and emotionally grounded...",
         "source": "TMDB",
         "verified": true
+      },
+      {
+        "title": "Vrushakarma",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi9gJBVV95cUxPSUpCTE9SVU4wc0dkMGZaa0dkMTE1QmxVa1RwZEFtTGFHcTBtRjVmQXRadXJ6UFVTeWpfdTBHMzRzV0lCeFBrTWVNVFktR1FqbEtsT21Ob1ZseFZiUzllRmFoTzdKek9vWmducjJIa1l5NWFhdlpTa1ZIZjM1TkZFOXJKS3c3eENMVy1zOTliZ2RCcUFMX0xMUkpiOXBvQUwxZlpKdGJiOTZGbURVOE9ycGYwMXJEemlvUFZ4S2drenRvRlVFSDdDdUF1cFF3V2RqN3FrR0Ryejhma3ZrdHJsZ1VqT3RBdDdXR1VwQTR1dDFtSE1EVjJjaFBSNDBSdkpMVndaTXNwcS1ieEtsVHBHZC10SkhuU3lRSWZXbVJPWUdLOXFab3JnQTNWZE5GcXlvUlNNNHdrRzR3VDR0N3FCWjR3OFF2QTV6Tlh1bEJKZEFVQVNVdGJJNGV3VmYwaWZWazdpTVpBQlhoRDJOTFRNaGZmMXkzZ9IB-wJBVV95cUxNd3YwRjljdVRJUWE0RWptUEo5RmdYeVoyS3FSY0VDMUtnZEcxT0dwTXVZOGxldTBuYzk5cGRHRjFEMEpPSUg1VUtKM0JPLUw5MmU4aUNjY2VXd2FCMzBUNnpLX291eldROW4zUGZqR3k0blBGN21Sb0dHU1ZreERPV2l1N3JRX010dm5MUy1SckQxaV9yWGtVdDBnd0ZVLUxsZ2ZGWGpHanY4U2doTnc5aGRtU1VaSjRHcHlIbE5EWUVPLXJpdHN5bHE1OHN6UHFJZmE0ejhLNTNzZ2pHNERhZTJRU05xRkJ3ZkhodDItMDVydS1TWFNZdUNJcmZfVTlZc3VockV5cG44d21oZkpQclBqVHRUTndfVkZEbWgwZ3VFSUYwZEUwOVNRenJ6c05NdXEyZDZkaWg2cE5VM1loa1ZtVk1HZUZkSTg4NlN0REtqRmdVclpBMm1iaXowckh5QmZHZndPaEhWTF8wX1gxRVhFeHJ1OUpsZ0pr?oc=5",
+        "category": "hollywood",
+        "poster": "",
+        "platform": "ZEE5",
+        "releaseDate": "25 Dec 2026",
+        "releaseDateIso": "2026-12-25",
+        "releaseStatus": "Releases This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "Thriller, Adventure",
+        "description": "‘Vrushakarma’ OTT: Naga Chaitanya’s mythological adventure thriller joins Christmas OTT releases just day The Times of India",
+        "source": "The Times of India",
+        "verified": false
       },
       {
         "title": "A Deadly Affair: The Pamela Smart Story",
@@ -1856,22 +1888,6 @@
         "verified": true
       },
       {
-        "title": "Santa Claus Conquers the Martians",
-        "detailUrl": "https://www.themoviedb.org/movie/1882841",
-        "category": "hollywood",
-        "poster": "https://image.tmdb.org/t/p/w342/xedxA5EewUNImxPXOKQNb9stOiZ.jpg",
-        "platform": "Bloodstream",
-        "releaseDate": "15 Dec 2026",
-        "releaseDateIso": "2026-12-15",
-        "releaseStatus": "Now Streaming",
-        "director": "Jason Thomas Ferrell",
-        "cast": "TBA",
-        "genre": "Animation, Comedy, Family",
-        "description": "On Mars, children learn everything from machines. Then Bomar and Girmar catch a broadcast from the North Pole and discover what they’ve been missing. Their father, Kimar, sets out to bring Christmas...",
-        "source": "TMDB",
-        "verified": true
-      },
-      {
         "title": "Sing: Holiday Dance-Off",
         "detailUrl": "https://www.themoviedb.org/movie/1866031",
         "category": "hollywood",
@@ -1918,22 +1934,6 @@
         "description": "Beloved heroes from three distinct universes are set on a deadly collision course and face an existential threat unlike anything they've ever encountered.",
         "source": "TMDB, Mashable India",
         "verified": true
-      },
-      {
-        "title": "Naga Chaitanya's supernatural thriller Vrushakarma gets",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi9gFBVV95cUxOd0NXZVZQb1Z2TkpuT2Izck5qRGpDUEtqc3BTc3VWSEp4N0piTjRTcVloamxXVmotMTNBOHpmVWZqd3JLdU5lYm5HdE9xNklHVFkxM3VnZ3RVX1lwVlpXQ0llc0NvQTluWGkzVi1oTENTSUtxZm5VQUNJa2gtc092UTROSmxFZnBSbEZGT0IxU2hYZnRRbUFnZEw4RmRLMGozdFUtc3NSWlQ4czVnTldhMldlaEJJaEpPcjRJblBUbmlsQlFRMU54U01Wb2ZEVlJIOUdrM0N1VThWVzUzbUFQbldWdUxzaTdsX2xSU29SdDJtdS00b0HSAfsBQVVfeXFMT29oUmpkMDZSMmg5bnZ3Zk1majhIZFhZN3VleUt2YzBrQ1BHallfWXZaTXJoVjV3dmNCVE1NcWVlNm5FVC1GaldseXR1bHBpS3dZWlpjcldpa2xmZFB4dTNUZ1gwS3FrZEE0NHBpRDlaVUVOekE0bjhXTXJjdUVwZ0FndEwxX0pZQUFnYkFoSmVxQTcxV2RyUENCNzQ2U2RibGVSV0tCeVpqdTdPcFhta3NEMGpUVXM5dGNMM3JJdjRjLVl4NlhGaEQzNWRIcnNQcmZIQWpFUlU3RVI0QXhKeXFhMFVPdWJsQ0ExMmt1TFF1YzFNTnNYNzQxeDQ?oc=5",
-        "category": "hollywood",
-        "poster": "",
-        "platform": "ZEE5",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "Thriller",
-        "description": "Naga Chaitanya's supernatural thriller Vrushakarma gets OTT release date; film to stream on ZEE5 Mathrubhumi English",
-        "source": "Mathrubhumi English",
-        "verified": false
       }
     ]
   }

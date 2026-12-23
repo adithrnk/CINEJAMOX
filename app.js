@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.16";
+  const APP_BUILD_VERSION = "4.5.17";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.16 is Live! Full HD stays default for 5G/Wi-Fi users; one unified Anti-Hang & Ultra Data Saver switch gives zero hanging + 1 GB lasting ~3.5–4.5 hrs with permanent lock across refresh & logout.", time: "v4.5.16", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.17 is Live! Fixed Cinema Room dialogue-behind-action lip-sync automatically + enforced hard per-viewer SDP Ultra Data Saver (~200–240 MB/hr, 1 GB ≈ 4+ hrs even when only the viewer turns it ON).", time: "v4.5.17", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -356,6 +356,16 @@
     cinemaUserMuted: false,
     cinemaDeferredAudioCapture: false,
     cinemaAvSyncTimer: null,
+    cinemaHostBitrateTimer: null,
+    cinemaHostAudioOffsetMs: 0,
+    cinemaViewerAudioOutMs: null,
+    cinemaAvEmaVideoHintSec: 0.14,
+    cinemaAvHighSkewStrikes: 0,
+    cinemaAvLastFlushAt: 0,
+    cinemaAvPrevStats: null,
+    cinemaHostPrevBytes: {},
+    cinemaLiveRateKbps: 0,
+    cinemaOntrackAttachTimer: null,
     cinemaPauseThrottleTimer: null,
     cinemaSendersThrottled: false,
     cinemaIntentionalPauseAt: 0,
@@ -1551,7 +1561,7 @@
       const opusMatch = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i);
       if (!opusMatch) return sdp;
       const pt = opusMatch[1];
-      const fmtpRegex = new RegExp(`a=fmtp:${pt} ([^\r\n]+)`, "i");
+      const fmtpRegex = new RegExp(`a=fmtp:${pt} ([^\\r\\n]+)`, "i");
       const params = [
         ["stereo", "0"],
         ["sprop-stereo", "0"],
@@ -1559,11 +1569,12 @@
         ["usedtx", "1"],
         ["ptime", "20"]
       ];
-      if (fmtpRegex.test(sdp)) {
-        return sdp.replace(fmtpRegex, (_full, existing) => {
+      let out = sdp;
+      if (fmtpRegex.test(out)) {
+        out = out.replace(fmtpRegex, (_full, existing) => {
           let line = existing;
           params.forEach(([k, v]) => {
-            const keyRe = new RegExp(`(?:^|;\s*)${k}=[^;\s]+`, "i");
+            const keyRe = new RegExp(`(?:^|;\\s*)${k}=[^;\\s]+`, "i");
             if (keyRe.test(line)) {
               line = line.replace(keyRe, (m) => (m.startsWith(";") ? `;${k}=${v}` : `${k}=${v}`));
             } else {
@@ -1573,7 +1584,7 @@
           return `a=fmtp:${pt} ${line}`;
         });
       }
-      return sdp;
+      return injectSdpBandwidthLimits(out, 0, 28);
     } catch {
       return sdp;
     }
@@ -1855,48 +1866,173 @@
     }
   }
 
-  function getCinemaQualityProfile() {
-    // 1. Unified Switch ON: Anti-Hang & Ultra Data Saver Mode
-    //    Crisp qHD/540p @ 24fps (~560 kbps video + 48 kbps stereo Opus ≈ 265 MB/hr -> 1 GB lasts ~3.7–4.5 hrs!)
-    if (state.ultraSaverMode) {
-      if (state.isLowNetwork) {
+  function getCinemaQualityProfile(forceUltraSaver = null, forceLowNet = null) {
+    const useSaver = forceUltraSaver !== null ? !!forceUltraSaver : !!state.ultraSaverMode;
+    const useLowNet = forceLowNet !== null ? !!forceLowNet : !!state.isLowNetwork;
+
+    // 1. Unified Switch ON (on EITHER Host OR that specific Viewer):
+    //    Hard-capped Ultra Data Saver:
+    //    - Standard 4G/Mobile: ~380 kbps VP9/H.264 (854x480 @ 24fps) + 40 kbps stereo Opus ≈ 200–230 MB/hr (1 GB ≈ 4.3–5 hrs!)
+    //    - 2G / Slow Network:  ~280 kbps (640x360 @ 20fps) + 32 kbps Opus ≈ 155 MB/hr (1 GB ≈ 6 hrs!)
+    if (useSaver) {
+      if (useLowNet) {
         return {
           mode: "ultra-saver-2g",
-          maxVideoBitrate: 420000,  // ~200 MB/hr (~5 hrs per 1 GB)
-          maxAudioBitrate: 40000,
-          maxWidth: 854,
-          maxHeight: 480,
-          maxFramerate: 24,
+          isUltraSaver: true,
+          maxVideoBitrate: 280000,
+          videoSdpKbps: 300,
+          maxAudioBitrate: 32000,
+          audioSdpKbps: 40,
+          maxWidth: 640,
+          maxHeight: 360,
+          maxFramerate: 20,
           ytQuality: "small",
           degradation: "balanced"
         };
       }
       return {
         mode: "ultra-saver",
-        maxVideoBitrate: 560000,    // ~265 MB/hr (~3.8–4.5 hrs per 1 GB, crisp VP9/H.264)
-        maxAudioBitrate: 48000,
-        maxWidth: 960,
-        maxHeight: 540,
+        isUltraSaver: true,
+        maxVideoBitrate: 380000,
+        videoSdpKbps: 400,
+        maxAudioBitrate: 40000,
+        audioSdpKbps: 48,
+        maxWidth: 854,
+        maxHeight: 480,
         maxFramerate: 24,
         ytQuality: "medium",
         degradation: "balanced"
       };
     }
 
-    // 2. Switch OFF (Default): Full Original HD Quality untouched for 5G / Wi-Fi users!
+    // 2. Switch OFF on BOTH Host & Viewer (Default): Full Original HD Quality untouched for 5G / Wi-Fi!
     const video = $("localVideoPlayer");
     const pixelRate = Math.max(1, (video?.videoWidth || 1280) * (video?.videoHeight || 720) * 30);
     const fullBitrate = Math.min(8000000, Math.max(4000000, Math.round(pixelRate * 0.085)));
     return {
       mode: "full-hd",
+      isUltraSaver: false,
       maxVideoBitrate: fullBitrate,
+      videoSdpKbps: 0,
       maxAudioBitrate: 128000,
+      audioSdpKbps: 0,
       maxWidth: 3840,
       maxHeight: 2160,
       maxFramerate: 30,
       ytQuality: "default",
       degradation: "maintain-resolution"
     };
+  }
+
+  function getCinemaQualityProfileForPeer(viewerId = null) {
+    const vInfo = viewerId && state.cinemaKnownViewers ? state.cinemaKnownViewers[viewerId] : null;
+    const peerNeedsSaver = !!(state.ultraSaverMode || (vInfo && vInfo.ultraSaverMode));
+    const peerLowNet = !!(state.isLowNetwork || (vInfo && vInfo.isLowNetwork));
+    return getCinemaQualityProfile(peerNeedsSaver, peerLowNet);
+  }
+
+  function injectSdpBandwidthLimits(sdp, videoKbps = 0, audioKbps = 0) {
+    if (!sdp || typeof sdp !== "string") return sdp;
+    if (!videoKbps && !audioKbps) return sdp;
+    try {
+      const eol = sdp.includes("\r\n") ? "\r\n" : "\n";
+      const lines = sdp.split(/\r?\n/);
+      const out = [];
+      let section = "";
+      let inserted = false;
+
+      const pushBwIfNeeded = (sec) => {
+        if (inserted) return;
+        const kbps = sec === "video" ? videoKbps : (sec === "audio" ? audioKbps : 0);
+        if (kbps > 0) {
+          out.push(`b=AS:${Math.round(kbps)}`);
+          out.push(`b=TIAS:${Math.round(kbps * 1000)}`);
+          inserted = true;
+        }
+      };
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (line.startsWith("m=video")) {
+          section = "video";
+          inserted = false;
+          out.push(line);
+          continue;
+        }
+        if (line.startsWith("m=audio")) {
+          section = "audio";
+          inserted = false;
+          out.push(line);
+          continue;
+        }
+        if (line.startsWith("m=")) {
+          section = "other";
+          inserted = false;
+          out.push(line);
+          continue;
+        }
+        // Strip old bandwidth caps in targeted media section so we never duplicate
+        if (
+          ((section === "video" && videoKbps > 0) || (section === "audio" && audioKbps > 0)) &&
+          /^b=(?:AS|TIAS):/i.test(line)
+        ) {
+          continue;
+        }
+        if (section === "video" || section === "audio") {
+          if (line.startsWith("c=")) {
+            out.push(line);
+            pushBwIfNeeded(section);
+            continue;
+          }
+          if (line.startsWith("a=") && !inserted) {
+            pushBwIfNeeded(section);
+          }
+        }
+        out.push(line);
+      }
+      return out.join(eol);
+    } catch {
+      return sdp;
+    }
+  }
+
+  function getHostAudioPipelineOffsetMs() {
+    let offsetMs = 0;
+    try {
+      if (state.cinemaAudioCtx && state.cinemaMediaSourceNode) {
+        const base = Number(state.cinemaAudioCtx.baseLatency || 0);
+        const out = Number(state.cinemaAudioCtx.outputLatency || 0);
+        offsetMs = Math.round((base + out) * 1000);
+      }
+    } catch {}
+    // Android WebView native captureStream() typically taps video ~65ms ahead of the audio mixer
+    if (offsetMs === 0 && isAndroidDevice()) {
+      offsetMs = 65;
+    }
+    return Math.max(0, Math.min(350, offsetMs));
+  }
+
+  function getViewerAudioOutputLatencyMs() {
+    if (typeof state.cinemaViewerAudioOutMs === "number") return state.cinemaViewerAudioOutMs;
+    let measured = 0;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        const ctx = sharedUiAudioCtx || new AudioCtx({ latencyHint: "interactive" });
+        const base = Number(ctx.baseLatency || 0);
+        const out = Number(ctx.outputLatency || 0);
+        measured = Math.round((base + out) * 1000);
+        if (!sharedUiAudioCtx && typeof ctx.close === "function") {
+          ctx.close().catch(() => {});
+        }
+      }
+    } catch {}
+    // Smart platform baseline when browser hides outputLatency (Android speaker/AudioTrack ≈ 110ms, iOS ≈ 45ms, Desktop ≈ 35ms)
+    if (!measured || measured < 15) {
+      measured = isAndroidDevice() ? 110 : (isAppleDevice() ? 45 : 35);
+    }
+    state.cinemaViewerAudioOutMs = Math.max(20, Math.min(350, measured));
+    return state.cinemaViewerAudioOutMs;
   }
 
   async function requestCinemaWakeLock() {
@@ -1942,54 +2078,95 @@
     } catch {}
   }
 
-  function tuneCinemaSdpForMovieSync(sdp) {
+  function tuneCinemaSdpForMovieSync(sdp, profileOverride = null) {
     if (!sdp || typeof sdp !== "string") return sdp;
     try {
-      const opusMatch = sdp.match(/a=rtpmap:(\d+) opus\/48000\/2/i);
-      if (!opusMatch) return sdp;
-      const pt = opusMatch[1];
-      const fmtpRegex = new RegExp(`a=fmtp:${pt} ([^\r\n]+)`, "i");
-      const profile = getCinemaQualityProfile();
-      const desiredParams = [
-        ["stereo", "1"],
-        ["sprop-stereo", "1"],
-        ["maxaveragebitrate", String(profile.maxAudioBitrate)],
-        ["usedtx", "0"],
-        ["ptime", "20"],
-        ["minptime", "10"]
-      ];
-      if (fmtpRegex.test(sdp)) {
-        return sdp.replace(fmtpRegex, (_full, existing) => {
-          let line = existing;
-          desiredParams.forEach(([k, v]) => {
-            const keyRe = new RegExp(`(?:^|;\s*)${k}=[^;\s]+`, "i");
-            if (keyRe.test(line)) {
-              line = line.replace(keyRe, (m) => (m.startsWith(";") ? `;${k}=${v}` : `${k}=${v}`));
-            } else {
-              line += `;${k}=${v}`;
-            }
+      const profile = profileOverride || getCinemaQualityProfile();
+      let out = sdp;
+      const opusMatch = out.match(/a=rtpmap:(\d+) opus\/48000\/2/i);
+      if (opusMatch) {
+        const pt = opusMatch[1];
+        const fmtpRegex = new RegExp(`a=fmtp:${pt} ([^\\r\\n]+)`, "i");
+        // 10ms low-latency Opus frames + in-band FEC prevent NetEQ dialogue stalls & lag!
+        const desiredParams = [
+          ["stereo", "1"],
+          ["sprop-stereo", "1"],
+          ["maxaveragebitrate", String(profile.maxAudioBitrate)],
+          ["useinbandfec", "1"],
+          ["usedtx", "0"],
+          ["ptime", "10"],
+          ["minptime", "10"],
+          ["maxptime", "20"]
+        ];
+        if (fmtpRegex.test(out)) {
+          out = out.replace(fmtpRegex, (_full, existing) => {
+            let line = existing;
+            desiredParams.forEach(([k, v]) => {
+              const keyRe = new RegExp(`(?:^|;\\s*)${k}=[^;\\s]+`, "i");
+              if (keyRe.test(line)) {
+                line = line.replace(keyRe, (m) => (m.startsWith(";") ? `;${k}=${v}` : `${k}=${v}`));
+              } else {
+                line += `;${k}=${v}`;
+              }
+            });
+            return `a=fmtp:${pt} ${line}`;
           });
-          return `a=fmtp:${pt} ${line}`;
-        });
+        } else {
+          const rtpmapLine = `a=rtpmap:${pt} opus/48000/2`;
+          const extra = desiredParams.map(([k, v]) => `${k}=${v}`).join(";");
+          out = out.replace(rtpmapLine, `${rtpmapLine}\r\na=fmtp:${pt} ${extra}`);
+        }
       }
-      const rtpmapLine = `a=rtpmap:${pt} opus/48000/2`;
-      const extra = desiredParams.map(([k, v]) => `${k}=${v}`).join(";");
-      return sdp.replace(rtpmapLine, `${rtpmapLine}\r\na=fmtp:${pt} ${extra}`);
+      // Hard RFC SDP bandwidth cap whenever Ultra Data Saver is active on Host OR Viewer!
+      if (profile.isUltraSaver && profile.videoSdpKbps > 0) {
+        out = injectSdpBandwidthLimits(out, profile.videoSdpKbps, profile.audioSdpKbps || 48);
+      }
+      return out;
     } catch {
       return sdp;
     }
   }
 
-  function applyCinemaReceiverSyncHints(pc, targetSec = 0.08) {
+  // Asymmetric Lip-Sync Playout Alignment:
+  // - Audio ALWAYS runs at 0ms extra target delay so dialogue arrives as fast as physically possible.
+  // - Video playoutDelayHint is aligned to Audio's real playout + device audio output latency so
+  //   action NEVER rushes ahead of dialogue!
+  function applyCinemaReceiverSyncHints(pc, videoDelaySec = null) {
     if (!pc || typeof pc.getReceivers !== "function") return;
+    const defaultVideoSec = Math.max(0.06, Math.min(0.45, ((state.cinemaHostAudioOffsetMs || 0) + getViewerAudioOutputLatencyMs() + 20) / 1000));
+    const vSec = (typeof videoDelaySec === "number" && Number.isFinite(videoDelaySec))
+      ? Math.max(0.03, Math.min(0.75, videoDelaySec))
+      : defaultVideoSec;
+
     pc.getReceivers().forEach((receiver) => {
-      try {
-        if ("playoutDelayHint" in receiver) receiver.playoutDelayHint = targetSec;
-      } catch {}
-      try {
-        if ("jitterBufferTarget" in receiver) receiver.jitterBufferTarget = Math.round(targetSec * 1000);
-      } catch {}
+      const kind = receiver.track?.kind;
+      if (kind === "audio") {
+        // NEVER delay dialogue artificially!
+        try { if ("playoutDelayHint" in receiver) receiver.playoutDelayHint = 0; } catch {}
+        try { if ("jitterBufferTarget" in receiver) receiver.jitterBufferTarget = 0; } catch {}
+      } else if (kind === "video") {
+        // Hold video frames by the exact milliseconds needed to land together with dialogue!
+        try { if ("playoutDelayHint" in receiver) receiver.playoutDelayHint = vSec; } catch {}
+        try { if ("jitterBufferTarget" in receiver) receiver.jitterBufferTarget = Math.round(vSec * 1000); } catch {}
+      }
     });
+  }
+
+  function flushViewerCinemaAvPipeline() {
+    const lv = $("localVideoPlayer");
+    if (!lv || !state.cinemaRemoteStream || !isLocalCinemaRemoteViewer()) return;
+    if (Date.now() - (state.cinemaAvLastFlushAt || 0) < 8000) return;
+    state.cinemaAvLastFlushAt = Date.now();
+    try {
+      const wasMuted = lv.muted;
+      lv.srcObject = null;
+      lv.srcObject = state.cinemaRemoteStream;
+      lv.playbackRate = 1.0;
+      lv.muted = wasMuted;
+      if (state.cinemaRemoteMeta?.playing) {
+        lv.play().catch(() => {});
+      }
+    } catch {}
   }
 
   function stopCinemaAvSyncMonitor() {
@@ -1997,11 +2174,17 @@
       clearInterval(state.cinemaAvSyncTimer);
       state.cinemaAvSyncTimer = null;
     }
+    state.cinemaAvPrevStats = null;
+    state.cinemaAvHighSkewStrikes = 0;
   }
 
   function startCinemaAvSyncMonitor(pc) {
     stopCinemaAvSyncMonitor();
     if (!pc || typeof pc.getStats !== "function") return;
+    const baseOutMs = getViewerAudioOutputLatencyMs();
+    state.cinemaAvEmaVideoHintSec = Math.max(0.06, Math.min(0.45, ((state.cinemaHostAudioOffsetMs || 0) + baseOutMs + 20) / 1000));
+    applyCinemaReceiverSyncHints(pc, state.cinemaAvEmaVideoHintSec);
+
     state.cinemaAvSyncTimer = setInterval(async () => {
       if (!isLocalCinemaRemoteViewer() || pc.connectionState !== "connected") {
         if (!isLocalCinemaRemoteViewer() || pc.connectionState === "closed" || pc.connectionState === "failed") {
@@ -2011,40 +2194,177 @@
       }
       try {
         const stats = await pc.getStats();
-        let audioDelayMs = null;
-        let videoDelayMs = null;
+        let aRep = null;
+        let vRep = null;
         stats.forEach((rep) => {
           if (rep.type !== "inbound-rtp") return;
-          if (rep.jitterBufferDelay && rep.jitterBufferEmittedCount) {
-            const avgMs = (rep.jitterBufferDelay / rep.jitterBufferEmittedCount) * 1000;
-            if (rep.kind === "audio" || rep.mediaType === "audio") audioDelayMs = avgMs;
-            if (rep.kind === "video" || rep.mediaType === "video") videoDelayMs = avgMs;
-          }
+          const k = rep.kind || rep.mediaType;
+          if (k === "audio") aRep = rep;
+          else if (k === "video") vRep = rep;
         });
-        if (audioDelayMs !== null && videoDelayMs !== null && Math.abs(audioDelayMs - videoDelayMs) > 180) {
-          applyCinemaReceiverSyncHints(pc, 0.06);
+
+        const nowTs = Date.now();
+        const prev = state.cinemaAvPrevStats;
+        let winAudioJbMs = null;
+        let winVideoJbMs = null;
+
+        // 1. Live viewer bitrate calculation (displays actual KB/s & MB/hr in Settings monitor)
+        const totalBytes = Number(aRep?.bytesReceived || 0) + Number(vRep?.bytesReceived || 0);
+        if (prev && nowTs > prev.ts) {
+          const dtSec = Math.max(0.25, (nowTs - prev.ts) / 1000);
+          const dBytes = Math.max(0, totalBytes - prev.totalBytes);
+          state.cinemaLiveRateKbps = Math.round((dBytes * 8) / dtSec / 1000);
+          if (!$("settingsModal")?.classList.contains("hidden")) {
+            updateUltraSaverMonitorUI();
+          }
+
+          // Windowed audio & video jitter-buffer delay (reacts instantly instead of lifetime average!)
+          if (aRep && prev.aEmit !== null) {
+            const dEmit = Number(aRep.jitterBufferEmittedCount || 0) - prev.aEmit;
+            const dDelay = Number(aRep.jitterBufferDelay || 0) - prev.aDelay;
+            if (dEmit > 0 && dDelay >= 0) winAudioJbMs = (dDelay / dEmit) * 1000;
+          }
+          if (vRep && prev.vEmit !== null) {
+            const dEmit = Number(vRep.jitterBufferEmittedCount || 0) - prev.vEmit;
+            const dDelay = Number(vRep.jitterBufferDelay || 0) - prev.vDelay;
+            if (dEmit > 0 && dDelay >= 0) winVideoJbMs = (dDelay / dEmit) * 1000;
+          }
+        }
+
+        state.cinemaAvPrevStats = {
+          ts: nowTs,
+          totalBytes,
+          aDelay: Number(aRep?.jitterBufferDelay || 0),
+          aEmit: aRep ? Number(aRep.jitterBufferEmittedCount || 0) : null,
+          vDelay: Number(vRep?.jitterBufferDelay || 0),
+          vEmit: vRep ? Number(vRep.jitterBufferEmittedCount || 0) : null
+        };
+
+        // 2. Closed-Loop A/V Lip-Sync Calculation
+        const hostOffsetMs = Number(state.cinemaHostAudioOffsetMs || 0);
+        const viewerOutMs = getViewerAudioOutputLatencyMs();
+
+        // Direct Chromium/Android estimatedPlayoutTimestamp skew (positive = video ahead of audio!)
+        let rtpPlayoutSkewMs = null;
+        if (
+          aRep && vRep &&
+          typeof aRep.estimatedPlayoutTimestamp === "number" &&
+          typeof vRep.estimatedPlayoutTimestamp === "number" &&
+          aRep.estimatedPlayoutTimestamp > 0 &&
+          vRep.estimatedPlayoutTimestamp > 0
+        ) {
+          const rawSkew = vRep.estimatedPlayoutTimestamp - aRep.estimatedPlayoutTimestamp;
+          if (Math.abs(rawSkew) < 2500) rtpPlayoutSkewMs = rawSkew;
+        }
+
+        // Compute ideal video playout delay so action lands together with dialogue
+        let desiredVideoMs = hostOffsetMs + viewerOutMs + (winAudioJbMs !== null ? winAudioJbMs : 55);
+        if (rtpPlayoutSkewMs !== null) {
+          // If video is currently ahead of audio (rtpPlayoutSkewMs > 0), add that exact skew to current video target
+          const currentVideoMs = (state.cinemaAvEmaVideoHintSec || 0.12) * 1000;
+          const playoutTargetMs = currentVideoMs + rtpPlayoutSkewMs + hostOffsetMs + Math.round(viewerOutMs * 0.65);
+          desiredVideoMs = Math.max(desiredVideoMs, playoutTargetMs);
+        }
+
+        // Clamp cleanly within 40ms..700ms and apply smooth EMA damping (zero video stutter)
+        const clampedSec = Math.max(0.04, Math.min(0.7, desiredVideoMs / 1000));
+        state.cinemaAvEmaVideoHintSec = (state.cinemaAvEmaVideoHintSec * 0.65) + (clampedSec * 0.35);
+        applyCinemaReceiverSyncHints(pc, state.cinemaAvEmaVideoHintSec);
+
+        // 3. Runaway Audio Buffer Auto-Flush (catches stuck NetEQ/AudioTrack FIFO after network blips)
+        const severeAudioLag =
+          (winAudioJbMs !== null && winAudioJbMs > 420) ||
+          (rtpPlayoutSkewMs !== null && rtpPlayoutSkewMs > 550);
+        if (severeAudioLag && state.cinemaRemoteMeta?.playing) {
+          state.cinemaAvHighSkewStrikes += 1;
+          if (state.cinemaAvHighSkewStrikes >= 2) {
+            state.cinemaAvHighSkewStrikes = 0;
+            applyCinemaReceiverSyncHints(pc, 0.14);
+            flushViewerCinemaAvPipeline();
+          }
+        } else {
+          state.cinemaAvHighSkewStrikes = 0;
         }
       } catch {}
-    }, 2000);
+    }, 1200);
   }
 
-  function tuneCinemaSenderBitrate(pc, pausedThrottle = false) {
+  function stopCinemaHostBitrateGuard() {
+    if (state.cinemaHostBitrateTimer) {
+      clearInterval(state.cinemaHostBitrateTimer);
+      state.cinemaHostBitrateTimer = null;
+    }
+    state.cinemaHostPrevBytes = {};
+  }
+
+  function startCinemaHostBitrateGuard() {
+    if (state.cinemaHostBitrateTimer) return;
+    state.cinemaHostBitrateTimer = setInterval(async () => {
+      if (!isLocalCinemaHost()) {
+        stopCinemaHostBitrateGuard();
+        return;
+      }
+      const peers = Object.entries(state.cinemaPeers || {});
+      if (!peers.length) return;
+      let totalKbpsAll = 0;
+      const lv = $("localVideoPlayer");
+      const isPaused = !!(lv && lv.paused);
+
+      for (const [viewerId, pc] of peers) {
+        if (!pc || pc.connectionState !== "connected" || typeof pc.getStats !== "function") continue;
+        try {
+          const stats = await pc.getStats();
+          let bytesOut = 0;
+          stats.forEach((rep) => {
+            if (rep.type === "outbound-rtp") {
+              bytesOut += Number(rep.bytesSent || 0);
+            }
+          });
+          const nowTs = Date.now();
+          const prev = state.cinemaHostPrevBytes[viewerId];
+          state.cinemaHostPrevBytes[viewerId] = { ts: nowTs, bytes: bytesOut };
+          if (prev && nowTs > prev.ts) {
+            const dt = Math.max(0.5, (nowTs - prev.ts) / 1000);
+            const kbps = Math.round(((Math.max(0, bytesOut - prev.bytes)) * 8) / dt / 1000);
+            totalKbpsAll += kbps;
+
+            const profile = getCinemaQualityProfileForPeer(viewerId);
+            const limitKbps = isPaused
+              ? (profile.isUltraSaver ? 75 : 130)
+              : Math.round((profile.maxVideoBitrate + profile.maxAudioBitrate) / 1000);
+            // Hard enforcement: if Ultra Data Saver peer ever overshoots cap by >25%, re-clamp encoder immediately!
+            if (profile.isUltraSaver && kbps > limitKbps * 1.25) {
+              tuneCinemaSenderBitrate(pc, isPaused && state.cinemaSendersThrottled, viewerId, true);
+            }
+          }
+        } catch {}
+      }
+      state.cinemaLiveRateKbps = totalKbpsAll;
+      if (!$("settingsModal")?.classList.contains("hidden")) {
+        updateUltraSaverMonitorUI();
+      }
+    }, 3000);
+  }
+
+  function tuneCinemaSenderBitrate(pc, pausedThrottle = false, viewerId = null, strictClamp = false) {
     if (!pc || typeof pc.getSenders !== "function") return;
     const video = $("localVideoPlayer");
-    const profile = getCinemaQualityProfile();
+    const profile = getCinemaQualityProfileForPeer(viewerId);
     const vw = video?.videoWidth || 1280;
     const vh = video?.videoHeight || 720;
 
-    // Cleanly scale down 1080p/4K source video to target max resolution (e.g. 720p in Smart HD)
-    // so ~850 kbps looks razor-sharp instead of stretched/blocky!
+    // Cleanly scale down 1080p/4K source video to target max resolution so low bitrate stays sharp!
     const scaleW = vw > profile.maxWidth ? (vw / profile.maxWidth) : 1;
     const scaleH = vh > profile.maxHeight ? (vh / profile.maxHeight) : 1;
-    const scaleDown = Math.max(1, Math.min(4, Math.max(scaleW, scaleH)));
+    let scaleDown = Math.max(1, Math.min(4, Math.max(scaleW, scaleH)));
+    if (strictClamp && profile.isUltraSaver) {
+      scaleDown = Math.min(4, Math.max(scaleDown, 2));
+    }
 
-    // Gently share upload budget if host streams to multiple viewers simultaneously
     const peerCount = Math.max(1, Object.keys(state.cinemaPeers || {}).length);
-    const multiPeerFactor = peerCount >= 3 ? 0.78 : (peerCount === 2 ? 0.88 : 1.0);
-    const activeVideoBitrate = Math.round(profile.maxVideoBitrate * multiPeerFactor);
+    const multiPeerFactor = peerCount >= 3 ? 0.8 : (peerCount === 2 ? 0.9 : 1.0);
+    const clampFactor = strictClamp ? 0.85 : 1.0;
+    const activeVideoBitrate = Math.round(profile.maxVideoBitrate * multiPeerFactor * clampFactor);
 
     pc.getSenders().forEach((sender) => {
       if (!sender.track || typeof sender.getParameters !== "function") return;
@@ -2054,8 +2374,7 @@
           const params = sender.getParameters() || {};
           if (!params.encodings || !params.encodings.length) params.encodings = [{}];
           if (pausedThrottle) {
-            // Cut paused stream data by ~95% while keeping last frame visible & WebRTC alive
-            params.encodings[0].maxBitrate = state.ultraSaverMode ? 40000 : 80000;
+            params.encodings[0].maxBitrate = profile.isUltraSaver ? 32000 : 80000;
             params.encodings[0].maxFramerate = 1;
           } else {
             params.encodings[0].maxBitrate = activeVideoBitrate;
@@ -2086,9 +2405,9 @@
     }
     const next = !!throttled;
     state.cinemaSendersThrottled = next;
-    Object.values(state.cinemaPeers || {}).forEach((pc) => {
+    Object.entries(state.cinemaPeers || {}).forEach(([viewerId, pc]) => {
       if (pc && pc.connectionState === "connected") {
-        tuneCinemaSenderBitrate(pc, next);
+        tuneCinemaSenderBitrate(pc, next, viewerId);
       }
     });
   }
@@ -2365,6 +2684,12 @@
       state.cinemaPauseThrottleTimer = null;
     }
     state.cinemaSendersThrottled = false;
+    if (state.cinemaOntrackAttachTimer) {
+      clearTimeout(state.cinemaOntrackAttachTimer);
+      state.cinemaOntrackAttachTimer = null;
+    }
+    state.cinemaLiveRateKbps = 0;
+    stopCinemaHostBitrateGuard();
     releaseCinemaWakeLock();
     stopCinemaAvSyncMonitor();
     stopCinemaCanvasCapture();
@@ -2450,11 +2775,13 @@
       updatedAt: Date.now()
     };
 
+    const hostAudioOffsetMs = getHostAudioPipelineOffsetMs();
     const msg = JSON.stringify({
       type: "cinemaState",
       playing: isPlaying,
       time: cur,
       duration: dur,
+      hostAudioOffsetMs,
       ts: serverNow(),
       action: action || undefined
     });
@@ -2573,9 +2900,13 @@
     if (action !== "play" && action !== "seek") return;
 
     videoEl.muted = !!state.cinemaUserMuted;
-    if (action === "seek") {
-      const hostPc = state.cinemaHostClientId ? state.cinemaPeers[state.cinemaHostClientId] : null;
-      if (hostPc) applyCinemaReceiverSyncHints(hostPc, 0.08);
+    const hostPc = state.cinemaHostClientId ? state.cinemaPeers[state.cinemaHostClientId] : null;
+    if (hostPc && (action === "seek" || action === "play")) {
+      // Immediately keep audio at 0ms minimum delay & re-lock video playout to device audio output
+      state.cinemaAvHighSkewStrikes = 0;
+      const targetSec = Math.max(0.06, Math.min(0.45, ((state.cinemaHostAudioOffsetMs || 0) + getViewerAudioOutputLatencyMs() + 20) / 1000));
+      state.cinemaAvEmaVideoHintSec = targetSec;
+      applyCinemaReceiverSyncHints(hostPc, targetSec);
     }
     if (!videoEl.paused) {
       ensureCinemaUnmuteOverlay(false);
@@ -2593,6 +2924,9 @@
 
   function applyInstantCinemaStateFromHost(msg) {
     if (!msg || !isLocalCinemaRemoteViewer()) return;
+    if (typeof msg.hostAudioOffsetMs === "number" && Number.isFinite(msg.hostAudioOffsetMs)) {
+      state.cinemaHostAudioOffsetMs = Math.max(0, Math.min(400, msg.hostAudioOffsetMs));
+    }
     // Ignore stale host updates right after viewer clicked Play/Pause/Seek
     if (Date.now() - (state.cinemaLastCtrlAt || 0) < 450 && msg.isHeartbeat) return;
 
@@ -2652,6 +2986,16 @@
       if (isLocalCinemaHost()) {
         const videoEl = $("localVideoPlayer");
         pushHostStateOverDataChannel(peerId, videoEl && !videoEl.paused ? "play" : "pause");
+      } else if (isLocalCinemaRemoteViewer()) {
+        // Immediately tell Host our exact Ultra Data Saver state over DataChannel!
+        try {
+          dc.send(JSON.stringify({
+            type: "cinemaSaverPref",
+            from: state.clientId,
+            ultraSaverMode: !!state.ultraSaverMode,
+            isLowNetwork: !!state.isLowNetwork
+          }));
+        } catch {}
       }
     };
     dc.onmessage = (ev) => {
@@ -2661,6 +3005,8 @@
           executeHostCinemaCommand(msg);
         } else if (msg.type === "cinemaState") {
           applyInstantCinemaStateFromHost(msg);
+        } else if (msg.type === "cinemaSaverPref" && isLocalCinemaHost()) {
+          handleViewerSaverPrefOnHost(peerId, !!msg.ultraSaverMode, !!msg.isLowNetwork);
         }
       } catch {}
     };
@@ -2688,6 +3034,9 @@
         try { pc.addTrack(track, stream); } catch {}
       });
       preferEfficientCinemaVideoCodec(pc);
+      // Pre-apply target bitrate BEFORE ICE completes so first keyframe burst never spikes!
+      const lvInit = $("localVideoPlayer");
+      tuneCinemaSenderBitrate(pc, !!(lvInit && lvInit.paused), viewerId);
     }
 
     pc.onicecandidate = (ev) => {
@@ -2703,7 +3052,8 @@
       if (pc.connectionState === "connected") {
         delete state.cinemaNegotiating[viewerId];
         const lv = $("localVideoPlayer");
-        tuneCinemaSenderBitrate(pc, !!(lv && lv.paused));
+        tuneCinemaSenderBitrate(pc, !!(lv && lv.paused), viewerId);
+        startCinemaHostBitrateGuard();
         pushHostStateOverDataChannel(viewerId);
       } else if (pc.connectionState === "failed" || pc.connectionState === "closed") {
         cleanupCinemaPeer(viewerId);
@@ -2711,6 +3061,28 @@
     };
 
     return pc;
+  }
+
+  function handleViewerSaverPrefOnHost(viewerId, ultraSaverMode, isLowNetwork = false) {
+    if (!viewerId || !isLocalCinemaHost()) return;
+    if (!state.cinemaKnownViewers) state.cinemaKnownViewers = {};
+    const prev = state.cinemaKnownViewers[viewerId] || {};
+    const changed = prev.ultraSaverMode !== !!ultraSaverMode || prev.isLowNetwork !== !!isLowNetwork;
+    state.cinemaKnownViewers[viewerId] = {
+      ...prev,
+      clientId: viewerId,
+      ultraSaverMode: !!ultraSaverMode,
+      isLowNetwork: !!isLowNetwork
+    };
+    const pc = state.cinemaPeers[viewerId];
+    if (pc && pc.connectionState === "connected") {
+      const lv = $("localVideoPlayer");
+      tuneCinemaSenderBitrate(pc, !!(lv && lv.paused && state.cinemaSendersThrottled), viewerId);
+      // If viewer toggled Ultra Data Saver ON/OFF mid-movie, refresh SDP b=AS/b=TIAS cap seamlessly
+      if (changed) {
+        sendCinemaOfferToViewer(viewerId, true);
+      }
+    }
   }
 
   async function sendCinemaOfferToViewer(viewerId, forceNew = false) {
@@ -2736,13 +3108,15 @@
 
     state.cinemaNegotiating[viewerId] = Date.now();
     try {
+      const peerProfile = getCinemaQualityProfileForPeer(viewerId);
       const pc = createCinemaHostPeerConnection(viewerId);
       const offer = await pc.createOffer();
-      const tunedOffer = { type: offer.type, sdp: tuneCinemaSdpForMovieSync(offer.sdp) };
+      const tunedOffer = { type: offer.type, sdp: tuneCinemaSdpForMovieSync(offer.sdp, peerProfile) };
       await pc.setLocalDescription(tunedOffer);
       sendCinemaSignal(viewerId, {
         signalType: "offer",
         streamEpoch: state.cinemaStreamEpoch,
+        hostAudioOffsetMs: getHostAudioPipelineOffsetMs(),
         sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : tunedOffer
       });
     } catch (err) {
@@ -2781,6 +3155,10 @@
         state.cinemaTrackReplacementKeys.add(replacementKey);
         Promise.resolve()
           .then(() => sender.replaceTrack(replacement))
+          .then(() => {
+            const curLv = $("localVideoPlayer");
+            tuneCinemaSenderBitrate(pc, !!(curLv && curLv.paused && state.cinemaSendersThrottled), peerId);
+          })
           .catch((err) => console.warn(`Cinema ${kind} track replacement failed:`, err))
           .finally(() => state.cinemaTrackReplacementKeys.delete(replacementKey));
       });
@@ -2903,7 +3281,9 @@
         state.cinemaNegotiating[info.hostClientId] = Date.now();
         sendCinemaSignal(info.hostClientId, {
           signalType: "requestStream",
-          streamEpoch: state.cinemaStreamEpoch
+          streamEpoch: state.cinemaStreamEpoch,
+          ultraSaverMode: !!state.ultraSaverMode,
+          isLowNetwork: !!state.isLowNetwork
         });
       }
     }
@@ -2914,8 +3294,24 @@
     const peerId = sig.from;
 
     try {
+      if (sig.signalType === "saverPref") {
+        if (isLocalCinemaHost()) {
+          handleViewerSaverPrefOnHost(peerId, !!sig.ultraSaverMode, !!sig.isLowNetwork);
+        }
+        return;
+      }
+
       if (sig.signalType === "requestStream") {
         if (isLocalCinemaHost()) {
+          if (typeof sig.ultraSaverMode === "boolean") {
+            if (!state.cinemaKnownViewers) state.cinemaKnownViewers = {};
+            state.cinemaKnownViewers[peerId] = {
+              ...(state.cinemaKnownViewers[peerId] || {}),
+              clientId: peerId,
+              ultraSaverMode: !!sig.ultraSaverMode,
+              isLowNetwork: !!sig.isLowNetwork
+            };
+          }
           await sendCinemaOfferToViewer(peerId, !!sig.forceNew);
         }
         return;
@@ -2923,6 +3319,9 @@
 
       if (sig.signalType === "offer" && sig.sdp) {
         // Viewer receives movie stream offer from Host
+        if (typeof sig.hostAudioOffsetMs === "number" && Number.isFinite(sig.hostAudioOffsetMs)) {
+          state.cinemaHostAudioOffsetMs = Math.max(0, Math.min(400, sig.hostAudioOffsetMs));
+        }
         cleanupCinemaPeer(peerId);
         const pc = new RTCPeerConnection(RTC_CONFIG);
         state.cinemaPeers[peerId] = pc;
@@ -2973,10 +3372,16 @@
             }
           }
 
-          applyCinemaReceiverSyncHints(pc, 0.08);
+          // Apply asymmetric lip-sync hints immediately (0ms audio, video aligned to device audio output!)
+          applyCinemaReceiverSyncHints(pc);
 
-          const lv = $("localVideoPlayer");
-          if (lv) {
+          const attachSyncedRemoteStream = () => {
+            if (state.cinemaOntrackAttachTimer) {
+              clearTimeout(state.cinemaOntrackAttachTimer);
+              state.cinemaOntrackAttachTimer = null;
+            }
+            const lv = $("localVideoPlayer");
+            if (!lv || !state.cinemaRemoteStream) return;
             $("emptyStage")?.classList.add("hidden");
             $("localPlayerWrap")?.classList.remove("hidden");
             lv.autoplay = true;
@@ -2999,11 +3404,20 @@
               lv.muted = !!state.cinemaUserMuted;
               applyCinemaPlaybackAction("play", true);
             } else {
-              // Keep live stream draining while muted so resuming never plays buffered delayed dialogue
               lv.muted = true;
               lv.play().catch(() => {});
               hideLoader();
             }
+          };
+
+          // Wait briefly (max 260ms) until BOTH audio & video tracks arrive so they start on the EXACT same frame!
+          const hasAudioTrack = state.cinemaRemoteStream.getAudioTracks().length > 0;
+          const hasVideoTrack = state.cinemaRemoteStream.getVideoTracks().length > 0;
+          if (hasAudioTrack && hasVideoTrack) {
+            attachSyncedRemoteStream();
+          } else {
+            if (state.cinemaOntrackAttachTimer) clearTimeout(state.cinemaOntrackAttachTimer);
+            state.cinemaOntrackAttachTimer = setTimeout(attachSyncedRemoteStream, 260);
           }
         };
 
@@ -3011,7 +3425,7 @@
           if (pc.connectionState === "connected") {
             delete state.cinemaNegotiating[peerId];
             state.cinemaReceiverRecoveryAt = 0;
-            applyCinemaReceiverSyncHints(pc, 0.08);
+            applyCinemaReceiverSyncHints(pc);
             startCinemaAvSyncMonitor(pc);
             setCinemaLoadingOverlay(false);
             showToast(`🎬 Live stream connected!`);
@@ -3024,7 +3438,9 @@
               ) {
                 sendCinemaSignal(peerId, {
                   signalType: "requestStream",
-                  streamEpoch: state.cinemaStreamEpoch
+                  streamEpoch: state.cinemaStreamEpoch,
+                  ultraSaverMode: !!state.ultraSaverMode,
+                  isLowNetwork: !!state.isLowNetwork
                 });
               }
             }, 1500);
@@ -3040,7 +3456,10 @@
         }
 
         const answer = await pc.createAnswer();
-        const tunedAnswer = { type: answer.type, sdp: tuneCinemaSdpForMovieSync(answer.sdp) };
+        // Viewer ALWAYS enforces its own Ultra Data Saver SDP cap (b=AS/b=TIAS) in its Answer SDP
+        // so Host's WebRTC encoder cannot exceed ~400 kbps even if Host has switch OFF!
+        const viewerProfile = getCinemaQualityProfile(state.ultraSaverMode, state.isLowNetwork);
+        const tunedAnswer = { type: answer.type, sdp: tuneCinemaSdpForMovieSync(answer.sdp, viewerProfile) };
         await pc.setLocalDescription(tunedAnswer);
         sendCinemaSignal(peerId, {
           signalType: "answer",
@@ -3088,6 +3507,8 @@
       clientId: state.clientId,
       uid: state.user.uid,
       name: state.user.name,
+      ultraSaverMode: !!state.ultraSaverMode,
+      isLowNetwork: !!state.isLowNetwork,
       joinedAt: Date.now()
     }).catch(() => {});
     myViewerRef.onDisconnect().remove().catch(() => {});
@@ -3113,6 +3534,7 @@
 
     state.cinemaViewersRef.on("value", (snap) => {
       const viewers = snap.val() || {};
+      const prevViewers = state.cinemaKnownViewers || {};
       state.cinemaKnownViewers = viewers;
       Object.keys(state.cinemaPeers).forEach((pid) => {
         if (!viewers[pid]) cleanupCinemaPeer(pid);
@@ -3120,8 +3542,17 @@
       if (isLocalCinemaHost()) {
         const activeViewerIds = Object.keys(viewers).filter((id) => id !== state.clientId);
         activeViewerIds.forEach((vid) => {
-          if (!state.cinemaPeers[vid]) {
+          const curPc = state.cinemaPeers[vid];
+          if (!curPc) {
             sendCinemaOfferToViewer(vid, false);
+          } else if (curPc.connectionState === "connected") {
+            const oldSaver = !!(prevViewers[vid] && prevViewers[vid].ultraSaverMode);
+            const newSaver = !!(viewers[vid] && viewers[vid].ultraSaverMode);
+            if (oldSaver !== newSaver) {
+              const lv = $("localVideoPlayer");
+              tuneCinemaSenderBitrate(curPc, !!(lv && lv.paused && state.cinemaSendersThrottled), vid);
+              sendCinemaOfferToViewer(vid, true);
+            }
           }
         });
       }
@@ -3447,13 +3878,48 @@
     const infoEl = $("ultraSaverMonitorInfo");
     if (infoEl) {
       infoEl.classList.toggle("is-active", on);
+      const liveKbps = Number(state.cinemaLiveRateKbps || 0);
+      const liveMbHr = liveKbps > 0 ? Math.round((liveKbps * 3600) / 8 / 1024) : 0;
+      const liveTag = liveKbps > 0 ? ` • Live: ${liveKbps} kbps (~${liveMbHr} MB/hr)` : "";
       if (on) {
         const sinceStr = state.ultraSaverSince
           ? new Date(state.ultraSaverSince).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
           : "Active";
-        infoEl.textContent = `⚡ Active (Locked ON since ${sinceStr}) • Anti-Hang + ~240–280 MB/hr (1 GB ≈ 3.5–4.5 hrs)`;
+        infoEl.textContent = `⚡ Active (Locked ON since ${sinceStr}) • Anti-Hang + ~200–240 MB/hr (1 GB ≈ 4+ hrs)${liveTag}`;
       } else {
-        infoEl.textContent = "Mode: OFF — Full Original HD Quality (5G / Wi-Fi)";
+        infoEl.textContent = `Mode: OFF — Full Original HD Quality (5G / Wi-Fi)${liveTag}`;
+      }
+    }
+  }
+
+  function notifyCinemaPeersOfSaverPref() {
+    if (state.cinemaViewersRef && state.clientId) {
+      state.cinemaViewersRef.child(state.clientId).update({
+        ultraSaverMode: !!state.ultraSaverMode,
+        isLowNetwork: !!state.isLowNetwork
+      }).catch(() => {});
+    }
+    if (isLocalCinemaRemoteViewer() && state.cinemaHostClientId) {
+      const hostId = state.cinemaHostClientId;
+      const dc = state.cinemaDataChannels[hostId];
+      let sentDc = false;
+      if (dc && dc.readyState === "open") {
+        try {
+          dc.send(JSON.stringify({
+            type: "cinemaSaverPref",
+            from: state.clientId,
+            ultraSaverMode: !!state.ultraSaverMode,
+            isLowNetwork: !!state.isLowNetwork
+          }));
+          sentDc = true;
+        } catch {}
+      }
+      if (!sentDc) {
+        sendCinemaSignal(hostId, {
+          signalType: "saverPref",
+          ultraSaverMode: !!state.ultraSaverMode,
+          isLowNetwork: !!state.isLowNetwork
+        });
       }
     }
   }
@@ -3484,11 +3950,17 @@
     if (isLocalCinemaHost()) {
       const lv = $("localVideoPlayer");
       const isPaused = !!(lv && lv.paused);
-      Object.values(state.cinemaPeers || {}).forEach((pc) => {
+      Object.entries(state.cinemaPeers || {}).forEach(([vid, pc]) => {
         if (pc && pc.connectionState === "connected") {
-          tuneCinemaSenderBitrate(pc, isPaused && state.cinemaSendersThrottled);
+          tuneCinemaSenderBitrate(pc, isPaused && state.cinemaSendersThrottled, vid);
+          if (wasOn !== on) {
+            sendCinemaOfferToViewer(vid, true);
+          }
         }
       });
+    } else if (wasOn !== on) {
+      // Viewer toggled switch: notify Host immediately so Host caps this viewer's stream live!
+      notifyCinemaPeersOfSaverPref();
     }
 
     // Live-apply YouTube quality hint (OFF = Full HD default, ON = Ultra Data Saver)
@@ -3525,6 +3997,8 @@
   function initLitePerformanceMode() {
     const saved = readSavedLitePref();
     if (saved === "1") {
+      // Auto-migrate existing users who previously enabled Anti-Lag directly into locked Ultra Data Saver!
+      try { localStorage.setItem("cjx_ultra_saver_mode", "1"); } catch {}
       applyLitePerformanceMode(true, false);
     } else {
       applyLitePerformanceMode(false, false);
@@ -6532,7 +7006,7 @@
       }
     }, {
       root: grid,
-      rootMargin: "360px 0px",
+      rootMargin: state.ultraSaverMode ? "60px 0px" : "360px 0px",
       threshold: 0.01
     });
     grid.querySelectorAll("button.sticker-tile-btn").forEach((btn) => obs.observe(btn));
@@ -6603,7 +7077,7 @@
   }
 
   async function preloadAllStickersInBackground() {
-    // Low-Data Optimization (v4.5.16): NEVER download animated .webp stickers on page startup!
+    // Low-Data Optimization (v4.5.17): NEVER download animated .webp stickers on page startup!
     // Stickers load strictly on-demand when the user taps the Sticker button, and stay permanently cached afterward.
     if (stickerState.preloadStarted) return;
     stickerState.preloadStarted = true;
@@ -6616,7 +7090,8 @@
     if (!grid) return;
     const firstBatch = [];
     const urls = getExactStickerUrls();
-    for (let i = 0; i < Math.min(STICKER_PRIORITY_COUNT, urls.length); i++) {
+    const initialCount = state.ultraSaverMode ? 6 : STICKER_PRIORITY_COUNT;
+    for (let i = 0; i < Math.min(initialCount, urls.length); i++) {
       if (!stickerState.loadedSet.has(urls[i])) firstBatch.push(i);
     }
     if (firstBatch.length) enqueueStickerIndices(firstBatch, true);
@@ -9057,7 +9532,7 @@
       applyLitePerformanceMode(e.target.checked, true);
       showToast(
         e.target.checked
-          ? "⚡ Anti-Hang & Ultra Data Saver ON (1 GB ≈ 3.5–4.5 hrs) — Locked ON until you turn it OFF"
+          ? "⚡ Anti-Hang & Ultra Data Saver ON (~200–240 MB/hr, 1 GB ≈ 4+ hrs) — Locked ON until you turn it OFF"
           : "✨ Full Original HD Mode ON (5G / Wi-Fi)"
       );
     };
@@ -9972,11 +10447,13 @@
 
     applyYouTubeDataSaverQuality();
     if (isLocalCinemaHost()) {
-      Object.values(state.cinemaPeers || {}).forEach((pc) => {
+      Object.entries(state.cinemaPeers || {}).forEach(([vid, pc]) => {
         if (pc && pc.connectionState === "connected") {
-          tuneCinemaSenderBitrate(pc, !!state.cinemaSendersThrottled);
+          tuneCinemaSenderBitrate(pc, !!state.cinemaSendersThrottled, vid);
         }
       });
+    } else {
+      notifyCinemaPeersOfSaverPref();
     }
   }
 

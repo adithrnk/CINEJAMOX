@@ -10,7 +10,7 @@
 <table align="center">
   <tr>
     <td align="center">
-      <b>UNIFIED ANTI-HANG & ULTRA DATA SAVER • v4.5.16</b><br/>
+      <b>ZERO-LAG LIP-SYNC & HARD ULTRA DATA SAVER • v4.5.17</b><br/>
       <sub>Featuring improved <b>Cinema Room sync and clarity</b> • <b>Subtitle controls</b> • <b>Instant room alerts</b></sub><br/>
       <sub><i>Shared movie nights together on CINEJAMOX</i></sub>
     </td>
@@ -21,7 +21,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.5.16-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.5.17-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -53,6 +53,7 @@
 
 | Version | Fixed Issues |
 | :--- | :--- |
+| **v4.5.17** | Fixed Cinema Room dialogue lagging behind action with a 4-layer automatic A/V lip-sync engine (10ms Opus FEC low-latency audio frames, 0ms minimum audio receiver delay, dynamic windowed-delta video playout alignment matching measured audio jitter + host/device output latency, synchronized dual-track startup, and automatic runaway audio-FIFO flush); fixed Ultra Data Saver still burning data when turned ON by a viewer via per-viewer signaling + hard RFC SDP `b=AS`/`b=TIAS` caps in both Offer and Answer (~380–400 kbps video + 40 kbps stereo Opus ≈ 200–240 MB/hr so 1 GB lasts ~4+ hrs, even when the Host is on 5G/Wi-Fi with switch OFF), backed by a 3-second Host outbound bitrate watchdog and live KB/s monitor in Settings. |
 | **v4.5.16** | Unified all data-saving & anti-lag features into a single **Anti-Hang & Ultra Data Saver Mode** switch in Settings (available on all devices): when OFF (default), 5G/Wi-Fi users keep full original HD video quality, full YouTube auto quality, and visual animations untouched; when ON, disables heavy GPU blur/animations and activates Ultra Data Saver (~560 kbps VP9/H.264 @ 24fps + 48 kbps stereo Opus ≈ 240–280 MB/hr so 1 GB lasts ~3.5–4.5 hrs, 40 kbps pause throttling, and fast viewport-only cached stickers); locked switch persistence across refresh, app restart & logout until manually turned OFF, with live BOSS Admin monitoring; kept Cinema Room Auto-Pause protection strictly common (always ON for everyone). |
 | **v4.5.15** | Fixed excessive mobile/web data consumption (up to 80% less data while preserving sharp quality): replaced Cinema Room's 5–12 Mbps WebRTC floor with adaptive **Smart HD** (720p @ 24fps, ~850 kbps video + 64 kbps Opus stereo = ~380 MB/hr), VP9/H.264 codec preference, automatic downscaling from 1080p/4K, 95% pause data-throttling, and a Settings Data Mode selector (`Smart HD` / `Ultra Saver` / `Full HD`); switched versioned Service Worker assets to Cache-First + ETag `no-cache` HTML checks; eliminated startup sticker downloads, idle Voice WebRTC connections, duplicate Firebase writes, and 2-second Cinema Room Firebase heartbeats; fixed Cinema Room unexpected auto-pauses by removing accidental single-tap pause (double-tap or Play/Pause buttons instead), adding Screen Wake Lock, multi-retry unexpected-pause recovery, and stale-command rejection. |
 | **v4.5.14** | Fixed Cinema Room audio/dialogue lip-sync delay behind video (locked live WebRTC `MediaStream` `playbackRate` to `1.0`, preserved native WebRTC `ev.streams[0]` sync group, applied equal 80ms `playoutDelayHint`/`jitterBufferTarget` on both audio and video receivers, eliminated live pause/resume audio sink backlog, deferred Web Audio fallback until playback starts, and tuned Opus SDP with `usedtx=0;ptime=20`); made YouTube auto-play unmuted with a dedicated Sound (Mute/Unmute) toggle button in the center control slot and common Fullscreen HUD; switched Service Worker app shell to Network-First (`updateViaCache: "none"`) and hardened entry update popups + Updates Bell so new versions always display immediately. |

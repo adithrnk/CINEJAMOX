@@ -1,6 +1,6 @@
 /* =========================================================
-   CINEJAMOX — Low-Data Smart Cache Service Worker (v4.5.16)
-   - Versioned App Assets (?v=4.5.16): Cache-First (0 KB re-download on repeat opens;
+   CINEJAMOX — Low-Data Smart Cache Service Worker (v4.5.17)
+   - Versioned App Assets (?v=4.5.17): Cache-First (0 KB re-download on repeat opens;
      instant refresh whenever index.html references a new ?v= build!)
    - HTML Navigation (index.html / ./): Network-First with HTTP ETag validation (no-cache -> 304)
      so new deploys & update popups always appear immediately without re-downloading unchanged bytes.
@@ -8,14 +8,14 @@
    - Media / Byte-Range Requests: Bypassed directly to browser for native seeking & streaming.
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.5.16";
+const CACHE_NAME = "cinejamox-cache-v4.5.17";
 const STICKER_CACHE_NAME = "cinejamox-stickers-v1";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=4.5.16",
-  "./app.js?v=4.5.16",
-  "./config.js?v=4.5.16",
+  "./styles.css?v=4.5.17",
+  "./app.js?v=4.5.17",
+  "./config.js?v=4.5.17",
   "./manifest.json"
 ];
 

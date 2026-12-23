@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.16)
+ * CINEJAMOX Configuration File (v4.5.17)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,20 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.16",
+  version: "4.5.17",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.16",
-    title: "Unified Anti-Hang & Ultra Data Saver Switch + Full HD Default",
-    highlights: "Full original HD quality stays untouched by default for 5G/Wi-Fi users; one single Anti-Hang & Ultra Data Saver switch unlocks zero-hang performance + ~3.5–4.5 hrs per 1 GB with permanent persistence across refresh/logout and BOSS monitoring.",
+    version: "4.5.17",
+    title: "Cinema Room Zero-Delay Lip-Sync Engine & Hard Per-Viewer Ultra Data Saver",
+    highlights: "Fixed Cinema Room dialogue lagging behind action with an automatic closed-loop A/V lip-sync controller, and fixed Ultra Data Saver burning data when enabled on the viewer side via per-viewer SDP bandwidth caps (~200–240 MB/hr, 1 GB ≈ 4+ hrs).",
     details: [
-      "Full HD Default (Switch OFF): 5G & Wi-Fi users keep full original HD video quality, full YouTube auto quality, and all visual themes/motions untouched.",
-      "Single Anti-Hang & Ultra Data Saver Switch (Switch ON): Works on all devices (Android, iPhone, iPad, Desktop) — disables heavy GPU blur/animations to stop hanging AND caps stream bitrate cleanly (~560 kbps VP9/H.264 @ 24fps + 48 kbps stereo Opus ≈ 265 MB/hr so 1 GB lasts ~3.5–4.5 hrs, plus 40 kbps pause throttling & fast viewport-only cached stickers).",
-      "Locked Persistence & Monitoring: Once turned ON, the switch NEVER resets on page refresh, app restart, or logout until manually turned OFF. BOSS Admin Console live-monitors which users have Ultra Data Saver enabled.",
-      "Cinema Room Auto-Pause Protection stays COMMON (always ON for every user regardless of the switch)."
+      "Cinema Room Automatic A/V Lip-Sync Fix: Keeps audio receiver at 0ms minimum latency (10ms Opus FEC frames) while dynamically aligning video playout delay to measured windowed audio jitter + host/device audio output latency so dialogue hits at the exact moment of action—plus automatic pipeline flush if audio ever drifts, synchronized dual-track startup, and clean seek re-lock.",
+      "Hard Per-Viewer Ultra Data Saver Fix: Viewers who turn ON Anti-Hang & Ultra Data Saver now signal their saver state to the Host AND enforce RFC SDP b=AS/b=TIAS bandwidth caps (~400 kbps video + 40 kbps stereo Opus ≈ 200–240 MB/hr → 1 GB lasts ~4+ hrs) directly in their Answer SDP, backed by a 3-second Host outbound bitrate watchdog—even if the Host is on 5G/Wi-Fi with switch OFF!",
+      "Existing Users Auto-Upgraded: Anyone who already turned the Anti-Lag / Ultra Data Saver switch ON automatically gets the new hard SDP caps & lip-sync engine immediately upon reload, while 5G/Wi-Fi users with switch OFF keep full original HD."
     ]
   },
 

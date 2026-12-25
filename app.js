@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.17";
+  const APP_BUILD_VERSION = "4.5.18";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.17 is Live! Fixed Cinema Room dialogue-behind-action lip-sync automatically + enforced hard per-viewer SDP Ultra Data Saver (~200–240 MB/hr, 1 GB ≈ 4+ hrs even when only the viewer turns it ON).", time: "v4.5.17", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.18 is Live! Added a zero-delay Fullscreen Seek Bar with -10s / round VLC Play-Pause / +10s, moved Exit Fullscreen to bottom-left, kept Mic at top-right, and stacked all right controls cleanly in the black margin outside the movie frame.", time: "v4.5.18", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -837,7 +837,7 @@
 
     const exitFs = $("exitFullscreenBtn");
     if (exitFs) {
-      exitFs.innerHTML = `${ICONS.exitFullscreen}<span>Exit Fullscreen</span>`;
+      exitFs.innerHTML = `${ICONS.exitFullscreen}<span>Exit</span>`;
     }
 
     const transportBar = document.querySelector(".transport-bar");
@@ -1049,7 +1049,7 @@
     const fsBtn = $("fsSubtitlesToggleBtn");
     if (fsBtn) {
       fsBtn.classList.toggle("hidden", !state.isFullscreen);
-      fsBtn.textContent = `Subtitles ${enabled ? "ON" : "OFF"}`;
+      fsBtn.innerHTML = `<span class="fs-sub-long">Subtitles ${enabled ? "ON" : "OFF"}</span><span class="fs-sub-short">Subs ${enabled ? "ON" : "OFF"}</span>`;
       fsBtn.setAttribute("aria-pressed", String(enabled));
       fsBtn.classList.toggle("is-on", enabled);
     }
@@ -5024,11 +5024,13 @@
     const bar = $("fsChatInputBar");
     const kbBtn = $("fsKeyboardBtn");
     const input = $("fsChatInput");
+    const seekDock = $("fsSeekDock");
     if (!bar) return;
 
     state.fsChatInputOpen = typeof forceOpen === "boolean" ? forceOpen : !state.fsChatInputOpen;
     bar.classList.toggle("hidden", !state.fsChatInputOpen);
     if (kbBtn) kbBtn.classList.toggle("active", state.fsChatInputOpen);
+    if (seekDock) seekDock.classList.toggle("hidden", !state.isFullscreen || state.fsChatInputOpen);
 
     if (!state.fsChatInputOpen) {
       $("fsStickerPopover")?.classList.add("hidden");
@@ -5056,14 +5058,15 @@
       stage.appendChild(overlay);
     }
 
-    // 2. Top-Right Controls Cluster: Mic + Keyboard + Chat ON/OFF
+    // 2. Top-Right: ONLY Mic Button (aligned cleanly inside right black pillarbox)
+    //    Right-Side Stack (#fsCinemaRightControls): Type + Chat + Exit Room + Sound + Subtitles
     let controls = $("fsControlsCluster");
     if (!controls) {
       controls = document.createElement("div");
       controls.id = "fsControlsCluster";
       controls.className = "fs-controls-cluster hidden";
 
-      // Mic Button
+      // Mic Button (ONLY item at top-right)
       const micBtn = document.createElement("button");
       micBtn.id = "fsMicToggleBtn";
       micBtn.type = "button";
@@ -5075,7 +5078,7 @@
         toggleMic();
       };
 
-      // Floating Keyboard / Chat Input Trigger
+      // Floating Keyboard / Chat Input Trigger (stacked in right column)
       const kbBtn = document.createElement("button");
       kbBtn.id = "fsKeyboardBtn";
       kbBtn.type = "button";
@@ -5087,29 +5090,28 @@
         toggleFullscreenChatInput();
       };
 
-      // Chat ON/OFF Toggle
+      // Chat ON/OFF Toggle (stacked in right column)
       const toggleBtn = document.createElement("button");
       toggleBtn.id = "fsChatToggleBtn";
       toggleBtn.type = "button";
       toggleBtn.className = "fs-ctrl-pill fs-chat-toggle-btn";
-      toggleBtn.textContent = "💬 Chat: ON";
+      toggleBtn.textContent = "Chat ON";
       toggleBtn.onclick = (e) => {
         e.stopPropagation();
         state.fsChatEnabled = !state.fsChatEnabled;
-        toggleBtn.textContent = state.fsChatEnabled ? "💬 Chat: ON" : "💬 Chat: OFF";
+        toggleBtn.textContent = state.fsChatEnabled ? "Chat ON" : "Chat OFF";
         toggleBtn.classList.toggle("is-off", !state.fsChatEnabled);
         if (!state.fsChatEnabled && overlay) overlay.innerHTML = "";
       };
 
-      const subtitlesBtn = document.createElement("button");
-      subtitlesBtn.id = "fsSubtitlesToggleBtn";
-      subtitlesBtn.type = "button";
-      subtitlesBtn.className = "fs-ctrl-pill fs-subtitles-btn hidden";
-      subtitlesBtn.textContent = "Subtitles OFF";
-      subtitlesBtn.setAttribute("aria-pressed", "false");
-      subtitlesBtn.onclick = (e) => {
+      const exitRoomBtn = document.createElement("button");
+      exitRoomBtn.id = "fsExitRoomBtn";
+      exitRoomBtn.type = "button";
+      exitRoomBtn.className = "fs-ctrl-pill fs-exit-room-btn hidden";
+      exitRoomBtn.textContent = "Exit Room";
+      exitRoomBtn.onclick = (e) => {
         e.stopPropagation();
-        toggleActiveSourceSubtitles();
+        $("exitRoomTopBtn")?.click();
       };
 
       const soundBtn = document.createElement("button");
@@ -5124,26 +5126,29 @@
         toggleActiveSourceMute();
       };
 
-      const exitRoomBtn = document.createElement("button");
-      exitRoomBtn.id = "fsExitRoomBtn";
-      exitRoomBtn.type = "button";
-      exitRoomBtn.className = "fs-ctrl-pill fs-exit-room-btn hidden";
-      exitRoomBtn.textContent = "Exit Room";
-      exitRoomBtn.onclick = (e) => {
+      const subtitlesBtn = document.createElement("button");
+      subtitlesBtn.id = "fsSubtitlesToggleBtn";
+      subtitlesBtn.type = "button";
+      subtitlesBtn.className = "fs-ctrl-pill fs-subtitles-btn hidden";
+      subtitlesBtn.innerHTML = `<span class="fs-sub-long">Subtitles OFF</span><span class="fs-sub-short">Subs OFF</span>`;
+      subtitlesBtn.setAttribute("aria-pressed", "false");
+      subtitlesBtn.onclick = (e) => {
         e.stopPropagation();
-        $("exitRoomTopBtn")?.click();
+        toggleActiveSourceSubtitles();
       };
 
+      // Top-right gets ONLY Mic button
       controls.appendChild(micBtn);
-      controls.appendChild(kbBtn);
-      controls.appendChild(toggleBtn);
       stage.appendChild(controls);
 
+      // Right-side black-margin vertical column gets ALL 5 controls cleanly aligned
       let cinemaControls = $("fsCinemaRightControls");
       if (!cinemaControls) {
         cinemaControls = document.createElement("div");
         cinemaControls.id = "fsCinemaRightControls";
         cinemaControls.className = "fs-cinema-right-controls hidden";
+        cinemaControls.appendChild(kbBtn);
+        cinemaControls.appendChild(toggleBtn);
         cinemaControls.appendChild(exitRoomBtn);
         cinemaControls.appendChild(soundBtn);
         cinemaControls.appendChild(subtitlesBtn);
@@ -5152,6 +5157,85 @@
       updateCinemaSubtitleControls();
       updateSoundToggleControls();
       updateRoomPrivacyUI();
+    }
+
+    // 2b. Bottom-Center Working Fullscreen Seek Bar + VLC-Style Round Play/Pause (Common to ALL sources!)
+    let fsSeekDock = $("fsSeekDock");
+    if (!fsSeekDock) {
+      fsSeekDock = document.createElement("div");
+      fsSeekDock.id = "fsSeekDock";
+      fsSeekDock.className = "fs-seek-dock hidden";
+      fsSeekDock.innerHTML = `
+        <div class="fs-seek-actions-row">
+          <button type="button" id="fsSeekBack10Btn" class="fs-seek-step-btn" title="Backward 10s">-10s</button>
+          <button type="button" id="fsCenterPlayPauseBtn" class="fs-center-play-btn" title="Play / Pause" aria-label="Play or Pause">${ICONS.play}</button>
+          <button type="button" id="fsSeekFwd10Btn" class="fs-seek-step-btn" title="Forward 10s">+10s</button>
+        </div>
+        <div class="fs-seek-track-row">
+          <span id="fsSeekCurrentTime" class="fs-seek-time">00:00</span>
+          <input type="range" id="fsSeekSlider" class="fs-seek-slider" min="0" max="1000" value="0" step="1" aria-label="Fullscreen Video Seek Slider" />
+          <span id="fsSeekTotalTime" class="fs-seek-time">00:00</span>
+        </div>
+      `;
+
+      // Prevent taps/drags inside the seek dock from bubbling to video tap / YouTube shield
+      ["click", "pointerdown", "touchstart"].forEach((evt) => {
+        fsSeekDock.addEventListener(evt, (e) => e.stopPropagation(), { passive: true });
+      });
+
+      const fsSlider = fsSeekDock.querySelector("#fsSeekSlider");
+      if (fsSlider) {
+        fsSlider.addEventListener("input", () => {
+          state.isScrubbingSeek = true;
+          const valNum = Number(fsSlider.value || 0);
+          const pct = Math.max(0, Math.min(100, valNum / 10));
+          fsSlider.style.setProperty("--seek-pct", `${pct}%`);
+          const dur = Math.max(1, getCurrentMediaDuration());
+          const previewSec = (valNum / 1000) * dur;
+          const timeStr = formatTime(previewSec);
+          if ($("fsSeekCurrentTime")) $("fsSeekCurrentTime").textContent = timeStr;
+          if ($("seekCurrentTime")) $("seekCurrentTime").textContent = timeStr;
+          if ($("cinemaSeekSlider")) $("cinemaSeekSlider").value = String(valNum);
+        });
+
+        const finishFsScrub = () => {
+          if (!state.isScrubbingSeek) return;
+          state.isScrubbingSeek = false;
+          const dur = Math.max(1, getCurrentMediaDuration());
+          const targetSec = (Number(fsSlider.value || 0) / 1000) * dur;
+          commitSeekToSeconds(targetSec);
+        };
+
+        fsSlider.addEventListener("change", finishFsScrub);
+        fsSlider.addEventListener("pointerup", finishFsScrub);
+        fsSlider.addEventListener("touchend", finishFsScrub);
+      }
+
+      fsSeekDock.querySelector("#fsSeekBack10Btn").onclick = (e) => {
+        e.stopPropagation();
+        commitSeekToSeconds(Math.max(0, getCurrentPlaybackTime() - 10));
+      };
+
+      fsSeekDock.querySelector("#fsSeekFwd10Btn").onclick = (e) => {
+        e.stopPropagation();
+        commitSeekToSeconds(getCurrentPlaybackTime() + 10);
+      };
+
+      fsSeekDock.querySelector("#fsCenterPlayPauseBtn").onclick = (e) => {
+        e.stopPropagation();
+        if (!state.currentMedia) {
+          showToast("Load a video first to play or pause.");
+          return;
+        }
+        if (isMediaCurrentlyPlaying()) {
+          $("syncPauseBtn")?.click();
+        } else {
+          $("syncPlayBtn")?.click();
+        }
+        setTimeout(() => syncSeekSliderUI(), 40);
+      };
+
+      stage.appendChild(fsSeekDock);
     }
 
     // 3. Floating Bottom Chat Input Bar (pops mobile keyboard without blocking video)
@@ -5277,7 +5361,9 @@
       ensureFullscreenChatOverlay();
       if (exitBtn) exitBtn.classList.remove("hidden");
       if ($("fsControlsCluster")) $("fsControlsCluster").classList.remove("hidden");
+      if ($("fsSeekDock")) $("fsSeekDock").classList.toggle("hidden", !!state.fsChatInputOpen);
       if (fsBtn) fsBtn.innerHTML = `${ICONS.exitFullscreen}<span class="btn-label">Exit</span>`;
+      syncSeekSliderUI();
 
       try {
         // Request native fullscreen on the wrapper stage (#playerStage) across ALL devices including Android
@@ -5300,6 +5386,7 @@
       toggleFullscreenChatInput(false);
       if (exitBtn) exitBtn.classList.add("hidden");
       if ($("fsControlsCluster")) $("fsControlsCluster").classList.add("hidden");
+      if ($("fsSeekDock")) $("fsSeekDock").classList.add("hidden");
       if ($("fsChatOverlay")) $("fsChatOverlay").innerHTML = "";
       if (fsBtn) fsBtn.innerHTML = `${ICONS.fullscreen}<span class="btn-label">Fullscreen</span>`;
 
@@ -6062,21 +6149,112 @@
     return (state.embedSyncState && state.embedSyncState.duration) || 9000;
   }
 
+  function isMediaCurrentlyPlaying() {
+    if (!state.currentMedia) return false;
+    if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState && window.YT?.PlayerState) {
+      try {
+        const ps = state.ytPlayer.getPlayerState();
+        return ps === YT.PlayerState.PLAYING || ps === YT.PlayerState.BUFFERING;
+      } catch {
+        return !!state.currentMedia.playing;
+      }
+    }
+    if (state.currentMedia.source === "local") {
+      if (isLocalCinemaRemoteViewer()) {
+        return !!(state.cinemaRemoteMeta && state.cinemaRemoteMeta.playing);
+      }
+      const lv = $("localVideoPlayer");
+      return !!(lv && !lv.paused && !lv.ended);
+    }
+    if (state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url)) {
+      const lv = $("localVideoPlayer");
+      return !!(lv && !lv.paused && !lv.ended);
+    }
+    return !!(state.embedSyncState && state.embedSyncState.playing);
+  }
+
+  // Unified Zero-Delay Seek Handler (shared by Normal Seek Bar & Fullscreen Seek Bar)
+  function commitSeekToSeconds(targetSec) {
+    if (!canControlCurrentPlayback()) return;
+    if (!state.currentMedia) {
+      showToast("Load a video first to seek.");
+      return;
+    }
+    const dur = Math.max(1, getCurrentMediaDuration());
+    const clamped = Math.max(0, Math.min(dur, targetSec));
+    let isPlayingNow = true;
+    if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState && window.YT?.PlayerState) {
+      try { isPlayingNow = state.ytPlayer.getPlayerState() !== YT.PlayerState.PAUSED; } catch {}
+    } else if (state.currentMedia.source === "local" && isLocalCinemaRemoteViewer()) {
+      isPlayingNow = !!(state.cinemaRemoteMeta && state.cinemaRemoteMeta.playing);
+    } else if (state.currentMedia.source === "local" || state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url)) {
+      const lv = $("localVideoPlayer");
+      isPlayingNow = lv ? !lv.paused : true;
+    } else if (state.embedSyncState) {
+      isPlayingNow = true;
+    }
+
+    suppressSyncFor(350);
+    seekAndPlay(clamped, isPlayingNow, true, true);
+    if (isLocalCinemaRemoteViewer()) {
+      sendCinemaControlCommand("seek", clamped, isPlayingNow, dur);
+    } else {
+      if (isLocalCinemaHost()) {
+        drawCinemaCanvasOnce();
+        pushHostStateOverDataChannel(null, "seek");
+      }
+      broadcastEvent({
+        type: "playback",
+        action: "seek",
+        media: sanitizeMediaForSync(state.currentMedia),
+        time: clamped,
+        playing: isPlayingNow,
+        duration: dur
+      });
+    }
+    syncSeekSliderUI();
+  }
+
   function syncSeekSliderUI() {
     const slider = $("cinemaSeekSlider");
     const curLbl = $("seekCurrentTime");
     const totLbl = $("seekTotalTime");
-    if (!slider) return;
+    const fsSlider = $("fsSeekSlider");
+    const fsCurLbl = $("fsSeekCurrentTime");
+    const fsTotLbl = $("fsSeekTotalTime");
+    const fsPlayBtn = $("fsCenterPlayPauseBtn");
 
     const dur = Math.max(1, getCurrentMediaDuration());
     const cur = Math.max(0, Math.min(dur, getCurrentPlaybackTime()));
-
-    if (curLbl && !state.isScrubbingSeek) curLbl.textContent = formatTime(cur);
-    if (totLbl) totLbl.textContent = formatTime(dur);
+    const curStr = formatTime(cur);
+    const totStr = formatTime(dur);
 
     if (!state.isScrubbingSeek) {
-      const ratio = Math.round((cur / dur) * 1000);
-      slider.value = String(Math.max(0, Math.min(1000, ratio)));
+      if (curLbl) curLbl.textContent = curStr;
+      if (fsCurLbl) fsCurLbl.textContent = curStr;
+    }
+    if (totLbl) totLbl.textContent = totStr;
+    if (fsTotLbl) fsTotLbl.textContent = totStr;
+
+    if (!state.isScrubbingSeek) {
+      const ratio = Math.max(0, Math.min(1000, Math.round((cur / dur) * 1000)));
+      const pct = ratio / 10;
+      if (slider) slider.value = String(ratio);
+      if (fsSlider) {
+        fsSlider.value = String(ratio);
+        fsSlider.style.setProperty("--seek-pct", `${pct}%`);
+      }
+    }
+
+    if (fsPlayBtn) {
+      const playing = isMediaCurrentlyPlaying();
+      const targetMode = playing ? "pause" : "play";
+      if (fsPlayBtn.dataset.iconMode !== targetMode) {
+        fsPlayBtn.dataset.iconMode = targetMode;
+        fsPlayBtn.innerHTML = playing ? ICONS.pause : ICONS.play;
+        fsPlayBtn.title = playing ? "Pause" : "Play";
+        fsPlayBtn.setAttribute("aria-label", playing ? "Pause video" : "Play video");
+      }
     }
   }
 
@@ -7077,7 +7255,7 @@
   }
 
   async function preloadAllStickersInBackground() {
-    // Low-Data Optimization (v4.5.17): NEVER download animated .webp stickers on page startup!
+    // Low-Data Optimization (v4.5.18): NEVER download animated .webp stickers on page startup!
     // Stickers load strictly on-demand when the user taps the Sticker button, and stay permanently cached afterward.
     if (stickerState.preloadStarted) return;
     stickerState.preloadStarted = true;
@@ -8581,48 +8759,7 @@
       showToast(`Cleared ${src.toUpperCase()} panel`);
     };
 
-    // Working Cinema SeekBar Slider + -10s / +10s Step Controls (Reflects across ALL devices!)
-    const commitSeekToSeconds = (targetSec) => {
-      if (!canControlCurrentPlayback()) return;
-      if (!state.currentMedia) {
-        showToast("Load a video first to seek.");
-        return;
-      }
-      const dur = Math.max(1, getCurrentMediaDuration());
-      const clamped = Math.max(0, Math.min(dur, targetSec));
-      let isPlayingNow = true;
-      if (state.currentMedia.source === "youtube" && state.ytPlayer?.getPlayerState) {
-        try { isPlayingNow = state.ytPlayer.getPlayerState() !== YT.PlayerState.PAUSED; } catch {}
-      } else if (state.currentMedia.source === "local" && isLocalCinemaRemoteViewer()) {
-        isPlayingNow = !!(state.cinemaRemoteMeta && state.cinemaRemoteMeta.playing);
-      } else if (state.currentMedia.source === "local" || state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url)) {
-        const lv = $("localVideoPlayer");
-        isPlayingNow = lv ? !lv.paused : true;
-      } else if (state.embedSyncState) {
-        isPlayingNow = true;
-      }
-
-      suppressSyncFor(350);
-      seekAndPlay(clamped, isPlayingNow, true, true);
-      if (isLocalCinemaRemoteViewer()) {
-        sendCinemaControlCommand("seek", clamped, isPlayingNow, dur);
-      } else {
-        if (isLocalCinemaHost()) {
-          drawCinemaCanvasOnce();
-          pushHostStateOverDataChannel(null, "seek");
-        }
-        broadcastEvent({
-          type: "playback",
-          action: "seek",
-          media: sanitizeMediaForSync(state.currentMedia),
-          time: clamped,
-          playing: isPlayingNow,
-          duration: dur
-        });
-      }
-      syncSeekSliderUI();
-    };
-
+    // Working Cinema SeekBar Slider + -10s / +10s Step Controls (uses shared commitSeekToSeconds)
     const seekSlider = $("cinemaSeekSlider");
     if (seekSlider) {
       seekSlider.addEventListener("input", () => {

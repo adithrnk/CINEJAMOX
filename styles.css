@@ -5690,3 +5690,341 @@ body.ultra-data-saver .sync-pill {
   color: #6ee7b7;
   background: rgba(16, 185, 129, 0.16);
 }
+
+
+/* =========================================================
+   v4.5.18 PRO — CLEAN FULLSCREEN HUD (BLACK PILLARBOX MARGINS)
+   + WORKING ZERO-DELAY FULLSCREEN SEEK BAR & VLC PLAY/PAUSE
+   (Common across Cinema Room, YouTube, JioHotstar & MX Player)
+   ========================================================= */
+
+/* 1. Bottom-Left Exit Fullscreen Button (inside left black margin, outside movie frame) */
+.player-stage.is-fullscreen .exit-fullscreen-btn {
+  top: auto !important;
+  bottom: max(10px, env(safe-area-inset-bottom)) !important;
+  left: max(4px, env(safe-area-inset-left)) !important;
+  height: 30px;
+  padding: 0 10px;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: 999px;
+  background: rgba(14, 14, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  z-index: 2147483646 !important;
+}
+
+/* 2. Top-Right: ONLY Mic Button (pinned cleanly in top-right black margin) */
+.player-stage.is-fullscreen .fs-controls-cluster {
+  top: max(8px, env(safe-area-inset-top)) !important;
+  right: max(6px, env(safe-area-inset-right)) !important;
+  left: auto !important;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  width: auto;
+  z-index: 2147483646 !important;
+}
+
+.player-stage.is-fullscreen .fs-controls-cluster .fs-mic-btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* 3. Right-Side Aligned Vertical Stack (Type, Chat, Exit Room, Sound, Subtitles)
+      Strictly tucked into the right black pillarbox margin outside the 16:9 frame */
+.player-stage.is-fullscreen .fs-cinema-right-controls {
+  position: absolute !important;
+  right: max(4px, env(safe-area-inset-right)) !important;
+  bottom: max(10px, env(safe-area-inset-bottom)) !important;
+  top: auto !important;
+  z-index: 2147483646 !important;
+  transform: translateZ(0);
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  justify-content: flex-end;
+  gap: 5px !important;
+  max-height: calc(100dvh - 54px);
+}
+
+.player-stage.is-fullscreen .fs-cinema-right-controls .fs-ctrl-pill {
+  width: 92px;
+  min-width: 92px;
+  max-width: 92px;
+  height: 29px;
+  padding: 0 7px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  gap: 4px;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-stage.is-fullscreen .fs-cinema-right-controls .fs-ctrl-pill .ctrl-svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.fs-sub-short {
+  display: none;
+}
+
+.fs-sub-long {
+  display: inline;
+}
+
+/* 4. Bottom-Center Working Fullscreen Seek Bar + VLC Round Play/Pause Button */
+.fs-seek-dock {
+  position: absolute;
+  left: 50%;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  transform: translateX(-50%) translateZ(0);
+  z-index: 2147483645 !important;
+  width: min(calc(100vw - 176px), 640px);
+  width: min(calc(100dvw - 176px), calc(100dvh * 16 / 9 - 24px), 640px);
+  min-width: 210px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px 6px;
+  border-radius: 14px;
+  background: rgba(10, 10, 16, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.52);
+  touch-action: manipulation;
+}
+
+.fs-seek-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.fs-seek-step-btn {
+  height: 24px;
+  min-width: 40px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.09);
+  color: #f3f4f6;
+  font-size: 0.66rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+.fs-seek-step-btn:active {
+  transform: scale(0.93);
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.fs-center-play-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: var(--accent);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 0 14px var(--accent-glow), 0 4px 12px rgba(0, 0, 0, 0.55);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.fs-center-play-btn:active {
+  transform: scale(0.92);
+}
+
+.fs-center-play-btn .ctrl-svg {
+  width: 15px;
+  height: 15px;
+}
+
+.fs-seek-track-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.fs-seek-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #e5e7eb;
+  min-width: 38px;
+  text-align: center;
+  flex-shrink: 0;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+
+.fs-seek-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent) var(--seek-pct, 0%),
+    rgba(255, 255, 255, 0.3) var(--seek-pct, 0%),
+    rgba(255, 255, 255, 0.3) 100%
+  );
+  outline: none;
+  cursor: pointer;
+  margin: 0;
+  padding: 0;
+  touch-action: none;
+}
+
+.fs-seek-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+}
+
+.fs-seek-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+}
+
+/* Keep Cinema Room subtitles cleanly above the fullscreen seek bar */
+.player-stage.is-cinema-mode.is-fullscreen #localVideoPlayer::-webkit-media-text-track-container {
+  bottom: 14%;
+  transform: translateY(-6%);
+}
+
+/* Anti-Hang Lite Mode: zero blur cost on fullscreen seek dock */
+body.android-lite .fs-seek-dock {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: rgba(10, 10, 16, 0.88) !important;
+  box-shadow: none !important;
+}
+
+/* Compact Landscape Mobile Phones (20:9 / 19.5:9): keep ALL side buttons strictly inside black bars! */
+@media (orientation: landscape) and (max-height: 520px) {
+  .player-stage.is-fullscreen .exit-fullscreen-btn {
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    left: max(4px, env(safe-area-inset-left)) !important;
+    width: 66px;
+    max-width: 66px;
+    height: 26px;
+    padding: 0 6px;
+    justify-content: center;
+    font-size: 0.62rem;
+  }
+
+  .player-stage.is-fullscreen .fs-controls-cluster {
+    top: max(6px, env(safe-area-inset-top)) !important;
+    right: max(6px, env(safe-area-inset-right)) !important;
+  }
+
+  .player-stage.is-fullscreen .fs-controls-cluster .fs-mic-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .player-stage.is-fullscreen .fs-cinema-right-controls {
+    right: max(4px, env(safe-area-inset-right)) !important;
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+    gap: 4px !important;
+  }
+
+  .player-stage.is-fullscreen .fs-cinema-right-controls .fs-ctrl-pill {
+    width: 68px !important;
+    min-width: 68px !important;
+    max-width: 68px !important;
+    height: 25px !important;
+    padding: 0 4px !important;
+    font-size: 0.59rem !important;
+    gap: 3px !important;
+  }
+
+  .player-stage.is-fullscreen .fs-cinema-right-controls .fs-ctrl-pill .ctrl-svg {
+    width: 10px;
+    height: 10px;
+  }
+
+  .fs-sub-long {
+    display: none;
+  }
+
+  .fs-sub-short {
+    display: inline;
+  }
+
+  .fs-seek-dock {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    width: min(calc(100vw - 152px), 560px);
+    width: min(calc(100dvw - 152px), calc(100dvh * 16 / 9 - 20px), 560px);
+    padding: 4px 8px 5px;
+    gap: 3px;
+  }
+
+  .fs-center-play-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+  }
+
+  .fs-center-play-btn .ctrl-svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .fs-seek-step-btn {
+    height: 22px;
+    min-width: 36px;
+    font-size: 0.62rem;
+  }
+
+  .fs-seek-time {
+    font-size: 0.61rem;
+    min-width: 34px;
+  }
+
+  .player-stage.is-fullscreen .fs-chat-input-bar {
+    width: min(calc(100dvw - 156px), 440px);
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Portrait Fullscreen safety */
+@media (orientation: portrait) {
+  .fs-seek-dock {
+    width: min(calc(100dvw - 16px), 440px);
+    bottom: max(54px, calc(env(safe-area-inset-bottom) + 46px));
+  }
+}

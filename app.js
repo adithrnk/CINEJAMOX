@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.18";
+  const APP_BUILD_VERSION = "4.5.19";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.18 is Live! Added a zero-delay Fullscreen Seek Bar with -10s / round VLC Play-Pause / +10s, moved Exit Fullscreen to bottom-left, kept Mic at top-right, and stacked all right controls cleanly in the black margin outside the movie frame.", time: "v4.5.18", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.19 is Live! Removed the bulky background panel behind the fullscreen seek bar and added exact VLC-style tap-to-show & 2.5s auto-vanish behavior across Cinema Room and YouTube.", time: "v4.5.19", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -486,6 +486,10 @@
     fsChatEnabled: true,
     fsChatInputOpen: false,
     fsLastOverlayMsgId: null,
+    fsSeekVisible: false,
+    fsSeekHideTimer: null,
+    fsSeekPointerActive: false,
+    ytLastTapTs: 0,
     db: null,
     auth: null,
     channel: null,
@@ -1243,6 +1247,18 @@
       shield.dataset.bound = "1";
       shield.addEventListener("click", (e) => {
         e.stopPropagation();
+        if (state.isFullscreen) {
+          const nowTap = Date.now();
+          const isDoubleTap = nowTap - (state.ytLastTapTs || 0) <= 300;
+          state.ytLastTapTs = isDoubleTap ? 0 : nowTap;
+          if (isDoubleTap) {
+            handleYouTubeTouchShieldToggle();
+            showFsSeekDock(2200);
+          } else {
+            toggleFsSeekDock();
+          }
+          return;
+        }
         handleYouTubeTouchShieldToggle();
       });
       shield.addEventListener("keydown", (e) => {
@@ -5020,6 +5036,65 @@
     fsMic.title = state.micActive ? "Mute Microphone" : "Unmute Microphone";
   }
 
+  function clearFsSeekAutoHideTimer() {
+    if (state.fsSeekHideTimer) {
+      clearTimeout(state.fsSeekHideTimer);
+      state.fsSeekHideTimer = null;
+    }
+  }
+
+  function hideFsSeekDock() {
+    clearFsSeekAutoHideTimer();
+    state.fsSeekVisible = false;
+    state.fsSeekPointerActive = false;
+    const dock = $("fsSeekDock");
+    const stage = $("playerStage");
+    if (dock) dock.classList.remove("is-visible");
+    if (stage) stage.classList.remove("fs-seek-visible");
+  }
+
+  function scheduleFsSeekAutoHide(delayMs = 2500) {
+    clearFsSeekAutoHideTimer();
+    if (!state.isFullscreen || !state.fsSeekVisible) return;
+    if (state.isScrubbingSeek || state.fsSeekPointerActive) return;
+    state.fsSeekHideTimer = setTimeout(() => {
+      state.fsSeekHideTimer = null;
+      if (!state.isScrubbingSeek && !state.fsSeekPointerActive) {
+        hideFsSeekDock();
+      }
+    }, Math.max(800, Number(delayMs) || 2500));
+  }
+
+  function showFsSeekDock(autoHideMs = 2500) {
+    if (!state.isFullscreen || state.fsChatInputOpen) return;
+    const dock = $("fsSeekDock");
+    const stage = $("playerStage");
+    if (!dock) return;
+    dock.classList.remove("hidden");
+    state.fsSeekVisible = true;
+    syncSeekSliderUI();
+    requestAnimationFrame(() => {
+      if (state.isFullscreen && state.fsSeekVisible && !state.fsChatInputOpen) {
+        dock.classList.add("is-visible");
+        if (stage) stage.classList.add("fs-seek-visible");
+      }
+    });
+    if (autoHideMs > 0) {
+      scheduleFsSeekAutoHide(autoHideMs);
+    } else {
+      clearFsSeekAutoHideTimer();
+    }
+  }
+
+  function toggleFsSeekDock() {
+    if (!state.isFullscreen || state.fsChatInputOpen) return;
+    if (state.fsSeekVisible) {
+      hideFsSeekDock();
+    } else {
+      showFsSeekDock(2500);
+    }
+  }
+
   function toggleFullscreenChatInput(forceOpen) {
     const bar = $("fsChatInputBar");
     const kbBtn = $("fsKeyboardBtn");
@@ -5030,7 +5105,12 @@
     state.fsChatInputOpen = typeof forceOpen === "boolean" ? forceOpen : !state.fsChatInputOpen;
     bar.classList.toggle("hidden", !state.fsChatInputOpen);
     if (kbBtn) kbBtn.classList.toggle("active", state.fsChatInputOpen);
-    if (seekDock) seekDock.classList.toggle("hidden", !state.isFullscreen || state.fsChatInputOpen);
+    if (state.fsChatInputOpen) {
+      hideFsSeekDock();
+      if (seekDock) seekDock.classList.add("hidden");
+    } else if (seekDock) {
+      seekDock.classList.toggle("hidden", !state.isFullscreen);
+    }
 
     if (!state.fsChatInputOpen) {
       $("fsStickerPopover")?.classList.add("hidden");
@@ -5179,14 +5259,35 @@
       `;
 
       // Prevent taps/drags inside the seek dock from bubbling to video tap / YouTube shield
-      ["click", "pointerdown", "touchstart"].forEach((evt) => {
-        fsSeekDock.addEventListener(evt, (e) => e.stopPropagation(), { passive: true });
+      fsSeekDock.addEventListener("click", (e) => e.stopPropagation());
+      ["pointerdown", "touchstart"].forEach((evt) => {
+        fsSeekDock.addEventListener(evt, (e) => {
+          e.stopPropagation();
+          state.fsSeekPointerActive = true;
+          clearFsSeekAutoHideTimer();
+        }, { passive: true });
+      });
+      ["pointerup", "touchend", "pointercancel"].forEach((evt) => {
+        fsSeekDock.addEventListener(evt, () => {
+          state.fsSeekPointerActive = false;
+          scheduleFsSeekAutoHide(2500);
+        }, { passive: true });
+      });
+      fsSeekDock.addEventListener("mouseenter", () => {
+        state.fsSeekPointerActive = true;
+        clearFsSeekAutoHideTimer();
+      });
+      fsSeekDock.addEventListener("mouseleave", () => {
+        state.fsSeekPointerActive = false;
+        scheduleFsSeekAutoHide(2000);
       });
 
       const fsSlider = fsSeekDock.querySelector("#fsSeekSlider");
       if (fsSlider) {
         fsSlider.addEventListener("input", () => {
           state.isScrubbingSeek = true;
+          state.fsSeekPointerActive = true;
+          clearFsSeekAutoHideTimer();
           const valNum = Number(fsSlider.value || 0);
           const pct = Math.max(0, Math.min(100, valNum / 10));
           fsSlider.style.setProperty("--seek-pct", `${pct}%`);
@@ -5199,32 +5300,44 @@
         });
 
         const finishFsScrub = () => {
-          if (!state.isScrubbingSeek) return;
+          state.fsSeekPointerActive = false;
+          if (!state.isScrubbingSeek) {
+            scheduleFsSeekAutoHide(2500);
+            return;
+          }
           state.isScrubbingSeek = false;
           const dur = Math.max(1, getCurrentMediaDuration());
           const targetSec = (Number(fsSlider.value || 0) / 1000) * dur;
           commitSeekToSeconds(targetSec);
+          scheduleFsSeekAutoHide(2500);
         };
 
         fsSlider.addEventListener("change", finishFsScrub);
         fsSlider.addEventListener("pointerup", finishFsScrub);
         fsSlider.addEventListener("touchend", finishFsScrub);
+        fsSlider.addEventListener("pointercancel", finishFsScrub);
       }
 
       fsSeekDock.querySelector("#fsSeekBack10Btn").onclick = (e) => {
         e.stopPropagation();
+        state.fsSeekPointerActive = false;
         commitSeekToSeconds(Math.max(0, getCurrentPlaybackTime() - 10));
+        scheduleFsSeekAutoHide(2400);
       };
 
       fsSeekDock.querySelector("#fsSeekFwd10Btn").onclick = (e) => {
         e.stopPropagation();
+        state.fsSeekPointerActive = false;
         commitSeekToSeconds(getCurrentPlaybackTime() + 10);
+        scheduleFsSeekAutoHide(2400);
       };
 
       fsSeekDock.querySelector("#fsCenterPlayPauseBtn").onclick = (e) => {
         e.stopPropagation();
+        state.fsSeekPointerActive = false;
         if (!state.currentMedia) {
           showToast("Load a video first to play or pause.");
+          scheduleFsSeekAutoHide(2000);
           return;
         }
         if (isMediaCurrentlyPlaying()) {
@@ -5233,9 +5346,23 @@
           $("syncPlayBtn")?.click();
         }
         setTimeout(() => syncSeekSliderUI(), 40);
+        // Auto-vanish smoothly ~2s after Play OR Pause (exact VLC behavior)
+        scheduleFsSeekAutoHide(2000);
       };
 
       stage.appendChild(fsSeekDock);
+
+      // Bind stage background tap once (for embeds / empty black margin taps in fullscreen)
+      if (stage.dataset.fsTapBound !== "1") {
+        stage.dataset.fsTapBound = "1";
+        stage.addEventListener("click", (ev) => {
+          if (!state.isFullscreen || state.fsChatInputOpen) return;
+          if (ev.target && ev.target.closest && ev.target.closest("button, input, a, .fs-seek-dock, .fs-controls-cluster, .fs-cinema-right-controls, .fs-chat-input-bar, .sticker-picker-popover")) {
+            return;
+          }
+          toggleFsSeekDock();
+        });
+      }
     }
 
     // 3. Floating Bottom Chat Input Bar (pops mobile keyboard without blocking video)
@@ -5361,9 +5488,11 @@
       ensureFullscreenChatOverlay();
       if (exitBtn) exitBtn.classList.remove("hidden");
       if ($("fsControlsCluster")) $("fsControlsCluster").classList.remove("hidden");
-      if ($("fsSeekDock")) $("fsSeekDock").classList.toggle("hidden", !!state.fsChatInputOpen);
       if (fsBtn) fsBtn.innerHTML = `${ICONS.exitFullscreen}<span class="btn-label">Exit</span>`;
       syncSeekSliderUI();
+      if (!state.fsChatInputOpen) {
+        showFsSeekDock(2200);
+      }
 
       try {
         // Request native fullscreen on the wrapper stage (#playerStage) across ALL devices including Android
@@ -5384,6 +5513,7 @@
       stage.classList.remove("is-fullscreen");
       document.body.classList.remove("player-fullscreen-lock");
       toggleFullscreenChatInput(false);
+      hideFsSeekDock();
       if (exitBtn) exitBtn.classList.add("hidden");
       if ($("fsControlsCluster")) $("fsControlsCluster").classList.add("hidden");
       if ($("fsSeekDock")) $("fsSeekDock").classList.add("hidden");
@@ -7255,7 +7385,7 @@
   }
 
   async function preloadAllStickersInBackground() {
-    // Low-Data Optimization (v4.5.18): NEVER download animated .webp stickers on page startup!
+    // Low-Data Optimization (v4.5.19): NEVER download animated .webp stickers on page startup!
     // Stickers load strictly on-demand when the user taps the Sticker button, and stay permanently cached afterward.
     if (stickerState.preloadStarted) return;
     stickerState.preloadStarted = true;
@@ -9198,20 +9328,29 @@
       // Cinema Room Auto-Pause Protection:
       // Single-tap unmutes if muted (never accidentally pauses the room when waking screen / adjusting phone!).
       // Deliberate double-tap toggles Play/Pause in sync (or use the dedicated Play / Pause buttons).
-      localVid.addEventListener("click", () => {
-        if (!state.currentMedia) return;
+      localVid.addEventListener("click", (e) => {
+        if (e) e.stopPropagation();
+        if (!state.currentMedia) {
+          if (state.isFullscreen) toggleFsSeekDock();
+          return;
+        }
         if (isLocalCinemaRemoteViewer() && localVid.muted && state.cinemaRemoteMeta?.playing && !state.cinemaUserMuted) {
           localVid.muted = false;
           localVid.play().catch(() => {});
           ensureCinemaUnmuteOverlay(false);
           updateSoundToggleControls();
           showToast("🔊 Movie audio unmuted");
+          if (state.isFullscreen) showFsSeekDock(2200);
           return;
         }
         const nowTap = Date.now();
         const isDoubleTap = nowTap - (state.cinemaLastTapTs || 0) <= 320;
         state.cinemaLastTapTs = isDoubleTap ? 0 : nowTap;
-        if (!isDoubleTap) return;
+        if (!isDoubleTap) {
+          if (state.isFullscreen) toggleFsSeekDock();
+          return;
+        }
+        if (state.isFullscreen) showFsSeekDock(2200);
 
         if (isLocalCinemaRemoteViewer()) {
           if (!canControlCurrentPlayback()) return;

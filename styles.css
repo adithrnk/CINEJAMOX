@@ -6028,3 +6028,167 @@ body.android-lite .fs-seek-dock {
     bottom: max(54px, calc(env(safe-area-inset-bottom) + 46px));
   }
 }
+
+
+/* =========================================================
+   v4.5.19 PRO — VLC-STYLE PANEL-FREE AUTO-HIDE SEEK BAR
+   (No bulky background box, ultra-slim bottom alignment,
+    smooth slide-up on tap & auto-vanish after ~2.5s)
+   ========================================================= */
+.fs-seek-dock {
+  position: absolute !important;
+  left: 50% !important;
+  bottom: max(2px, env(safe-area-inset-bottom)) !important;
+  width: min(calc(100vw - 168px), 620px) !important;
+  width: min(calc(100dvw - 168px), calc(100dvh * 16 / 9 - 20px), 620px) !important;
+  min-width: 200px;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px !important;
+  padding: 6px 10px 3px !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.68) 0%,
+    rgba(0, 0, 0, 0.24) 60%,
+    transparent 100%
+  ) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  z-index: 2147483645 !important;
+  opacity: 0;
+  transform: translate(-50%, 115%) translateZ(0) !important;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.22s ease;
+}
+
+.fs-seek-dock.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0) translateZ(0) !important;
+  pointer-events: auto;
+  visibility: visible;
+}
+
+.fs-seek-dock.hidden {
+  display: none !important;
+}
+
+body.android-lite .fs-seek-dock {
+  background: linear-gradient(
+    to top,
+    rgba(0, 0, 0, 0.72) 0%,
+    rgba(0, 0, 0, 0.22) 60%,
+    transparent 100%
+  ) !important;
+}
+
+.fs-seek-actions-row {
+  gap: 14px;
+}
+
+.fs-seek-step-btn {
+  height: 22px;
+  min-width: 38px;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.45);
+  color: #ffffff;
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+
+.fs-center-play-btn {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  border-width: 1.5px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+}
+
+.fs-center-play-btn .ctrl-svg {
+  width: 13px;
+  height: 13px;
+}
+
+.fs-seek-track-row {
+  gap: 6px;
+}
+
+.fs-seek-time {
+  font-size: 0.63rem;
+  min-width: 34px;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+.fs-seek-slider {
+  height: 3px;
+}
+
+.fs-seek-slider::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  border-width: 1.5px;
+}
+
+.fs-seek-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-width: 1.5px;
+}
+
+/* Subtitles stay compact at bottom when seek bar is hidden; lift slightly ONLY while seek bar is visible */
+.player-stage.is-cinema-mode.is-fullscreen #localVideoPlayer::-webkit-media-text-track-container {
+  bottom: 3%;
+  transform: translateY(-2%);
+}
+
+.player-stage.is-cinema-mode.is-fullscreen.fs-seek-visible #localVideoPlayer::-webkit-media-text-track-container {
+  bottom: 13%;
+  transform: translateY(-4%);
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .fs-seek-dock {
+    bottom: max(1px, env(safe-area-inset-bottom)) !important;
+    width: min(calc(100vw - 150px), 560px) !important;
+    width: min(calc(100dvw - 150px), calc(100dvh * 16 / 9 - 16px), 560px) !important;
+    padding: 4px 8px 2px !important;
+    gap: 2px !important;
+  }
+
+  .fs-center-play-btn {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+  }
+
+  .fs-center-play-btn .ctrl-svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .fs-seek-step-btn {
+    height: 20px;
+    min-width: 34px;
+    font-size: 0.6rem;
+  }
+
+  .fs-seek-time {
+    font-size: 0.59rem;
+    min-width: 32px;
+  }
+}
+
+@media (orientation: portrait) {
+  .fs-seek-dock {
+    width: min(calc(100dvw - 16px), 440px) !important;
+    bottom: max(46px, calc(env(safe-area-inset-bottom) + 40px)) !important;
+  }
+}

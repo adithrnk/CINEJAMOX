@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.18)
+ * CINEJAMOX Configuration File (v4.5.19)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.18",
+  version: "4.5.19",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.18",
-    title: "Fullscreen Cinema HUD Redesign + Zero-Delay Seek Bar & VLC Play/Pause",
-    highlights: "Added a zero-delay working seek bar with -10s / round VLC-style Play-Pause / +10s at the bottom of fullscreen, and aligned all fullscreen controls cleanly into the black side margins outside the movie frame across Cinema Room, YouTube, and all sources.",
+    version: "4.5.19",
+    title: "VLC-Style Auto-Hide Fullscreen Seek Bar (No Bulky Panel)",
+    highlights: "Removed the bulky background box behind the fullscreen seek bar and added exact VLC-style tap-to-show & 2.5s auto-vanish behavior across Cinema Room, YouTube, and all modes.",
     details: [
-      "Working Fullscreen Seek Bar + Round VLC Play/Pause: Scrub forward/backward or tap -10s / +10s / round Play-Pause directly inside Fullscreen with instant zero-delay sync across all room devices (WebRTC DataChannel in Cinema Room + live room sync in YouTube & embeds).",
-      "Zero-Overlap Movie Frame Layout: Moved Exit Fullscreen to the bottom-left black margin, kept ONLY the Mic button at the top-right black margin, and neatly stacked Type, Chat ON/OFF, Exit Room, Sound, and Subtitles into one aligned right-side column outside the 16:9 movie frame.",
-      "Common Across All Tabs: Identical fullscreen HUD and seek bar across Cinema Room, YouTube, JioHotstar, and MX Player."
+      "Panel-Free Ultra-Slim Bottom Seek Bar: Removed the heavy dark card box and border so the seek bar and round Play/Pause sit cleanly at the very bottom edge without obstructing the movie frame.",
+      "Exact VLC Auto-Hide Behavior: Tap anywhere on the fullscreen screen to slide the seek bar up; it stays open while you scrub or adjust, and smoothly slides down & vanishes automatically ~2.5 seconds after inactivity (including after pausing or accidental taps).",
+      "Zero-Delay Room Sync Preserved: Every forward/backward scrub, -10s/+10s jump, and Play/Pause syncs instantaneously across Cinema Room and YouTube."
     ]
   },
 

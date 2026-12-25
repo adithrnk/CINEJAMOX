@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.19)
+ * CINEJAMOX Configuration File (v4.5.20)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.19",
+  version: "4.5.20",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.19",
-    title: "VLC-Style Auto-Hide Fullscreen Seek Bar (No Bulky Panel)",
-    highlights: "Removed the bulky background box behind the fullscreen seek bar and added exact VLC-style tap-to-show & 2.5s auto-vanish behavior across Cinema Room, YouTube, and all modes.",
+    version: "4.5.20",
+    title: "Instant Clear Queue Ghost-Room Purge & Loud Zero-Delay Join/Exit Chimes",
+    highlights: "BOSS Clear Queue now instantly wipes all inactive/offline/duplicate rooms with zero lag, empty rooms auto-disconnect cleanly, and room join/exit popups fire immediately with loud, crystal-clear chimes on every device.",
     details: [
-      "Panel-Free Ultra-Slim Bottom Seek Bar: Removed the heavy dark card box and border so the seek bar and round Play/Pause sit cleanly at the very bottom edge without obstructing the movie frame.",
-      "Exact VLC Auto-Hide Behavior: Tap anywhere on the fullscreen screen to slide the seek bar up; it stays open while you scrub or adjust, and smoothly slides down & vanishes automatically ~2.5 seconds after inactivity (including after pausing or accidental taps).",
-      "Zero-Delay Room Sync Preserved: Every forward/backward scrub, -10s/+10s jump, and Play/Pause syncs instantaneously across Cinema Room and YouTube."
+      "Smart Active Rooms & Instant Clear Queue: Rooms now track live per-client online presence with instant disconnect cleanup. Clicking Clear Queue in BOSS Room Controls clears the queue AND immediately deletes every offline, empty, or duplicate ghost room—leaving only rooms with live online viewers.",
+      "Zero-Delay Room Viewers & Presence Alerts: Joining or exiting a room reflects immediately in Room Viewers and triggers synchronized Join/Exit popups (visible in both normal view and Fullscreen) without 30-second suppression delays.",
+      "Loud, Crystal-Clear Join & Exit Chimes: Upgraded Join and Exit alerts to pre-loaded full-volume PCM WAV audio chimes (with loud Web Audio fallback) that play cleanly on iPhone, iPad, Android, and Desktop with zero delay."
     ]
   },
 

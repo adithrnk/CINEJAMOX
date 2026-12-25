@@ -6192,3 +6192,26 @@ body.android-lite .fs-seek-dock {
     bottom: max(46px, calc(env(safe-area-inset-bottom) + 40px)) !important;
   }
 }
+
+
+/* =========================================================
+   v4.5.20 PRO — TOP-LAYER JOIN/EXIT TOASTS IN NORMAL & FULLSCREEN
+   ========================================================= */
+.toast-container {
+  z-index: 2147483647 !important;
+}
+
+.fs-toast-host {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%) translateZ(0);
+  z-index: 2147483647 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  pointer-events: none;
+}

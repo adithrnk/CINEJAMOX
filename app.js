@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.19";
+  const APP_BUILD_VERSION = "4.5.20";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.19 is Live! Removed the bulky background panel behind the fullscreen seek bar and added exact VLC-style tap-to-show & 2.5s auto-vanish behavior across Cinema Room and YouTube.", time: "v4.5.19", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.20 is Live! BOSS Clear Queue now instantly removes all inactive/offline/duplicate rooms, empty rooms auto-disconnect cleanly, and Join/Exit popups play loud zero-delay chimes.", time: "v4.5.20", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -679,7 +679,18 @@
   }
 
   function showToast(msg) {
-    const wrap = $("toastContainer");
+    let wrap = $("toastContainer");
+    const nativeFsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (nativeFsEl && nativeFsEl.id === "playerStage") {
+      let fsHost = $("fsToastHost");
+      if (!fsHost) {
+        fsHost = document.createElement("div");
+        fsHost.id = "fsToastHost";
+        fsHost.className = "fs-toast-host";
+        nativeFsEl.appendChild(fsHost);
+      }
+      wrap = fsHost;
+    }
     if (!wrap) return;
     const el = document.createElement("div");
     el.className = "toast";
@@ -1395,9 +1406,136 @@
     playCinematicIntroWebAudioFallback();
   }
 
-  // ---------- Trendy Synthesized Room Join Chime & Instant Join Popup (v4.5.6) ----------
+  // ---------- Loud, Zero-Delay Room Join & Exit Chimes (PCM WAV + Loud Web Audio Fallback) ----------
   let sharedUiAudioCtx = null;
-  function playUserJoinSound(action = "join") {
+  const presenceChimeWavUrls = { join: null, exit: null };
+  const presenceChimeAudioEls = { join: null, exit: null };
+  let presenceChimesUnlocked = false;
+
+  function buildPresenceChimeWavUrl(action = "join") {
+    const key = action === "exit" ? "exit" : "join";
+    if (presenceChimeWavUrls[key]) return presenceChimeWavUrls[key];
+    try {
+      const sampleRate = 22050;
+      const durationSec = key === "exit" ? 0.44 : 0.50;
+      const numSamples = Math.floor(sampleRate * durationSec);
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, "RIFF");
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, "WAVE");
+      writeStr(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, "data");
+      view.setUint32(40, numSamples * 2, true);
+
+      const twoPi = Math.PI * 2;
+      // Rich, loud, unmistakable bell-like chime that cuts cleanly through movie audio on mobile speakers
+      const notes = key === "exit"
+        ? [
+            { f: 1174.66, start: 0.00, dur: 0.22, gain: 0.52 }, // D6
+            { f: 880.00,  start: 0.10, dur: 0.30, gain: 0.58 }  // A5
+          ]
+        : [
+            { f: 880.00,  start: 0.00, dur: 0.19, gain: 0.48 }, // A5
+            { f: 1174.66, start: 0.08, dur: 0.22, gain: 0.52 }, // D6
+            { f: 1567.98, start: 0.16, dur: 0.32, gain: 0.58 }  // G6
+          ];
+
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        let sample = 0;
+        for (let k = 0; k < notes.length; k++) {
+          const n = notes[k];
+          const dt = t - n.start;
+          if (dt >= 0 && dt <= n.dur) {
+            const attack = Math.min(1, dt / 0.006);
+            const decay = Math.exp(-dt * 8.5);
+            const env = attack * decay;
+            // Fundamental + crisp 2nd harmonic + gentle 3rd shimmer for high loudness on phone speakers
+            const tone =
+              Math.sin(twoPi * n.f * dt) * 0.72 +
+              Math.sin(twoPi * n.f * 2 * dt) * 0.22 +
+              Math.sin(twoPi * n.f * 3 * dt) * 0.06;
+            sample += tone * env * n.gain;
+          }
+        }
+        const clamped = Math.max(-0.98, Math.min(0.98, sample * 1.15));
+        view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
+      }
+
+      const blob = new Blob([buffer], { type: "audio/wav" });
+      presenceChimeWavUrls[key] = URL.createObjectURL(blob);
+      return presenceChimeWavUrls[key];
+    } catch {
+      return null;
+    }
+  }
+
+  function ensurePresenceChimeAudioReady() {
+    ["join", "exit"].forEach((key) => {
+      const url = buildPresenceChimeWavUrl(key);
+      if (url && !presenceChimeAudioEls[key]) {
+        const a = new Audio(url);
+        a.preload = "auto";
+        a.volume = 1.0;
+        a.playsInline = true;
+        presenceChimeAudioEls[key] = a;
+      }
+    });
+  }
+
+  function unlockPresenceChimeAudio() {
+    ensurePresenceChimeAudioReady();
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        if (!sharedUiAudioCtx) sharedUiAudioCtx = new AudioCtx();
+        if (sharedUiAudioCtx.state === "suspended") {
+          sharedUiAudioCtx.resume().catch(() => {});
+        }
+      }
+    } catch {}
+    if (presenceChimesUnlocked) return;
+    presenceChimesUnlocked = true;
+    // Silently prime both Audio elements inside user gesture so iOS/Android play them at 0ms later
+    ["join", "exit"].forEach((key) => {
+      const el = presenceChimeAudioEls[key];
+      if (!el) return;
+      try {
+        el.muted = true;
+        const p = el.play();
+        if (p && typeof p.then === "function") {
+          p.then(() => {
+            el.pause();
+            el.currentTime = 0;
+            el.muted = false;
+            el.volume = 1.0;
+          }).catch(() => {
+            el.muted = false;
+            presenceChimesUnlocked = false;
+          });
+        } else {
+          el.pause();
+          el.currentTime = 0;
+          el.muted = false;
+        }
+      } catch {
+        el.muted = false;
+      }
+    });
+  }
+
+  function playUserJoinSoundWebAudioFallback(action = "join") {
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
@@ -1406,25 +1544,24 @@
         sharedUiAudioCtx.resume().catch(() => {});
       }
       const ctx = sharedUiAudioCtx;
-      const now = ctx.currentTime + 0.015;
+      const now = ctx.currentTime + 0.005;
       const notes = action === "exit"
         ? [
-            { f: 1567.98, start: 0.0, dur: 0.16, vol: 0.13 },
-            { f: 1318.5, start: 0.075, dur: 0.18, vol: 0.14 },
-            { f: 1046.5, start: 0.15, dur: 0.28, vol: 0.15 }
+            { f: 1174.66, start: 0.00, dur: 0.22, vol: 0.52 },
+            { f: 880.00,  start: 0.10, dur: 0.30, vol: 0.58 }
           ]
         : [
-            { f: 1046.5, start: 0.0, dur: 0.16, vol: 0.14 },
-            { f: 1318.5, start: 0.075, dur: 0.18, vol: 0.15 },
-            { f: 1567.98, start: 0.15, dur: 0.28, vol: 0.16 }
+            { f: 880.00,  start: 0.00, dur: 0.19, vol: 0.48 },
+            { f: 1174.66, start: 0.08, dur: 0.22, vol: 0.54 },
+            { f: 1567.98, start: 0.16, dur: 0.32, vol: 0.60 }
           ];
       notes.forEach((n) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = "sine";
+        osc.type = "triangle";
         osc.frequency.setValueAtTime(n.f, now + n.start);
         gain.gain.setValueAtTime(0.0001, now + n.start);
-        gain.gain.exponentialRampToValueAtTime(n.vol, now + n.start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(n.vol, now + n.start + 0.01);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + n.start + n.dur);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -1434,6 +1571,25 @@
     } catch {}
   }
 
+  function playUserJoinSound(action = "join") {
+    const key = action === "exit" ? "exit" : "join";
+    ensurePresenceChimeAudioReady();
+    const el = presenceChimeAudioEls[key];
+    if (el) {
+      try {
+        el.muted = false;
+        el.volume = 1.0;
+        el.currentTime = 0;
+        const p = el.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => playUserJoinSoundWebAudioFallback(key));
+        }
+        return;
+      } catch {}
+    }
+    playUserJoinSoundWebAudioFallback(key);
+  }
+
   function notifyRoomPresence(action, participant) {
     if (!participant || participant.uid === state.user.uid || participant.clientId === state.clientId) return;
     const identity = participant.clientId || participant.uid;
@@ -1441,17 +1597,19 @@
     const noticeKey = `${state.roomDbKey}:${action}:${identity}`;
     const now = Date.now();
     const previousNotice = state.roomPresenceNotices.get(noticeKey) || 0;
-    if (now - previousNotice < 30000) return;
+    // 2.5s dedup window blocks duplicate BroadcastChannel + Firebase echoes without suppressing real re-joins/exits!
+    if (now - previousNotice < 2500) return;
     state.roomPresenceNotices.set(noticeKey, now);
     if (state.roomPresenceNotices.size > 100) {
       for (const [key, time] of state.roomPresenceNotices) {
-        if (now - time > 30000) state.roomPresenceNotices.delete(key);
+        if (now - time > 15000) state.roomPresenceNotices.delete(key);
       }
     }
 
     const cleanName = String(participant.name || "Guest").trim() || "Guest";
-    showToast(action === "join" ? `🎉 ${cleanName} joined the room` : `👋 ${cleanName} exited the room`);
+    // Fire loud chime and instant popup simultaneously (0ms delay)
     playUserJoinSound(action);
+    showToast(action === "join" ? `🎉 ${cleanName} joined the room` : `👋 ${cleanName} exited the room`);
   }
 
   function showUserJoinedPopup(name, participant = {}) {
@@ -1475,6 +1633,7 @@
   }
 
   function unlockRemoteAudioPlayback() {
+    unlockPresenceChimeAudio();
     Object.values(state.rtcAudioEls).forEach((el) => {
       if (el && el.paused && el.srcObject) {
         el.play().catch(() => {});
@@ -4498,24 +4657,160 @@
     return false;
   }
 
+  function getRegistryRoomLiveInfo(dbKey, info) {
+    if (!info || !info.roomCode) return { active: false, liveCount: 0, liveUids: [] };
+    if (dbKey === state.roomDbKey && !state.roomDeletedPendingRefresh) {
+      const localParts = Object.values(state.participants || {}).filter(Boolean);
+      const count = Math.max(1, localParts.length);
+      return {
+        active: true,
+        liveCount: count,
+        liveUids: localParts.map((p) => p.uid).filter(Boolean)
+      };
+    }
+    const now = Date.now();
+    // 1. Authoritative real-time per-client presence (each live client sets onDisconnect().remove())
+    if (info.liveClients && typeof info.liveClients === "object") {
+      const liveEntries = Object.values(info.liveClients).filter((c) => c && (!c.ts || now - Number(c.ts) < 180000));
+      const uniqueUids = Array.from(new Set(liveEntries.map((c) => c.uid || c.clientId).filter(Boolean)));
+      return {
+        active: uniqueUids.length > 0,
+        liveCount: uniqueUids.length,
+        liveUids: uniqueUids
+      };
+    }
+    // 2. Legacy registry entries (without liveClients): must have online creator, >0 viewers & fresh heartbeat (<90s)
+    const pCount = Number(info.participantCount || 0);
+    const lastTs = Number(info.lastActiveAt || 0);
+    const isFresh = lastTs > 0 && (now - lastTs < 90000);
+    const isOnline = info.creatorOnline !== false && pCount > 0 && isFresh;
+    return {
+      active: isOnline,
+      liveCount: isOnline ? pCount : 0,
+      liveUids: info.creatorUid ? [info.creatorUid] : []
+    };
+  }
+
+  async function purgeInactiveAndGhostRooms(triggeredByBossBtn = false) {
+    if (!state.firebaseActive || !state.db) {
+      if (triggeredByBossBtn) renderBossLiveRoomsList();
+      return 0;
+    }
+
+    const now = Date.now();
+    // Instant optimistic UI cleanup (zero lag when BOSS taps Clear Queue!)
+    if (triggeredByBossBtn && state.bossRoomRegistry) {
+      const optimistic = {};
+      Object.entries(state.bossRoomRegistry).forEach(([k, info]) => {
+        if (k === state.roomDbKey || getRegistryRoomLiveInfo(k, info).active) {
+          optimistic[k] = info;
+        }
+      });
+      state.bossRoomRegistry = optimistic;
+      renderBossLiveRoomsList();
+    }
+
+    try {
+      const snap = await state.db.ref("rooms/__room_registry__").once("value");
+      const entries = snap.val() || {};
+      const keys = Object.keys(entries);
+      if (!keys.length) return 0;
+
+      // Verify ACTUAL live `rooms/{dbKey}/participants` in parallel for every room in the registry
+      const verified = await Promise.all(
+        keys.map(async (dbKey) => {
+          const info = entries[dbKey];
+          if (!info || !info.roomCode) return { dbKey, info, alive: false, liveCount: 0, uids: [], lastTs: 0 };
+          if (dbKey === state.roomDbKey && !state.roomDeletedPendingRefresh) {
+            const localParts = Object.values(state.participants || {}).filter(Boolean);
+            return {
+              dbKey,
+              info,
+              alive: true,
+              liveCount: Math.max(1, localParts.length),
+              uids: localParts.map((p) => p.uid).filter(Boolean),
+              lastTs: now
+            };
+          }
+          try {
+            const pSnap = await state.db.ref(`rooms/${dbKey}/participants`).once("value");
+            const pVal = pSnap.val() || {};
+            const pList = Object.values(pVal).filter(Boolean);
+            const regInfo = getRegistryRoomLiveInfo(dbKey, info);
+            const lastTs = Number(info.lastActiveAt || 0);
+            const hasRealParticipants = pList.length > 0;
+            // A room is ONLY genuinely active if real participants exist AND (liveClients exist OR creatorOnline & fresh)
+            const hasLiveSignal = info.liveClients
+              ? Object.keys(info.liveClients).length > 0
+              : (info.creatorOnline !== false && lastTs > 0 && (now - lastTs < 120000));
+            const alive = hasRealParticipants && (triggeredByBossBtn ? hasLiveSignal : (hasLiveSignal || (now - lastTs < 45000)));
+            return {
+              dbKey,
+              info,
+              alive,
+              liveCount: alive ? pList.length : 0,
+              uids: pList.map((p) => p.uid).filter(Boolean),
+              lastTs
+            };
+          } catch {
+            const regInfo = getRegistryRoomLiveInfo(dbKey, info);
+            return { dbKey, info, alive: regInfo.active, liveCount: regInfo.liveCount, uids: regInfo.liveUids, lastTs: Number(info.lastActiveAt || 0) };
+          }
+        })
+      );
+
+      // Deduplicate: if the exact same user(s) appear in multiple older ghost rooms, keep ONLY their newest active room!
+      verified.sort((a, b) => (b.lastTs || 0) - (a.lastTs || 0));
+      const claimedUids = new Set();
+      if (state.user.uid && !state.roomDeletedPendingRefresh) {
+        claimedUids.add(state.user.uid);
+      }
+
+      const toDelete = [];
+      const survivors = {};
+
+      for (const item of verified) {
+        if (item.dbKey === state.roomDbKey && !state.roomDeletedPendingRefresh) {
+          survivors[item.dbKey] = { ...item.info, participantCount: item.liveCount, lastActiveAt: now };
+          continue;
+        }
+        if (!item.alive || item.liveCount <= 0) {
+          toDelete.push(item);
+          continue;
+        }
+        // Check if every participant in this older room is already active in a newer room
+        const freshUids = item.uids.filter((u) => !claimedUids.has(u));
+        if (item.uids.length > 0 && freshUids.length === 0) {
+          toDelete.push(item);
+          continue;
+        }
+        item.uids.forEach((u) => claimedUids.add(u));
+        survivors[item.dbKey] = { ...item.info, participantCount: item.liveCount };
+      }
+
+      if (toDelete.length) {
+        await Promise.allSettled(
+          toDelete.flatMap((item) => [
+            state.db.ref("rooms/" + item.dbKey).remove(),
+            state.db.ref("rooms/__room_registry__/" + item.dbKey).remove(),
+            state.db.ref("rooms/__burned_ids__/" + item.dbKey).set(now)
+          ])
+        );
+      }
+
+      state.bossRoomRegistry = survivors;
+      if (!$("adminModal")?.classList.contains("hidden")) {
+        renderBossLiveRoomsList();
+      }
+      return toDelete.length;
+    } catch {
+      return 0;
+    }
+  }
+
   async function sweepExpiredRoomsInRegistry() {
     if (!state.firebaseActive || !state.db) return;
-    try {
-      const snap = await state.db.ref("rooms/__room_registry__").orderByChild("lastActiveAt").limitToFirst(40).once("value");
-      const entries = snap.val() || {};
-      const now = Date.now();
-      for (const [dbKey, info] of Object.entries(entries)) {
-        if (!info || dbKey === state.roomDbKey) continue;
-        const creatorTimedOut = info.creatorOnline === false && info.creatorLeftAt && (now - Number(info.creatorLeftAt) >= ROOM_AUTO_DISBAND_MS);
-        const emptyTimedOut = (!info.participantCount || info.participantCount <= 0) && info.lastActiveAt && (now - Number(info.lastActiveAt) >= ROOM_AUTO_DISBAND_MS);
-        const staleAbandoned = !info.creatorOnline && info.lastActiveAt && (now - Number(info.lastActiveAt) >= ROOM_AUTO_DISBAND_MS);
-        if (creatorTimedOut || emptyTimedOut || staleAbandoned) {
-          state.db.ref("rooms/" + dbKey).remove().catch(() => {});
-          state.db.ref("rooms/__room_registry__/" + dbKey).remove().catch(() => {});
-          state.db.ref("rooms/__burned_ids__/" + dbKey).set(now).catch(() => {});
-        }
-      }
-    } catch {}
+    await purgeInactiveAndGhostRooms(false);
   }
 
   async function disbandCurrentRoomAndCreateFresh(reason = "creator_exit", silent = false) {
@@ -4588,11 +4883,16 @@
 
       state.participants = incoming;
       renderParticipants();
+      if (!$("adminModal")?.classList.contains("hidden")) {
+        renderBossLiveRoomsList();
+      }
       const count = incomingEntries.length;
-      state.db.ref(`rooms/__room_registry__/${targetDbKey}`).update({
-        participantCount: count,
-        lastActiveAt: Date.now()
-      }).catch(() => {});
+      if (count > 0) {
+        state.db.ref(`rooms/__room_registry__/${targetDbKey}`).update({
+          participantCount: count,
+          lastActiveAt: Date.now()
+        }).catch(() => {});
+      }
     });
 
     // Write own presence immediately without waiting for privacy gate round-trip
@@ -4664,8 +4964,17 @@
         }
       }
 
-      // Register Creator onDisconnect so closing tab starts the 10-minute auto-disband timer!
+      // Register live client presence inside __room_registry__ with automatic onDisconnect removal
       const regRef = state.db.ref(`rooms/__room_registry__/${targetDbKey}`);
+      const myLiveRegRef = regRef.child(`liveClients/${state.clientId}`);
+      myLiveRegRef.set({
+        uid: state.user.uid,
+        clientId: state.clientId,
+        name: state.user.name || "Guest",
+        ts: now
+      }).catch(() => {});
+      myLiveRegRef.onDisconnect().remove().catch(() => {});
+
       if (state.isRoomCreator) {
         roomRef.child("meta").onDisconnect().update({
           creatorOnline: false,
@@ -4674,6 +4983,7 @@
         }).catch(() => {});
         regRef.update({
           roomCode: targetCode,
+          creatorUid: state.user.uid,
           creatorName: state.user.name || "Host",
           creatorOnline: true,
           creatorLeftAt: null,
@@ -5017,10 +5327,18 @@
     state.participants[state.user.uid] = me;
     renderParticipants();
 
-    if (state.firebaseActive && state.db) {
+    if (state.firebaseActive && state.db && state.roomDbKey) {
       const pRef = state.db.ref(`rooms/${state.roomDbKey}/participants/${state.user.uid}`);
       pRef.set(me);
       pRef.onDisconnect().remove();
+      const liveRegRef = state.db.ref(`rooms/__room_registry__/${state.roomDbKey}/liveClients/${state.clientId}`);
+      liveRegRef.set({
+        uid: state.user.uid,
+        clientId: state.clientId,
+        name: state.user.name || "Guest",
+        ts: Date.now()
+      }).catch(() => {});
+      liveRegRef.onDisconnect().remove().catch(() => {});
     }
 
     broadcastEvent({ type: "presence", user: me });
@@ -7385,7 +7703,7 @@
   }
 
   async function preloadAllStickersInBackground() {
-    // Low-Data Optimization (v4.5.19): NEVER download animated .webp stickers on page startup!
+    // Low-Data Optimization (v4.5.20): NEVER download animated .webp stickers on page startup!
     // Stickers load strictly on-demand when the user taps the Sticker button, and stay permanently cached afterward.
     if (stickerState.preloadStarted) return;
     stickerState.preloadStarted = true;
@@ -7824,11 +8142,16 @@
         $("forceSyncBtn")?.click();
       };
 
-      extra.querySelector("#adminClearQueueBtn").onclick = () => {
+      extra.querySelector("#adminClearQueueBtn").onclick = async () => {
         state.queue = [];
         renderQueue();
         broadcastEvent({ type: "queue", queue: [] });
-        showToast("Upcoming queue cleared for everyone");
+        const removedCount = await purgeInactiveAndGhostRooms(true);
+        if (removedCount > 0) {
+          showToast(`🗑️ Queue cleared & ${removedCount} inactive/offline room(s) removed!`);
+        } else {
+          showToast("🗑️ Queue cleared • No inactive rooms found (only live rooms remain).");
+        }
       };
 
       extra.querySelector("#adminReloadRoomBtn").onclick = () => {
@@ -7948,22 +8271,42 @@
   function renderBossLiveRoomsList() {
     const roomsBox = $("bossLiveRoomsList");
     if (roomsBox) {
-      const entries = Object.entries(state.bossRoomRegistry || {})
-        .filter(([, info]) => info && info.roomCode)
-        .sort((a, b) => (b[1].lastActiveAt || 0) - (a[1].lastActiveAt || 0));
+      const rawEntries = Object.entries(state.bossRoomRegistry || {})
+        .map(([dbKey, info]) => ({ dbKey, info, live: getRegistryRoomLiveInfo(dbKey, info) }))
+        .filter((item) => item.info && item.info.roomCode && item.live.active)
+        .sort((a, b) => {
+          if (a.dbKey === state.roomDbKey) return -1;
+          if (b.dbKey === state.roomDbKey) return 1;
+          return (b.info.lastActiveAt || 0) - (a.info.lastActiveAt || 0);
+        });
+
+      // Deduplicate rooms so a user who switched rooms never appears in multiple stale entries
+      const seenHosts = new Set();
+      const entries = [];
+      rawEntries.forEach((item) => {
+        if (item.dbKey === state.roomDbKey) {
+          if (state.user.uid) seenHosts.add(state.user.uid);
+          entries.push(item);
+          return;
+        }
+        const hostKey = item.info.creatorUid || (item.live.liveUids.length === 1 ? item.live.liveUids[0] : "");
+        if (hostKey && seenHosts.has(hostKey) && item.live.liveCount <= 1) return;
+        if (hostKey) seenHosts.add(hostKey);
+        entries.push(item);
+      });
 
       if (!entries.length) {
-        roomsBox.innerHTML = `<div class="muted-text">No other active rooms detected right now.</div>`;
+        roomsBox.innerHTML = `<div class="muted-text">No active online rooms right now.</div>`;
       } else {
         roomsBox.innerHTML = "";
-        entries.forEach(([dbKey, info]) => {
+        entries.forEach(({ dbKey, info, live }) => {
           const isCurrent = info.roomCode === state.roomCode;
           const row = document.createElement("div");
           row.className = "boss-room-row";
           row.innerHTML = `
             <div class="boss-room-meta">
               <span class="boss-room-code">${escapeHtml(info.roomCode)} ${isCurrent ? "(Current)" : ""}</span>
-              <span class="muted-text">Host: ${escapeHtml(info.creatorName || "User")} • ${Number(info.participantCount || 0)} viewer(s)</span>
+              <span class="muted-text">Host: ${escapeHtml(info.creatorName || "User")} • ${live.liveCount} online viewer(s)</span>
             </div>
             <div class="boss-room-actions">
               ${!isCurrent ? `<button type="button" class="btn btn-primary btn-xs boss-force-join">⚡ Enter</button>` : ""}
@@ -8632,14 +8975,36 @@
       };
       broadcastEvent({ type: "presenceExit", user: departingUser });
       if (state.firebaseActive && state.db) {
-        state.db.ref(`rooms/${state.roomDbKey}/participants/${state.user.uid}`).remove().catch(() => {});
-        if (isCurrentUserRoomCreator()) {
-          state.db.ref(`rooms/${state.roomDbKey}/meta`).update({
-            creatorOnline: false,
-            creatorLeftAt: Date.now(),
-            lastActiveAt: Date.now()
-          }).catch(() => {});
-        }
+        const prevDbKey = state.roomDbKey;
+        await Promise.allSettled([
+          state.db.ref(`rooms/${prevDbKey}/participants/${state.user.uid}`).remove(),
+          state.db.ref(`rooms/__room_registry__/${prevDbKey}/liveClients/${state.clientId}`).remove()
+        ]);
+        // Auto-disconnect & remove old room immediately if 0 viewers remain inside it
+        try {
+          const remSnap = await state.db.ref(`rooms/${prevDbKey}/participants`).once("value");
+          const remVal = remSnap.val() || {};
+          const remCount = Object.keys(remVal).length;
+          if (remCount === 0) {
+            await Promise.allSettled([
+              state.db.ref(`rooms/${prevDbKey}`).remove(),
+              state.db.ref(`rooms/__room_registry__/${prevDbKey}`).remove()
+            ]);
+          } else {
+            state.db.ref(`rooms/__room_registry__/${prevDbKey}`).update({
+              participantCount: remCount,
+              lastActiveAt: Date.now(),
+              ...(isCurrentUserRoomCreator() ? { creatorOnline: false, creatorLeftAt: Date.now() } : {})
+            }).catch(() => {});
+            if (isCurrentUserRoomCreator()) {
+              state.db.ref(`rooms/${prevDbKey}/meta`).update({
+                creatorOnline: false,
+                creatorLeftAt: Date.now(),
+                lastActiveAt: Date.now()
+              }).catch(() => {});
+            }
+          }
+        } catch {}
       }
     }
 
@@ -8672,8 +9037,29 @@
 
   // ---------- Event Wiring ----------
   function bindEvents() {
-    // Unlock remote WebRTC audio on first user interaction anywhere on page
+    // Unlock remote WebRTC audio & loud Join/Exit chimes on first user interaction anywhere on page
     document.addEventListener("pointerdown", unlockRemoteAudioPlayback, { passive: true });
+
+    // Instant clean disconnect when closing tab / app so Room Viewers & Active Rooms update with 0 delay!
+    const handleTabUnloadPresence = () => {
+      try {
+        if (!state.roomDbKey) return;
+        const departingUser = state.participants[state.user.uid] || {
+          uid: state.user.uid,
+          clientId: state.clientId,
+          name: state.user.name
+        };
+        if (state.channel) {
+          state.channel.postMessage({ type: "presenceExit", user: departingUser, sender: state.user.uid, clientId: state.clientId });
+        }
+        if (state.firebaseActive && state.db) {
+          state.db.ref(`rooms/${state.roomDbKey}/participants/${state.user.uid}`).remove().catch(() => {});
+          state.db.ref(`rooms/__room_registry__/${state.roomDbKey}/liveClients/${state.clientId}`).remove().catch(() => {});
+        }
+      } catch {}
+    };
+    window.addEventListener("pagehide", handleTabUnloadPresence);
+    window.addEventListener("beforeunload", handleTabUnloadPresence);
 
     async function requestEntryPermissionsOnGesture() {
       // Ask Notification & Mic permissions ONLY ONCE per browser/session until user logs out or clears browser data
@@ -8804,7 +9190,19 @@
         await permanentlyDestroyRoom(oldDbKey, oldCode, "creator_exit");
       } else {
         if (state.firebaseActive && state.db && oldDbKey) {
-          state.db.ref(`rooms/${oldDbKey}/participants/${state.user.uid}`).remove().catch(() => {});
+          await Promise.allSettled([
+            state.db.ref(`rooms/${oldDbKey}/participants/${state.user.uid}`).remove(),
+            state.db.ref(`rooms/__room_registry__/${oldDbKey}/liveClients/${state.clientId}`).remove()
+          ]);
+          try {
+            const remSnap = await state.db.ref(`rooms/${oldDbKey}/participants`).once("value");
+            if (!remSnap.exists() || Object.keys(remSnap.val() || {}).length === 0) {
+              await Promise.allSettled([
+                state.db.ref(`rooms/${oldDbKey}`).remove(),
+                state.db.ref(`rooms/__room_registry__/${oldDbKey}`).remove()
+              ]);
+            }
+          } catch {}
         }
         detachFirebaseRoomListeners();
         resetLocalRoomStageAndData();
@@ -9952,11 +10350,12 @@
       checkAutoReleaseBroadcast();
     };
 
-    // BOSS Admin Console (loads heavy screenshot reports on-demand to save startup data)
+    // BOSS Admin Console (loads heavy screenshot reports on-demand & auto-cleans dead ghost rooms)
     if ($("adminPanelBtn")) $("adminPanelBtn").onclick = () => {
       loadBossComplaintsOnDemand();
       renderAdminDashboard();
       $("adminModal").classList.remove("hidden");
+      purgeInactiveAndGhostRooms(false);
     };
 
     document.querySelectorAll(".admin-tab").forEach((tab) => {
@@ -10104,10 +10503,13 @@
         if (!document.hidden) syncGlobalAccountStatus(false);
       }
 
-      // 60-second Room Auto-Disband Watchdog & Creator Heartbeat (4x fewer DB writes)
+      // 60-second Room Auto-Disband Watchdog & Live Client Heartbeat
       if (state.sessionSeconds % 60 === 0) {
+        const nowTs = Date.now();
+        if (state.firebaseActive && state.db && state.roomDbKey && !state.roomDeletedPendingRefresh) {
+          state.db.ref(`rooms/__room_registry__/${state.roomDbKey}/liveClients/${state.clientId}/ts`).set(nowTs).catch(() => {});
+        }
         if (isCurrentUserRoomCreator()) {
-          const nowTs = Date.now();
           localStorage.setItem("cjx_last_room_ts", String(nowTs));
           if (state.firebaseActive && state.db && state.roomDbKey) {
             state.db.ref(`rooms/${state.roomDbKey}/meta`).update({
@@ -10958,6 +11360,7 @@
     try { startTimers(); } catch (e) { console.error("startTimers error:", e); }
     try { startYouTubeSeekWatcher(); } catch (e) { console.error("startYouTubeSeekWatcher error:", e); }
     try { buildCinematicIntroWavUrl(); } catch {}
+    try { ensurePresenceChimeAudioReady(); } catch {}
     try { preloadAllStickersInBackground(); } catch {}
     setTimeout(() => { try { detectClientIp(); } catch {} }, state.isLowNetwork ? 8000 : 3500);
   }

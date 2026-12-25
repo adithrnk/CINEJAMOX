@@ -10,7 +10,7 @@
 <table align="center">
   <tr>
     <td align="center">
-      <b>VLC AUTO-HIDE FULLSCREEN SEEK BAR • v4.5.19</b><br/>
+      <b>LIVE ROOM CLEANUP & LOUD JOIN/EXIT CHIMES • v4.5.20</b><br/>
       <sub>Featuring improved <b>Cinema Room sync and clarity</b> • <b>Subtitle controls</b> • <b>Instant room alerts</b></sub><br/>
       <sub><i>Shared movie nights together on CINEJAMOX</i></sub>
     </td>
@@ -21,7 +21,7 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.5.19-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.5.20-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
 [![Sync](https://img.shields.io/badge/Sync-120ms_Ultra--Low_Latency-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
@@ -53,6 +53,7 @@
 
 | Version | Fixed Issues |
 | :--- | :--- |
+| **v4.5.20** | Upgraded BOSS **Clear Queue** button to clear the upcoming queue AND instantaneously purge all inactive, offline, empty, and duplicate ghost rooms from Firebase with zero lag (keeping only rooms with live online users); added per-client `liveClients` presence with automatic `onDisconnect()` & `pagehide`/`beforeunload` cleanup so empty rooms auto-disconnect cleanly; upgraded Room Join and Exit alerts with full-volume pre-loaded PCM WAV chimes, 2.5s dedup window, and top-layer toast support in both normal view and Fullscreen. |
 | **v4.5.19** | Removed the bulky background panel behind the fullscreen seek bar (now a sleek, panel-free ultra-slim bottom overlay tucked flush at the bottom edge) and implemented exact VLC-style auto-hide behavior across Cinema Room, YouTube, and all modes: tap the screen to slide the seek bar up, stays visible while dragging/adjusting, and smoothly slides down & vanishes automatically ~2.5 seconds after inactivity (including after pausing or accidental taps). |
 | **v4.5.18** | Redesigned common Fullscreen HUD across Cinema Room, YouTube, JioHotstar, and MX Player: added a zero-delay working bottom-center Fullscreen Seek Bar (`-10s`, round VLC-style Play/Pause button, `+10s`, live time & range scrubber synced instantaneously via WebRTC DataChannel / room sync); moved `Exit Fullscreen` to the bottom-left black margin; kept ONLY the Mic button at the top-right black margin; stacked `Type`, `Chat ON/OFF`, `Exit Room`, `Sound`, and `Subtitles` into one neatly aligned right-side column strictly outside the 16:9 movie frame. |
 | **v4.5.17** | Fixed Cinema Room dialogue lagging behind action with a 4-layer automatic A/V lip-sync engine (10ms Opus FEC low-latency audio frames, 0ms minimum audio receiver delay, dynamic windowed-delta video playout alignment matching measured audio jitter + host/device output latency, synchronized dual-track startup, and automatic runaway audio-FIFO flush); fixed Ultra Data Saver still burning data when turned ON by a viewer via per-viewer signaling + hard RFC SDP `b=AS`/`b=TIAS` caps in both Offer and Answer (~380–400 kbps video + 40 kbps stereo Opus ≈ 200–240 MB/hr so 1 GB lasts ~4+ hrs, even when the Host is on 5G/Wi-Fi with switch OFF), backed by a 3-second Host outbound bitrate watchdog and live KB/s monitor in Settings. |

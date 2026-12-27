@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.24)
+ * CINEJAMOX Configuration File (v4.5.26)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.24",
+  version: "4.5.26",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.24",
-    title: "Decoupled Zero-Delay Dialogue Lip-Sync & Individual 300% Peak Volume Booster",
-    highlights: "Decoupled Cinema Room WebRTC video & audio sync groups so video truly aligns with dialogue (fixing action-before-dialogue lag permanently), guaranteed 100% individual per-device volume isolation (never affects anyone else in the room), and boosted peak loudness up to 300%.",
+    version: "4.5.26",
+    title: "Zero Mid-Movie Viewer Reconnects (4G Fluctuation Fix) + Deterministic Lip-Sync",
+    highlights: "Eliminated the hidden mid-movie WebRTC reconnect loop triggered whenever a viewer's mobile 4G speed fluctuated or Ultra Data Saver changed—bitrate now adapts smoothly in-place with zero black screens, zero play-button flashes, and deterministic GPU lip-sync.",
     details: [
-      "True Zero-Delay Dialogue Lip-Sync (Decoupled A/V Streams): Separated video and audio into independent WebRTC sync groups with a dedicated viewer audio sink so WebRTC no longer drags dialogue behind when aligning video—dialogue exits at 0ms minimum delay while video locks cleanly to calibrated Host + Speaker hardware latency.",
-      "100% Individual Per-Device Volume Isolation: Adjusting volume (0%–300%) or muting ONLY changes loudness on your own device and never broadcasts or lowers audio for other room viewers—even when the Host adjusts their own volume.",
-      "300% Peak Loudness Maximizer: Upgraded the dual-EQ + upward leveling compressor + 0 dBFS soft-clipper chain up to 300% (Mute / 100% / 200% / 300%) for maximum crisp, distortion-free speaker loudness on low-volume movies."
+      "Zero 4G Fluctuation Reconnects: Removed forced RTCPeerConnection teardowns (sendCinemaOfferToViewer forceNew) on mobile network speed dips and Ultra Data Saver toggles; bitrate, framerate, and resolution now adjust live in-place via sender.setParameters() without ever interrupting or black-screening the movie.",
+      "Hardened Peer & Signal Guards: Added stale-PC identity guards on Host connection state changes, 20s stale-offer rejection, and change-only network pref reporting so Android 4G signal ripples never trigger reconnect loops.",
+      "Includes All v4.5.25 Upgrades: Deterministic GPU Frame-Delay Lip-Sync Engine, 100% Individual 300% Peak Volume Booster with Equalizer icon, shadow-free bottom fullscreen bar with Minimize & Exit Room, and BOSS Clear Queue."
     ]
   },
 

@@ -6675,3 +6675,57 @@ body.android-lite .fs-seek-dock {
     width: 236px;
   }
 }
+
+
+/* =========================================================
+   v4.5.25 PRO — DETERMINISTIC GPU FRAME-DELAY LIP-SYNC CANVAS
+   (100% browser-independent video-to-dialogue lock, zero-flash)
+   ========================================================= */
+.cinema-viewer-sync-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  z-index: 2;
+  pointer-events: none;
+  display: block;
+}
+
+/* Keep underlying <video> rendered at opacity:0.001 so mobile hardware decoders NEVER pause decoding */
+#localPlayerWrap.has-sync-canvas #localVideoPlayer {
+  opacity: 0.001 !important;
+}
+
+/* Match Fullscreen Cinema+ / Full / Fit Zoom Framing identically on the Sync Canvas */
+.player-stage.is-fullscreen #cinemaViewerSyncCanvas {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  transform: none;
+  transition: transform 0.2s ease;
+}
+
+.player-stage.is-fullscreen.fs-zoom-cinema #cinemaViewerSyncCanvas {
+  object-fit: contain !important;
+  transform: scale(1.07);
+}
+
+.player-stage.is-fullscreen.fs-zoom-full #cinemaViewerSyncCanvas {
+  object-fit: cover !important;
+  transform: none;
+}
+
+.lipsync-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lipsync-reset-btn {
+  height: 20px !important;
+  padding: 0 7px !important;
+  font-size: 0.62rem !important;
+  border-radius: 999px !important;
+}

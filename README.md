@@ -10,8 +10,8 @@
 <table align="center">
   <tr>
     <td align="center">
-      <b>DECOUPLED ZERO-DELAY LIP-SYNC • INDIVIDUAL 300% VOLUME BOOSTER • v4.5.24</b><br/>
-      <sub>Featuring <b>Decoupled WebRTC A/V Sync Groups</b> • <b>100% Per-Device Volume Isolation</b> • <b>300% Peak Loudness DSP</b></sub><br/>
+      <b>ZERO MID-MOVIE VIEWER RECONNECTS & DETERMINISTIC LIP-SYNC • v4.5.26</b><br/>
+      <sub>Featuring <b>Zero 4G Reconnect Flashes</b> • <b>GPU Frame-Delay Lip-Sync Engine</b> • <b>Individual 300% Peak Booster</b></sub><br/>
       <sub><i>Shared movie nights together on CINEJAMOX</i></sub>
     </td>
   </tr>
@@ -21,9 +21,9 @@
 
 **Private Synchronized Watch Party Platform — Built for Cinema Anywhere**
 
-[![Version](https://img.shields.io/badge/Version-4.5.24-e50914?style=for-the-badge)](https://github.com)
+[![Version](https://img.shields.io/badge/Version-4.5.26-e50914?style=for-the-badge)](https://github.com)
 [![Encryption](https://img.shields.io/badge/Security-AES--256--GCM_E2EE-10b981?style=for-the-badge)](https://github.com)
-[![Sync](https://img.shields.io/badge/Sync-Decoupled_Zero--Lag_LipSync-0ea5e9?style=for-the-badge)](https://github.com)
+[![Sync](https://img.shields.io/badge/Sync-Zero--Reconnect_GPU_LipSync-0ea5e9?style=for-the-badge)](https://github.com)
 [![Platforms](https://img.shields.io/badge/Platforms-iOS_%7C_iPad_OS_%7C_Mac_OS_%7C_Android_%7C_Windows_%7C_Desktop_%7C_All_Browsers-f59e0b?style=for-the-badge)](https://github.com)
 
 </div>
@@ -53,7 +53,7 @@
 
 | Version | Fixed Issues |
 | :--- | :--- |
-| **v4.5.24** | **True Zero-Delay Dialogue Lip-Sync (Decoupled WebRTC A/V Streams):** Split Cinema Room Host video and audio into independent `msid` WebRTC streams and routed viewer playback through a pure-visual `<video>` + dedicated `<audio>` sink so libwebrtc's `RtpStreamsSynchronizer` no longer drags dialogue behind when aligning video—dialogue exits at 0ms minimum delay while video aligns cleanly to calibrated Host + Speaker latency (and live `-150ms..+350ms` Dialogue Sync slider works in real time for Bluetooth earbuds). **100% Individual Per-Device Volume Isolation:** Adjusting volume (`0%–300%`) or muting is strictly local to your own device and never syncs or alters volume for other room members—even when the Host lowers, mutes, or boosts their own speaker. **Upgraded 300% Peak Loudness Maximizer:** Enhanced the dual-EQ + upward leveling compressor (`9x` pre-gain, `+7.5 dB` vocal clarity, `3.2x` makeup gain, `0 dBFS` soft-clipper) with `Mute / 100% / 200% / 300%` presets and distinct Equalizer Sliders icon for crisp, maximum hardware loudness. |
+| **v4.5.26** | **Permanently Eliminated Hidden Mid-Movie Viewer Reconnects:** Removed forced `RTCPeerConnection` teardowns (`sendCinemaOfferToViewer(..., true)`) that fired whenever a mobile viewer's 4G speed fluctuated across `1.2 Mbps` (`navigator.connection` `change` → `isLowNetwork`) or when Ultra Data Saver was toggled; bitrate, framerate, and resolution now adapt live in-place via `sender.setParameters()` with zero black screens, zero grey Play-icon flashes, and zero "Reconnecting" interruptions. Added Host stale-PC identity guard, 20-second stale-offer rejection, and change-only network reporting—combined with the **Deterministic GPU Frame-Delay Lip-Sync Engine**, **Individual 300% Peak Volume Booster** (Equalizer icon), and Android-safe bottom Fullscreen HUD (`Minimize` / `Exit Room`). |
 
 ---
 
@@ -63,7 +63,7 @@
 | :--- | :--- |
 | **Frontend** | Vanilla HTML5, Modern CSS3 (Liquid Glass & Responsive Grid), ES6+ JavaScript |
 | **Real-Time Sync & Auth** | Firebase Realtime Database & Firebase Authentication |
-| **Voice & Movie Streaming** | WebRTC Peer Mesh (Decoupled Lip-Sync + Hard SDP Ultra Data Saver + Individual 300% Loudness DSP) |
+| **Voice & Movie Streaming** | WebRTC Peer Mesh (Zero-Reconnect In-Place Adaptation + Deterministic GPU Lip-Sync + Individual 300% Loudness DSP) |
 | **Media Engines** | YouTube IFrame Player API, HLS.js, HTML5 Video, Sandboxed Embeds |
 | **PWA & Caching** | Web App Manifest + Smart ETag/Versioned Service Worker (`sw.js`) |
 

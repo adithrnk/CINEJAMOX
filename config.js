@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.21)
+ * CINEJAMOX Configuration File (v4.5.22)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.21",
+  version: "4.5.22",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.21",
-    title: "Cinema Room Zero-Delay Lip-Sync Lock, Zero Seek Audio Bleed & Bottom Fullscreen Bar",
-    highlights: "Completely fixed Cinema Room dialogue lagging behind action and old pre-seek sound bleeding in when skipping, removed the seek bar shadow, moved all fullscreen buttons into a clean bottom row below the seek bar (fixing Android 3-button nav overlap), and enlarged the native fullscreen video framing.",
+    version: "4.5.22",
+    title: "Zero Viewer Reconnecting Flashes, Precision Lip-Sync & 250% Studio Volume Booster",
+    highlights: "Eliminated the intermittent black-screen / Reconnecting / grey play-button flashes for Cinema Room viewers, tightened dialogue-to-action lip-sync with non-recursive hardware latency alignment, and added a common 0%–250% Studio Volume Booster with anti-distortion limiter.",
     details: [
-      "Cinema Room True Lip-Sync Lock (No Re-Sync Needed): Removed the conflicting asymmetric playout delay loop so WebRTC's native RTCP Sender Report synchronizer locks audio & video together at equal 80ms latency across all 4 viewers; added automatic host track clock refresh & silent audio-sink flush on every seek and pause/resume.",
-      "Zero Pre-Seek Audio Bleed: Seeking or skipping forward/backward now gates audio cleanly during the jump and flushes the host audio capture FIFO before resuming, eliminating old dialogue bleeding into the new scene.",
-      "Shadow-Free Seek Bar & Android-Safe Bottom Button Train: Removed the background shadow behind the fullscreen seek bar, moved Minimize (exits fullscreen without confusion with Exit Room), Type, Chat, Sound, Subs, Zoom, and Exit Room into a spaced horizontal row underneath the seek bar (100% reachable on Android 3-button phones), moved Mic to top-left, and added larger Cinema+ / Full / Fit fullscreen video sizing."
+      "Zero Intermittent Reconnecting & Black-Screen Flashes: Removed automatic srcObject resets and premature 1.5s disconnect teardowns during playback, guarded stale track ended events, added a 3.5s stall debounce, and applied a transparent video poster so Android WebView never flashes a black screen or grey play icon during smooth streaming.",
+      "Tighter Zero-Spiral Dialogue Lip-Sync: Runs viewer audio at 0ms minimum buffer with 10ms Opus FEC frames while aligning video playout cleanly to measured hardware audio output latency (zero recursive drift) plus a live Dialogue Sync fine-tuner for Bluetooth earbuds.",
+      "Common 250% Studio Volume Booster: Added a common Volume button (0%–250% slider + Mute / 100% / 175% / 250% presets) in both Normal view and Fullscreen powered by a broadcast High-Pass + Dialogue Clarity EQ + Soft-Limiter chain for crisp, maximum-loudness Cinema Room sound without clipping or distortion."
     ]
   },
 

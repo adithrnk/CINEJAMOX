@@ -6477,3 +6477,201 @@ body.android-lite .fs-seek-dock {
     justify-content: flex-start !important;
   }
 }
+
+
+/* =========================================================
+   v4.5.22 PRO — ZERO BLACK-SCREEN PLAY ICON OVERLAY
+   & COMMON 250% STUDIO VOLUME BOOSTER POPOVER
+   ========================================================= */
+
+/* Permanently suppress Android WebView's giant grey Play button overlay on #localVideoPlayer */
+#localVideoPlayer::-webkit-media-controls,
+#localVideoPlayer::-webkit-media-controls-enclosure,
+#localVideoPlayer::-webkit-media-controls-panel,
+#localVideoPlayer::-webkit-media-controls-start-playback-button,
+#localVideoPlayer::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  -webkit-appearance: none !important;
+}
+
+/* Common Volume Button & Popover (Normal View + Fullscreen) */
+.volume-btn-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ctrl-vol-btn {
+  height: 32px;
+  padding: 0 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  border-radius: 9px;
+  gap: 5px;
+}
+
+.ctrl-vol-btn.is-boosted,
+.fs-sound-btn.is-boosted {
+  color: #fde68a !important;
+  border-color: rgba(245, 158, 11, 0.72) !important;
+  background: rgba(180, 83, 9, 0.34) !important;
+}
+
+.ctrl-vol-btn.is-muted {
+  color: #fecaca !important;
+  border-color: rgba(239, 68, 68, 0.65) !important;
+  background: rgba(229, 9, 20, 0.22) !important;
+}
+
+.volume-booster-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  width: 248px;
+  max-width: calc(100vw - 24px);
+  padding: 11px 12px;
+  border-radius: 14px;
+  background: rgba(13, 13, 20, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.78);
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fs-volume-popover {
+  position: absolute !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: calc(100% + 8px) !important;
+  transform: translateX(-50%) !important;
+  width: min(268px, calc(100dvw - 28px)) !important;
+  padding: 10px 12px !important;
+}
+
+.vol-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.78rem;
+  color: #f9fafb;
+}
+
+.vol-pct-badge {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #f3f4f6;
+}
+
+.vol-pct-badge.is-boosted {
+  background: rgba(245, 158, 11, 0.24);
+  color: #fde047;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+}
+
+.vol-pct-badge.is-muted {
+  background: rgba(229, 9, 20, 0.24);
+  color: #fca5a5;
+}
+
+.vol-boost-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0%,
+    var(--accent) var(--vol-pct, 40%),
+    rgba(255, 255, 255, 0.22) var(--vol-pct, 40%),
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  outline: none;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.vol-boost-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+}
+
+.vol-boost-slider::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+}
+
+.vol-preset-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.vol-preset-btn {
+  height: 26px;
+  padding: 0 4px !important;
+  font-size: 0.68rem !important;
+  font-weight: 700 !important;
+  justify-content: center;
+}
+
+.vol-preset-btn.is-active {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #ffffff !important;
+}
+
+.vol-pop-hint {
+  font-size: 0.67rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.lipsync-fine-row {
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lipsync-fine-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.69rem;
+  color: #d1d5db;
+}
+
+.lipsync-fine-head strong {
+  color: #6ee7b7;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 720px) {
+  .volume-booster-popover:not(.fs-volume-popover) {
+    right: -28px;
+    width: 236px;
+  }
+}

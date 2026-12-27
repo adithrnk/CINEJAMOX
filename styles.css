@@ -6215,3 +6215,265 @@ body.android-lite .fs-seek-dock {
   max-width: calc(100vw - 24px);
   pointer-events: none;
 }
+
+
+/* =========================================================
+   v4.5.21 PRO — SHADOW-FREE FULLSCREEN SEEK BAR,
+   BOTTOM HORIZONTAL BUTTON TRAIN (ANDROID 3-BUTTON SAFE),
+   TOP-LEFT MIC & LARGER FULLSCREEN NATIVE VIDEO FRAMING
+   ========================================================= */
+
+/* 1. Top-Left Mic Button ONLY — safely away from Android's right-side 3-button nav bar */
+.player-stage.is-fullscreen .fs-controls-cluster {
+  top: max(10px, env(safe-area-inset-top)) !important;
+  left: max(12px, env(safe-area-inset-left)) !important;
+  right: auto !important;
+  bottom: auto !important;
+  justify-content: flex-start !important;
+  z-index: 2147483646 !important;
+}
+
+.player-stage.is-fullscreen .fs-controls-cluster .fs-mic-btn {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  background: rgba(12, 12, 18, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+
+.player-stage.is-fullscreen .fs-controls-cluster .fs-mic-btn.live {
+  background: var(--green-live) !important;
+  border-color: var(--green-live) !important;
+  color: #06210f !important;
+}
+
+/* 2. Hide legacy separate right-side stack & standalone Exit button (now unified inside the bottom train) */
+.player-stage.is-fullscreen .fs-cinema-right-controls {
+  display: none !important;
+}
+
+.player-stage.is-fullscreen > .exit-fullscreen-btn {
+  display: none !important;
+}
+
+/* 3. Completely Plain, Shadow-Free Fullscreen Seek Dock + Bottom Horizontal Button Train */
+.fs-seek-dock {
+  position: absolute !important;
+  left: 50% !important;
+  bottom: max(6px, env(safe-area-inset-bottom)) !important;
+  width: min(calc(100vw - 24px), 780px) !important;
+  width: min(calc(100dvw - 24px), 780px) !important;
+  min-width: 240px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 2px 10px 4px !important;
+  border-radius: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  z-index: 2147483646 !important;
+  opacity: 0;
+  transform: translate(-50%, 115%) translateZ(0) !important;
+  pointer-events: none;
+  visibility: hidden;
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.2s ease;
+}
+
+body.android-lite .fs-seek-dock {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+
+.fs-seek-dock.is-visible {
+  opacity: 1 !important;
+  transform: translate(-50%, 0) translateZ(0) !important;
+  pointer-events: auto !important;
+  visibility: visible !important;
+}
+
+.fs-seek-dock.hidden {
+  display: none !important;
+}
+
+.fs-seek-track-row {
+  width: min(100%, 640px) !important;
+  gap: 8px !important;
+}
+
+.fs-seek-slider {
+  height: 3.5px !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.85) !important;
+}
+
+.fs-seek-time {
+  font-size: 0.66rem !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.98), 0 0 2px rgba(0, 0, 0, 0.95) !important;
+}
+
+/* 4. Bottom Horizontal "Train" Row Directly Underneath Seek Bar (Clean Gaps, Never Collides with Android Nav Bar) */
+.fs-bottom-train-row {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  padding: 2px 4px 1px !important;
+}
+
+.fs-bottom-train-row::-webkit-scrollbar {
+  display: none !important;
+}
+
+.fs-bottom-train-row .fs-ctrl-pill {
+  width: auto !important;
+  min-width: fit-content !important;
+  max-width: none !important;
+  height: 28px !important;
+  padding: 0 11px !important;
+  font-size: 0.68rem !important;
+  font-weight: 700 !important;
+  gap: 5px !important;
+  border-radius: 999px !important;
+  background: rgba(12, 12, 18, 0.72) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  color: #ffffff !important;
+  flex-shrink: 0 !important;
+  white-space: nowrap !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55) !important;
+}
+
+.fs-bottom-train-row .fs-ctrl-pill .ctrl-svg {
+  width: 12px !important;
+  height: 12px !important;
+  flex-shrink: 0 !important;
+}
+
+.fs-bottom-train-row .fs-exit-room-btn {
+  color: #fecaca !important;
+  border-color: rgba(239, 68, 68, 0.6) !important;
+  background: rgba(127, 29, 29, 0.82) !important;
+}
+
+.fs-bottom-train-row .fs-subtitles-btn.is-on {
+  color: #bbf7d0 !important;
+  border-color: rgba(34, 197, 94, 0.7) !important;
+  background: rgba(22, 101, 52, 0.8) !important;
+}
+
+.fs-bottom-train-row .fs-sound-btn.is-muted {
+  color: #fecaca !important;
+  border-color: rgba(239, 68, 68, 0.68) !important;
+  background: rgba(153, 27, 27, 0.8) !important;
+}
+
+.fs-bottom-train-row .fs-zoom-btn.is-zoomed {
+  color: #fde68a !important;
+  border-color: rgba(251, 191, 36, 0.55) !important;
+  background: rgba(120, 53, 15, 0.72) !important;
+}
+
+/* 5. Slightly Larger Fullscreen Native Video Framing (Cinema+ default in landscape + 1-tap Fit / Full cycle) */
+.player-stage.is-fullscreen #localPlayerWrap {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  background: #000 !important;
+  overflow: hidden !important;
+}
+
+.player-stage.is-fullscreen #localVideoPlayer {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: contain !important;
+  transform: none;
+  transition: transform 0.2s ease;
+}
+
+.player-stage.is-fullscreen.fs-zoom-cinema #localVideoPlayer {
+  object-fit: contain !important;
+  transform: scale(1.07);
+}
+
+.player-stage.is-fullscreen.fs-zoom-full #localVideoPlayer {
+  object-fit: cover !important;
+  transform: none;
+}
+
+/* Subtitles lift cleanly above the bottom seek + button train ONLY when dock is visible */
+.player-stage.is-cinema-mode.is-fullscreen.fs-seek-visible #localVideoPlayer::-webkit-media-text-track-container {
+  bottom: 20% !important;
+  transform: translateY(-6%) !important;
+}
+
+/* Landscape Mobile Safety: keep bottom dock clear of right-side Android 3-button nav bar */
+@media (orientation: landscape) and (max-height: 540px) {
+  .player-stage.is-fullscreen .fs-seek-dock {
+    bottom: max(5px, env(safe-area-inset-bottom)) !important;
+    left: 50% !important;
+    width: min(calc(100dvw - 96px), 680px) !important;
+    gap: 5px !important;
+    padding: 0 6px 2px !important;
+  }
+
+  .fs-bottom-train-row {
+    gap: 6px !important;
+    justify-content: center !important;
+    justify-content: safe center !important;
+  }
+
+  .fs-bottom-train-row .fs-ctrl-pill {
+    height: 25px !important;
+    padding: 0 9px !important;
+    font-size: 0.62rem !important;
+    gap: 4px !important;
+  }
+
+  .fs-bottom-train-row .fs-ctrl-pill .ctrl-svg {
+    width: 11px !important;
+    height: 11px !important;
+  }
+
+  .fs-sub-long {
+    display: none !important;
+  }
+
+  .fs-sub-short {
+    display: inline !important;
+  }
+
+  .player-stage.is-fullscreen .fs-controls-cluster .fs-mic-btn {
+    width: 30px !important;
+    height: 30px !important;
+  }
+
+  .player-stage.is-fullscreen .fs-chat-input-bar {
+    width: min(calc(100dvw - 108px), 460px) !important;
+    bottom: max(8px, env(safe-area-inset-bottom)) !important;
+  }
+}
+
+@media (orientation: portrait) {
+  .player-stage.is-fullscreen .fs-seek-dock {
+    width: calc(100dvw - 16px) !important;
+    bottom: max(18px, env(safe-area-inset-bottom)) !important;
+  }
+  .fs-bottom-train-row {
+    justify-content: flex-start !important;
+  }
+}

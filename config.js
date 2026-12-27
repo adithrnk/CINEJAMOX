@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.20)
+ * CINEJAMOX Configuration File (v4.5.21)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.20",
+  version: "4.5.21",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.20",
-    title: "Instant Clear Queue Ghost-Room Purge & Loud Zero-Delay Join/Exit Chimes",
-    highlights: "BOSS Clear Queue now instantly wipes all inactive/offline/duplicate rooms with zero lag, empty rooms auto-disconnect cleanly, and room join/exit popups fire immediately with loud, crystal-clear chimes on every device.",
+    version: "4.5.21",
+    title: "Cinema Room Zero-Delay Lip-Sync Lock, Zero Seek Audio Bleed & Bottom Fullscreen Bar",
+    highlights: "Completely fixed Cinema Room dialogue lagging behind action and old pre-seek sound bleeding in when skipping, removed the seek bar shadow, moved all fullscreen buttons into a clean bottom row below the seek bar (fixing Android 3-button nav overlap), and enlarged the native fullscreen video framing.",
     details: [
-      "Smart Active Rooms & Instant Clear Queue: Rooms now track live per-client online presence with instant disconnect cleanup. Clicking Clear Queue in BOSS Room Controls clears the queue AND immediately deletes every offline, empty, or duplicate ghost room—leaving only rooms with live online viewers.",
-      "Zero-Delay Room Viewers & Presence Alerts: Joining or exiting a room reflects immediately in Room Viewers and triggers synchronized Join/Exit popups (visible in both normal view and Fullscreen) without 30-second suppression delays.",
-      "Loud, Crystal-Clear Join & Exit Chimes: Upgraded Join and Exit alerts to pre-loaded full-volume PCM WAV audio chimes (with loud Web Audio fallback) that play cleanly on iPhone, iPad, Android, and Desktop with zero delay."
+      "Cinema Room True Lip-Sync Lock (No Re-Sync Needed): Removed the conflicting asymmetric playout delay loop so WebRTC's native RTCP Sender Report synchronizer locks audio & video together at equal 80ms latency across all 4 viewers; added automatic host track clock refresh & silent audio-sink flush on every seek and pause/resume.",
+      "Zero Pre-Seek Audio Bleed: Seeking or skipping forward/backward now gates audio cleanly during the jump and flushes the host audio capture FIFO before resuming, eliminating old dialogue bleeding into the new scene.",
+      "Shadow-Free Seek Bar & Android-Safe Bottom Button Train: Removed the background shadow behind the fullscreen seek bar, moved Minimize (exits fullscreen without confusion with Exit Room), Type, Chat, Sound, Subs, Zoom, and Exit Room into a spaced horizontal row underneath the seek bar (100% reachable on Android 3-button phones), moved Mic to top-left, and added larger Cinema+ / Full / Fit fullscreen video sizing."
     ]
   },
 

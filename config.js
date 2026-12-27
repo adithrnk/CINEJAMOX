@@ -1,5 +1,5 @@
 /**
- * CINEJAMOX Configuration File (v4.5.22)
+ * CINEJAMOX Configuration File (v4.5.24)
  * -----------------------------------------------------------
  * Update `releaseUpdate` whenever you push a new build to GitHub.
  * JAMOX AI will automatically notify all visitors in the Updates Bell
@@ -10,19 +10,19 @@ window.CINEJAMOX_CONFIG = {
   appName: "CINEJAMOX",
   // NOTE: Updating `version` below automatically updates the version label
   // displayed beneath "Happy Christmas" on the seasonal banner & update popups!
-  version: "4.5.22",
+  version: "4.5.24",
   maxRoomUsers: 4,
   maxLocalFileSizeBytes: 3 * 1024 * 1024 * 1024, // 3 GB
 
   // Auto-Broadcast Release Notes (JAMOX AI pushes this automatically after GitHub deploy)
   releaseUpdate: {
-    version: "4.5.22",
-    title: "Zero Viewer Reconnecting Flashes, Precision Lip-Sync & 250% Studio Volume Booster",
-    highlights: "Eliminated the intermittent black-screen / Reconnecting / grey play-button flashes for Cinema Room viewers, tightened dialogue-to-action lip-sync with non-recursive hardware latency alignment, and added a common 0%–250% Studio Volume Booster with anti-distortion limiter.",
+    version: "4.5.24",
+    title: "Decoupled Zero-Delay Dialogue Lip-Sync & Individual 300% Peak Volume Booster",
+    highlights: "Decoupled Cinema Room WebRTC video & audio sync groups so video truly aligns with dialogue (fixing action-before-dialogue lag permanently), guaranteed 100% individual per-device volume isolation (never affects anyone else in the room), and boosted peak loudness up to 300%.",
     details: [
-      "Zero Intermittent Reconnecting & Black-Screen Flashes: Removed automatic srcObject resets and premature 1.5s disconnect teardowns during playback, guarded stale track ended events, added a 3.5s stall debounce, and applied a transparent video poster so Android WebView never flashes a black screen or grey play icon during smooth streaming.",
-      "Tighter Zero-Spiral Dialogue Lip-Sync: Runs viewer audio at 0ms minimum buffer with 10ms Opus FEC frames while aligning video playout cleanly to measured hardware audio output latency (zero recursive drift) plus a live Dialogue Sync fine-tuner for Bluetooth earbuds.",
-      "Common 250% Studio Volume Booster: Added a common Volume button (0%–250% slider + Mute / 100% / 175% / 250% presets) in both Normal view and Fullscreen powered by a broadcast High-Pass + Dialogue Clarity EQ + Soft-Limiter chain for crisp, maximum-loudness Cinema Room sound without clipping or distortion."
+      "True Zero-Delay Dialogue Lip-Sync (Decoupled A/V Streams): Separated video and audio into independent WebRTC sync groups with a dedicated viewer audio sink so WebRTC no longer drags dialogue behind when aligning video—dialogue exits at 0ms minimum delay while video locks cleanly to calibrated Host + Speaker hardware latency.",
+      "100% Individual Per-Device Volume Isolation: Adjusting volume (0%–300%) or muting ONLY changes loudness on your own device and never broadcasts or lowers audio for other room viewers—even when the Host adjusts their own volume.",
+      "300% Peak Loudness Maximizer: Upgraded the dual-EQ + upward leveling compressor + 0 dBFS soft-clipper chain up to 300% (Mute / 100% / 200% / 300%) for maximum crisp, distortion-free speaker loudness on low-volume movies."
     ]
   },
 

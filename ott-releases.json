@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-29T11:53:38.040Z",
+  "updatedAt": "2026-12-30T11:30:10.911Z",
   "weekStart": "2026-12-28",
   "weekEnd": "2027-01-03",
   "source": "Multi-Source Web News + TMDB + Wikipedia",
@@ -54,35 +54,19 @@
         "verified": false
       },
       {
-        "title": "4 days to go! Mayan",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi4wFBVV95cUxPSk5venlSck5pV3JZZ18xMGQ0R2tOZzN2MEYxSDh6T0tlcnU1MzNkcGJjNkJIQXVSelVxWXRVc1I5Q2ZKTDZyeVphUVJLWWpNci1PS2hDbFdSOHRycDFCRjd6U0gycEl3d1VpUGM4RVNoOW9lelRWOC1FSEV6QVRGQ0pzSHl4RHlPcmpXYjlSNEFPdHp6Y0V5MXNxSHFzaTVyVGZUSGZ0Ymw1MzV1SVlaa2F6MTdQRTl1QVdicHRGV0VmczBtMXpDR0Z0T0pTTUliYlJfOW54VWx2blE2QWw4a3Nvcw?oc=5",
+        "title": "🚨 NEW",
+        "detailUrl": "https://news.google.com/rss/articles/CBMiUkFVX3lxTFBVRjhsU1N0UXZNYlA5SFlvRm9MMkExVzJ2bnIzQmFzYlBxQ3FRbXNTd2hUdmx4M0NkOU5ac2o5TUdqUGNvaDNMRlBFOGpKc0d3YVE?oc=5",
         "category": "mollywood",
         "poster": "",
-        "platform": "JioHotstar",
-        "releaseDate": "1 Jan 2027",
-        "releaseDateIso": "2027-01-01",
+        "platform": "Prime Video",
+        "releaseDate": "31 Dec 2026",
+        "releaseDateIso": "2026-12-31",
         "releaseStatus": "Releases This Week",
         "director": "TBA",
         "cast": "TBA",
         "genre": "TBA",
-        "description": "4 days to go! Mayan, streaming from January 1 on JioHotstar. Watch in Malayalam, Tamil, Hindi, Telugu and Kannada. Jayasurya #Mayan #JioHotstar #SupernaturalThriller #MalayalamMovies...",
-        "source": "Facebook",
-        "verified": false
-      },
-      {
-        "title": "5 days to go! Mayan",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi4wFBVV95cUxQNTZhSDd5Wmx4U29fbVZUQWxiZmJEV0ZRaHBfbTFQNTV3V3hFT05xbU5kS00tc2tkdktEOGEybVNHRWNjT1U4SFNYMktmTktPTkJ1bjVCU1ZDTVo5MkRCRndObGVyUEc2VDJIYTVIUUNFcWxRbWhnSDdZWG9xRjZidGVtUDc5TmVkVmVOMW1kS2gyNGhNNTh2ck9OaF9YOFR5dFp5bWYxMEZWUFprOW5mYjJUTEpGck5BUjNuZTFEOXY1VEE4MVFGeDlCT0lLUWtiUHlEZDdVT1JrWUtJMldxdWEtRQ?oc=5",
-        "category": "mollywood",
-        "poster": "",
-        "platform": "JioHotstar",
-        "releaseDate": "1 Jan 2027",
-        "releaseDateIso": "2027-01-01",
-        "releaseStatus": "Releases This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "TBA",
-        "description": "5 days to go! Mayan, streaming from January 1 on JioHotstar. Watch in Malayalam, Tamil, Hindi, Telugu and Kannada. #Mayan #JioHotstar #SupernaturalThriller #MalayalamMovies #OccultThriller...",
-        "source": "Facebook",
+        "description": "🚨 NEW OTT RELEASE UPDATE 🎬🔥 🍿 Movie: Pinnale 📅 OTT Release: 31 December 📺 Streaming On: Sun NXT 🌐 Language: Malayalam ⭐ IMDb: 9.9/10 📲 Follow For OTT Release Movies & Web Series...",
+        "source": "Instagram",
         "verified": false
       },
       {
@@ -233,7 +217,7 @@
         "title": "Athimanoharam",
         "detailUrl": "https://www.themoviedb.org/movie/1504729",
         "category": "mollywood",
-        "poster": "https://image.tmdb.org/t/p/w342/nvgL660aVxPlVUioeQtHOxP1082.jpg",
+        "poster": "https://image.tmdb.org/t/p/w342/7pu7DK7X1RxwimDee5dNPB2TMrV.jpg",
         "platform": "TBA",
         "releaseDate": "This Week",
         "releaseDateIso": "",
@@ -242,7 +226,7 @@
         "cast": "Mohanlal, Meera Jasmine, Manoj K Jayan, Jagadish, Lalu Alex, Mukesh",
         "genre": "Drama, Thriller, Comedy",
         "description": "Sub-Inspector T. S. Lovelajan and his family navigate the grueling psychological toll of law enforcement as demanding professional duties directly clash with domestic life.",
-        "source": "TMDB, The Economic Times",
+        "source": "TMDB, Mathrubhumi English",
         "verified": true
       },
       {
@@ -260,38 +244,6 @@
         "description": "Mayan: Chapter 1 (subtitled Beyond The Shadows) is a 2026 Indian Malayalam-language supernatural horror mystery thriller film directed by Jithin K. Jose and written by Jithin K. Jose, Rafi...",
         "source": "Wikipedia, The Economic Times",
         "verified": true
-      },
-      {
-        "title": "Taapsee Pannu’s Baawri",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi7wFBVV95cUxPZTJ6M05hZHV0RjBtNG9zS2dsUWk0V1E3Z1dpSUhjczNIS2ItRk5Mb3FIMW1rRXNOZDhObjdJaDRxaXpVcXhjWDZsZ0Y1cElRajBaZ0ozbEpCM0RoWkxlQXY1SVJ5aU16bms2TV84RDVHbk9kUU9fNE9SUU02RFRNczJsV0RrU3phOGYxcTdySzBhQW5NUEVLOTBKNDhpM01MMTNuWkFMQkdpTTV6dTk4aWkzQ3lua1d2Q1lISGJYbXlSaUt3YVcxTHdnQUhTc0d0SzZHMzlpOXNLSWczbmRaMkcyQ05abk5BUU1MNGZNONIB9AFBVV95cUxON0VyendMVlM2YkdOOC1fRFcxTmFuUVBEMGlPc2VyVEVTT1ZpNTJVUGF4cFlwc1J5ZjJoWXdiLVFwLTlQcHJDNkRsNGpCMEJQU0dTenJqUzVsMDI3d3ZBTVRVSC1XNUVOd0ZfWG9UTHQtQnN4djd2aWplUTZVZ3NCMDJxV1NwX0F2bklia3ZEQlVMcHJSaU92b0lZRHBhRDZLMTRYRTFncG0xekZQNm5mdVNTQ2twZFUzQ25VSGZCMFprRzJCWEI3M194NV9pdnBrX3IyWFdYdW9OR0g0N1FjMlpCZVVNM3RtaVo5dUZDUmthWmFk?oc=5",
-        "category": "mollywood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "Drama",
-        "description": "Taapsee Pannu’s Baawri OTT release date confirmed: When and where to watch the cop drama The Economic Times",
-        "source": "The Economic Times",
-        "verified": false
-      },
-      {
-        "title": "Vrushakarma",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi_wFBVV95cUxPUk56OWFNSUx3eF9uaXdyMVBKbzZfMjZGaUQtX1R5LXl4ZmxMV1cyZllpOHd5dEgySkNMM2lJODEwZXN5cHhFMlBMRUx3WmpDUldGNVJaT3M5QjRwVnpRMUw5ZHVuVkJDWlBVRjB1TlVEWnhnREphcUVZcV9icFNnNkNESmpjdFQ4eGdRZHBhVm84MzJ3V1J5V0xSdXpqX1NVNG9XOUowejBMSXA2dHVnV1BxeUZPeHMxUFlSVmFSc1VuVy1fWWlLZWY4YmxZLTFuT1lIdVF3MFN5VFFkak1YUXlEOGRXZl9OZlgzVWRyanFySVRmek9DUmdpekdEZTg?oc=5",
-        "category": "mollywood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "Thriller",
-        "description": "Vrushakarma OTT Release: Plot; When, Where To Watch Naga Chaitanya's Supernatural Thriller? NDTV Profit",
-        "source": "NDTV Profit",
-        "verified": false
       },
       {
         "title": "9 Movies",
@@ -324,25 +276,57 @@
         "description": "Aakasamlo Oka Tara OTT Release: 5 Reasons Dulquer Salmaan's Character Is Winning Hearts Herzindagi",
         "source": "Herzindagi",
         "verified": false
+      },
+      {
+        "title": "Alias Rukmini",
+        "detailUrl": "https://www.indiatvnews.com/entertainment/ott/ott-releases-this-week-december-28-january-3-alias-rukmini-mayan-the-twin-one-night-in-idaho-and-others-2026-12-28-1063026",
+        "category": "mollywood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "Alias Rukmini OTT Release: Nithiin’s Film to Stream in Five Languages IndiaGlitz",
+        "source": "Koimoi",
+        "verified": false
+      },
+      {
+        "title": "Alias Rukmini to Mayan Chapter 1",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi0AJBVV95cUxOeFIwMFZCdzFfbjFkQjRwRHFQLVJ5bkxTNUY5V0Q0YkZLbk40eE1uY0dJTkNuc3J0UHdsSU9GWjBnZ1Q3Z3hKQ3A2LU5QY0d4U3VhZnNkQm1HRUR6clhxRzE1eVQwbWNSdnYzaW90M0JkSk1wQkpoOXd1WHNhb1pWRHRxOWNnOUNQdG9RcGlPdkFRVXhlVXY3bEdMSlhzZDVndTVXQUZxQnpOeVpJQWVwRTdzSmh5QU9oMTBSOHJOUGV0cUtsckFOOGF0NUlXcGxpelJ0YTBickczbXk1a1lGcnM2R3RLNnN4bFpyZFlVZnBIRDhLUVVsczBMWC1qc1RkVGtqYnlhNm1ERjA1WVlmN3ZhTW04MWNvckI0VXRlRnVWczZ3Z1pGazMtU3pkSUZJNHhKQmZTQlJ0ZlQxNk9FNGNLdmw0c1ZDN2N2THdrd2nSAdYCQVVfeXFMTlVZZ1lGc1p4MzZWaTRPZ3hmUzJqYnRzNVhGUmJ1SzFRUlhZck0yXzM5SXhfdmx1X2EyZ2E2WWxiVk9vZnJqZEZJX3lMQXRoYWdkQ255NWxTcFNMRHd3US1MbTA5N0lJZjQ3N2pMNWwyUVN1OWN4MnViaG42SXdkQUdmZUZ4MnZiYkdiNzdrVEVNbm9EZzNqVm5rT05mNmZ5MlRvZHVvSzlvWk1PSk82R2lWdTZKSW92X2FIcDlocFVQbUlpN3VzMHNaTjNuX1ZFVmJRQllNcDBYYlBONS05cVoxUnd0N25xOGdfekFRRmdUR3JJT1pINmpJSTEyZUtsZWpEVHBtZi1fZEJhcXFOTkxKUTB2VEh6NlQybHNOMmtLQWc0OUppbXV1cV91T3N1TkdBdVJyNUc5ZW9ZSHRyMVYtX2hwdk5jekhmWjhCei1Uc21Selpn?oc=5",
+        "category": "mollywood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "OTT release update for this week.",
+        "source": "The Economic Times",
+        "verified": false
+      },
+      {
+        "title": "Emily In Paris",
+        "detailUrl": "https://news.google.com/rss/articles/CBMiuAFBVV95cUxOVEcxZ1dwbkdLTEQxTW9Wc05RU0l1U2hlQ1JmQjJCNFFIbVNMcXUzUTV4Y2NIUkhVX1FWQUpTT2J1MEdkcV9FUC14NGZJOGZzQjIyNmQwOWtMcTMzaUE1MzBzN0dfYU14Q1p1Ri11dE9mMEtWbTAtcWU1RndZajg4Q0F5OW1JdURwNlhhQmMzdWtFdUpWWGVhU0I1dG5OdmRETXZvVFhNQVd0Skwwck5keHNBaVVheEpV0gG7AUFVX3lxTE4zT2JVQ09HNWtZMG9wanlkYmR5czVibU1TZWRrbG05QkQzbWx1N3BaQ3NpQW1sX0Iza0tERTFxWTgxaVE5LXQtMUJSUHBqQnp6ZzA1WmVRVjBOWTl5akY1bkwtOUxqbmVWS3FYcmxEM3paT1FnVkpyV1ZoLTRMY1FHTTVzaXAwZy1nbUJVZE9XUFE1ZmVabi13aW4waVh0bFpiS1BuUmZZZkk0eDg3bXhabjlJU1gzU3pJbjA?oc=5",
+        "category": "mollywood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "OTT release update for this week.",
+        "source": "Rediff.com",
+        "verified": false
       }
     ],
     "kollywood": [
-      {
-        "title": "Alias Rukmini",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi5gJBVV95cUxNc3MyMXJGQXJiUTdvMGx1LUlIdjlmWTJzU1U5VWNRRm1jTS12WVFJbFR4Nno3YUxMMDRkS0ZOTWFyYTFRdjZ3a19vZzZiNXpsQ1puUkNUQ1RXd2ZJMkpaWWxocldGN0RWM096SWtERDdGb3J5QnFQSHFpUXFOcGZXT1NOVlU4d3FzSkI4SXg5SEFfQ2VSLWdGY2JNd1VwTWl2NldsRnlBOEJWQURBQmN6Q2ZtM0Jxb21CWWc0QllvZkpIRnNrV09VaTA0d0plZlFMXzNRQU43aTlRQXp5R0xtQmlhNmJQcW5Tam5KTHRzTG9OdEFjLUJ4OHlKLTNmb2duRkdyLTN5a1Q4RGtpZE1KV0oxd3BtNGhRNW56M1g1cmw2YUhYZC1qSHNLQWJaX0tqWHI5Uk5zZGozV2wyZlZvNm9pRkJHVGlwakpBcHdXTkltLXRyb3d4Y0dzem5KWXBIeC05NFF30gHrAkFVX3lxTE4wWXFEWFh3QUcwU1VmYnA2YTFMbkxVVmVXUjlTdFNEUlNmNk5zY1hwUVV3Wmd6VnZ4N0JFUnF3UXZRM051SVA0SnFqOTlmSVpRaG5UQ3c0dDllRnBUY2J0ZGNPcm5PLUVSMm5SaXRUMXFaT2tRSEhJaWJ1RXR5QXlheHFJU25rNUZlbE5CX3B2Q1p5V01XWm9zaGU2ZWtpZU9VVHdFZlA5b0RzZzFHdFcxSm1MbnBDVU1zS3dBeEZNblpLYnJVV1JBOUpGVTlHbVM0c1JNNjJYXzNqTGwxaHFEVkRDQnA4cVVjeU5RWnVsRk9kWW9MQ0RkT29HRG1Ya1paLWp6NU9ndF9feFN6cWt2M3BwZExENF9yXzNvd0twYXZFdjBmcUlIaW9DSjNsMGZ1dTlDUWJSNXVXNjZFYTNmRkd4ZkdNQ3hqd0ZvcDA4OTdaUlhPVzhpZTJ2UExsbzl5aEV1MjI5ZzZrTQ?oc=5",
-        "category": "kollywood",
-        "poster": "",
-        "platform": "Netflix",
-        "releaseDate": "31 Dec 2026",
-        "releaseDateIso": "2026-12-31",
-        "releaseStatus": "Releases This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "Romance, Drama",
-        "description": "Alias Rukmini OTT Release: Nithiin’s Film to Stream in Five Languages IndiaGlitz",
-        "source": "Times Now",
-        "verified": false
-      },
       {
         "title": "Chitukurinji",
         "detailUrl": "https://www.themoviedb.org/movie/1853496",
@@ -587,16 +571,16 @@
         "title": "Irandu Vaanam",
         "detailUrl": "https://www.themoviedb.org/movie/1318314",
         "category": "kollywood",
-        "poster": "https://image.tmdb.org/t/p/w342/h1A9FuxDaeNtxQiPY5tYxkxo7Xn.jpg",
+        "poster": "https://image.tmdb.org/t/p/w342/yebcpkAmZBU2m9JpFUkPwPatgWe.jpg",
         "platform": "TBA",
         "releaseDate": "This Week",
         "releaseDateIso": "",
         "releaseStatus": "This Week",
         "director": "Ram Kumar",
         "cast": "Vishnu Vishal, Mamitha Baiju, Munishkanth, Vetri, Yazar Arafath, Kaali Venkat",
-        "genre": "Fantasy, Romance, Drama",
+        "genre": "Romance, Drama, Science Fiction",
         "description": "In a quiet hill town, compassionate radio jockey Kayal uses her broadcasts to help strangers through their struggles. Her world changes when she crosses paths with Jeeva, a mysterious man...",
-        "source": "TMDB, The Times of India",
+        "source": "TMDB, The Economic Times",
         "verified": true
       },
       {
@@ -632,8 +616,8 @@
         "verified": false
       },
       {
-        "title": "Vrushakarma",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi_wFBVV95cUxPUk56OWFNSUx3eF9uaXdyMVBKbzZfMjZGaUQtX1R5LXl4ZmxMV1cyZllpOHd5dEgySkNMM2lJODEwZXN5cHhFMlBMRUx3WmpDUldGNVJaT3M5QjRwVnpRMUw5ZHVuVkJDWlBVRjB1TlVEWnhnREphcUVZcV9icFNnNkNESmpjdFQ4eGdRZHBhVm84MzJ3V1J5V0xSdXpqX1NVNG9XOUowejBMSXA2dHVnV1BxeUZPeHMxUFlSVmFSc1VuVy1fWWlLZWY4YmxZLTFuT1lIdVF3MFN5VFFkak1YUXlEOGRXZl9OZlgzVWRyanFySVRmek9DUmdpekdEZTg?oc=5",
+        "title": "2026's biggest Tamil hits",
+        "detailUrl": "https://news.google.com/rss/articles/CBMimwFBVV95cUxQWTVjcURKOFR6YTZ6ZXBDcWZUc0syN3lNS0szNU5ONGdvZnNuVTZxSkc4OU1KNVgyclJUOGxadWprTGVkV0JCckpBVV8tZmhWVWtkbVFOODBHWGNLbzltYWpXdkpLRmNrNHdyRzNzSy1hNEg4VmZPb1N1ek1BQTBLZk1PNEVzakEwNl9aRVFRUEdhTUZiMmNHeVp6cw?oc=5",
         "category": "kollywood",
         "poster": "",
         "platform": "TBA",
@@ -642,9 +626,25 @@
         "releaseStatus": "This Week",
         "director": "TBA",
         "cast": "TBA",
-        "genre": "Thriller",
-        "description": "Vrushakarma OTT Release: Plot; When, Where To Watch Naga Chaitanya's Supernatural Thriller? NDTV Profit",
-        "source": "NDTV Profit",
+        "genre": "TBA",
+        "description": "Where to watch 2026's biggest Tamil hits on OTT: Jailer 2, Jana Nayagan, Scene, Kara and more behindtalkies.com",
+        "source": "behindtalkies.com",
+        "verified": false
+      },
+      {
+        "title": "9 Movies",
+        "detailUrl": "https://news.google.com/rss/articles/CBMihwJBVV95cUxOWThOUGtodm5jMGRVcTRjOGtWOXFnQUhvbVJ1cmVJMG8xdmtPZjlxQmhjSzRPN0FLZnRSM2NOcXl1MjEtWU15TDkyLVFJdWlzOGdZS25IdEUtVUtQMXpXYTh5TXBWaG9BV3RWMXZuNTAweXBoNVJFMjFQZUlYR0YyUXMyOGhzbXZXd3IzOHhRM29TQkxpZHdnOHlHVXlFSEh2NE5Nb2sxRk1md3hZZ2t2cHVMb29zY1FzZ09Vb3pMLU5FU1N3bHI0NUxYM3NzVVNyZnpuOXdDTDNURzlFOUtjS1JLRHI5ZndOY056cjllejNQd2J4a1RXNnZiZFhXbFpiVnl4N1dhZ9IBjgJBVV95cUxNWVNIU0JXTnpyWldNblhrUnA3RXpRNGtFZzI3elRyM214MWt6eE5ET1BDbjNjekd3ZmdjUF9OdnpMeHpKMk1Id0UyUmxab0ZrUDdqbjhabzA5VUtjak8yeDNKTURNUDhmNXlmUHhNcUk1LUl3cG8zdDlWY2VOaUdHQnVBLVdnTG0zUnBtTE53LWxSSEhXRi1nZWxZbkM0QnMyX0MyM0JGaHA5NlRnQTVHWm5uZUE3VzU4M2doTHFhcXpzZFUwSks4TUwwS0dTOXFSSGVNbVVXSGpIOHdUZFVwVldxd3otYXF4T3pPdXJxVWlzeE90VGFnT3R2Nmk2cXJ3Y0N5TEl3STIyMFMtT2c?oc=5",
+        "category": "kollywood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "OTT release update for this week.",
+        "source": "Herzindagi",
         "verified": false
       }
     ],
@@ -680,22 +680,6 @@
         "description": "As the boundaries between the familiar and the unknown begin to blur, a young man finds himself navigating an unsettling experience that challenges his understanding of the world around him. Caught...",
         "source": "TMDB",
         "verified": true
-      },
-      {
-        "title": "Alias Rukmini",
-        "detailUrl": "https://www.indiatvnews.com/entertainment/ott/ott-releases-this-week-december-28-january-3-alias-rukmini-mayan-the-twin-one-night-in-idaho-and-others-2026-12-28-1063026",
-        "category": "bollywood",
-        "poster": "",
-        "platform": "Netflix",
-        "releaseDate": "31 Dec 2026",
-        "releaseDateIso": "2026-12-31",
-        "releaseStatus": "Releases This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "Romance, Drama",
-        "description": "Alias Rukmini OTT Release: Nithiin’s Film to Stream in Five Languages IndiaGlitz",
-        "source": "Koimoi",
-        "verified": false
       },
       {
         "title": "Adhure Hum Adhure Tum",
@@ -954,19 +938,35 @@
         "verified": true
       },
       {
-        "title": "🚨 NEW",
-        "detailUrl": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE93dGVWaTdTaHZQeWh5VjQtVnk3NTFBdVF6X016UmM4T0JhUTJHM2dmM00ycjlGb1JqekFBb094b2VRWFd6Z2o5eWFGcEl1Q1ZJZ1E?oc=5",
+        "title": "Aakasamlo Oka Tara",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi2gFBVV95cUxPdEhvOHB6YXZiZXpDNHVzUkhab2RvckRVMF9jb0c3QnFJVmFNYzVSNDRxeE1Lcm1kQWJhM2RWZWpzOXhObEVFYXpucVJ2TGVGZ04waHBoLXBxWWRONzFQemNhWGZqNC10MDQ3RllXRUhRWUp5M1ZmTl9rTGl2WklHWE9IZy1RSGlZMXNkRzREdHpmcnFUWm1LXzF0NUhzOGVKZGhYYlhQc3ItRUNpOHBIRnhLaEwzbURJRGZwZVZZOFQzb1RTWWpYUzB2NTA1TXZmZmpjS3hqVlJDUQ?oc=5",
         "category": "bollywood",
         "poster": "",
-        "platform": "Prime Video",
-        "releaseDate": "8 Jan 2027",
-        "releaseDateIso": "2027-01-08",
-        "releaseStatus": "Upcoming",
+        "platform": "Netflix",
+        "releaseDate": "25 Dec 2026",
+        "releaseDateIso": "2026-12-25",
+        "releaseStatus": "Now Streaming",
         "director": "TBA",
         "cast": "TBA",
         "genre": "TBA",
-        "description": "🚨 NEW OTT RELEASE UPDATE 🎬🔥 🍿 Movie: Baawri 📅 OTT Release: 8 January 📺 Streaming On: Prime Video 🌐 Language: Hindi ⭐ IMDb: N/A 📲 Follow For OTT Release Movies & Web Series Updates...",
-        "source": "Instagram",
+        "description": "Aakasamlo Oka Tara OTT Release: Plot, Cast; Where To Watch Dulquer Salmaan's Film? NDTV Profit",
+        "source": "NDTV Profit",
+        "verified": false
+      },
+      {
+        "title": "Missed Aakasam Lo Oka Tara in theatres?",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi3wFBVV95cUxOSUVGTDhoamJEQ2JHMDJOdV9tSzVUUDU0cEZQMm9SSUtYMjNqSXZIN2RFalhkNEVRcURaVXJnVm5XekZXVy1xVG1ORUZqSzJTWmY2eUY5YzdSQ0p1TEhqMy1tN0czajF6Qk03WUJGMVUxTExSSFFYOUM4Mkpic3dZeC02MEJHOVItbm9aMTdZb2kzekwzLVVDN3FiNG5sWnhCQzdCNWM1V0owU20tUUNVQU1EU0tQVTZWcDVzQ3VieWQwN1MyeThjWVVKQi0yanB3Y29UM1lOMDNhc0xDdmdB?oc=5",
+        "category": "bollywood",
+        "poster": "",
+        "platform": "Netflix",
+        "releaseDate": "25 Dec 2026",
+        "releaseDateIso": "2026-12-25",
+        "releaseStatus": "Now Streaming",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "Missed Aakasam Lo Oka Tara in theatres? Now streaming on Netflix! A feel good movie starring Dulquer Salmaan, Shruti Haasan and Satvika Veeravalli. Out Dec 25 in Tamil, Telugu, Hindi...",
+        "source": "Facebook",
         "verified": false
       }
     ],
@@ -989,7 +989,7 @@
       },
       {
         "title": "Nithiin’s Alias Rukmini",
-        "detailUrl": "https://news.google.com/rss/articles/CBMiogFBVV95cUxPMzlaYi1iZnlpMVRFZUV1VG93ZzFEdFpGZFZDSmM5WUhIMXJXWXBaSldKc2VxcnJ3MDg4VFZqY3hhejAzS1V1VkNZa0RWdVZhTnpySVY0QmpZZUZjUkhGUm9GekI0SjBsOVR3SkFzWklFeTFaYUNQc1pDLW9PTW0zRFJxWFZlMEN6djh6Ql9hb180aTVfZnVNd1F0N0t2MVZQakHSAaoBQVVfeXFMTXA2SGl6T0NsUU5KUTNxNGwyQ29KTllGeW1hT1llWHY4MUlieGplSFY0SThmUmNBd3lRN0J5WFNlajdXMFVfdnRhQUZXWlV6QWh6UGMyZGJUc2E3SUMwNmZhT3hSYVlTb1plQ0o2ZlE2Wk52aWhwdllja2VtZzRhUTM0bkxCRGVVbThTdlI1dkIxWnJ3cEVxOXAzaVdHR1lDNDNrTkNFZ01Rb1E?oc=5",
+        "detailUrl": "https://www.msn.com/en-in/entertainment/movies/new-telugu-ott-releases-nithiin-s-alias-rukmini-and-more-titles-arriving-this-week/ar-AA2kBSHD",
         "category": "tollywood",
         "poster": "",
         "platform": "Netflix",
@@ -1013,7 +1013,7 @@
         "releaseDateIso": "2026-11-27",
         "releaseStatus": "Now Streaming",
         "director": "Trivikram Srinivas",
-        "cast": "Venkatesh, Srinidhi Shetty, Nara Rohith, Nivetha Pethuraj, Yuvina Parthavi, Raja Prajwal",
+        "cast": "Venkatesh, Srinidhi Shetty, Nara Rohith, Yuvina Parthavi, Raja Prajwal, Rao Ramesh",
         "genre": "Family, Comedy, Action",
         "description": "A tight-knit family faces an unexpected crisis that threatens their bond, forcing them to re-evaluate their values and fight to stay united.",
         "source": "TMDB",
@@ -1208,7 +1208,7 @@
         "cast": "Naga Chaitanya Akkineni, Meenakshi Chaudhary, Sparsh Shrivastava, Jayaram, Satya, Baby Kiara Khanna",
         "genre": "Mystery, Thriller, Adventure",
         "description": "In a desperate quest to decode ancient cave carvings, a treasure hunter hungry for untold riches, an obsessed archaeologist, and a devoted history student race against time to unravel a prophecy tied...",
-        "source": "TMDB, NDTV Profit",
+        "source": "TMDB",
         "verified": true
       },
       {
@@ -1224,22 +1224,6 @@
         "cast": "Nandamuri Balakrishna, Manchu Manoj, Kajal Aggarwal, Samuthirakani, R. Sarathkumar, Abhimanyu Singh",
         "genre": "Action, Drama",
         "description": "A stylish and uncompromising underworld don aggressively conquers the lawless Mumbai streets, weaponizing his fierce trademark justice to systematically dismantle a lethal corporate criminal...",
-        "source": "TMDB, The Economic Times",
-        "verified": true
-      },
-      {
-        "title": "Reality",
-        "detailUrl": "https://www.themoviedb.org/movie/1443139",
-        "category": "tollywood",
-        "poster": "https://image.tmdb.org/t/p/w342/1VrFikUySGShzuUauSqn3Y2yNQK.jpg",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "Kiran Abbavaram",
-        "cast": "Kiran Abbavaram, Devika Bhat, Sai Kumar, Ramesh Indira, Annapoorna, Rohini",
-        "genre": "Family, Drama",
-        "description": "Reality OTT release and platform details: When and where to watch Kiran Abbavaram's Telugu comedy movie on The Economic Times",
         "source": "TMDB, The Economic Times",
         "verified": true
       },
@@ -1290,6 +1274,22 @@
         "description": "OTT release update for this week.",
         "source": "The Economic Times",
         "verified": false
+      },
+      {
+        "title": "Alias Rukmini to Mayan Chapter 1",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi0AJBVV95cUxOeFIwMFZCdzFfbjFkQjRwRHFQLVJ5bkxTNUY5V0Q0YkZLbk40eE1uY0dJTkNuc3J0UHdsSU9GWjBnZ1Q3Z3hKQ3A2LU5QY0d4U3VhZnNkQm1HRUR6clhxRzE1eVQwbWNSdnYzaW90M0JkSk1wQkpoOXd1WHNhb1pWRHRxOWNnOUNQdG9RcGlPdkFRVXhlVXY3bEdMSlhzZDVndTVXQUZxQnpOeVpJQWVwRTdzSmh5QU9oMTBSOHJOUGV0cUtsckFOOGF0NUlXcGxpelJ0YTBickczbXk1a1lGcnM2R3RLNnN4bFpyZFlVZnBIRDhLUVVsczBMWC1qc1RkVGtqYnlhNm1ERjA1WVlmN3ZhTW04MWNvckI0VXRlRnVWczZ3Z1pGazMtU3pkSUZJNHhKQmZTQlJ0ZlQxNk9FNGNLdmw0c1ZDN2N2THdrd2nSAdYCQVVfeXFMTlVZZ1lGc1p4MzZWaTRPZ3hmUzJqYnRzNVhGUmJ1SzFRUlhZck0yXzM5SXhfdmx1X2EyZ2E2WWxiVk9vZnJqZEZJX3lMQXRoYWdkQ255NWxTcFNMRHd3US1MbTA5N0lJZjQ3N2pMNWwyUVN1OWN4MnViaG42SXdkQUdmZUZ4MnZiYkdiNzdrVEVNbm9EZzNqVm5rT05mNmZ5MlRvZHVvSzlvWk1PSk82R2lWdTZKSW92X2FIcDlocFVQbUlpN3VzMHNaTjNuX1ZFVmJRQllNcDBYYlBONS05cVoxUnd0N25xOGdfekFRRmdUR3JJT1pINmpJSTEyZUtsZWpEVHBtZi1fZEJhcXFOTkxKUTB2VEh6NlQybHNOMmtLQWc0OUppbXV1cV91T3N1TkdBdVJyNUc5ZW9ZSHRyMVYtX2hwdk5jekhmWjhCei1Uc21Selpn?oc=5",
+        "category": "tollywood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "OTT release update for this week.",
+        "source": "The Economic Times",
+        "verified": false
       }
     ],
     "sandalwood": [
@@ -1307,22 +1307,6 @@
         "genre": "Romance, Drama",
         "description": "Alias Rukmini OTT Release: Nithiin’s Film to Stream in Five Languages IndiaGlitz",
         "source": "Times Now",
-        "verified": false
-      },
-      {
-        "title": "🚨 NEW",
-        "detailUrl": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE1nd0ctRzJQZXd6QjRUVVRYZU1XOWVuNnVPSU53aDJJRlNXOW9tVDl3V3haLUU4OEJIRGY1anItMTlYaVk5bnFPZzNyM3VpaUJ3OVE?oc=5",
-        "category": "sandalwood",
-        "poster": "",
-        "platform": "Netflix",
-        "releaseDate": "31 Dec 2026",
-        "releaseDateIso": "2026-12-31",
-        "releaseStatus": "Releases This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "TBA",
-        "description": "🚨 NEW OTT RELEASE UPDATE 🎬🔥 🍿 Movie: Alias Rukmini 📅 OTT Release: 31 December 📺 Streaming On: Netflix 🌐 Language: Hindi | Tamil | Telugu | Kannada | Malayalam ⭐ IMDb: 9.1/10 📲...",
-        "source": "Instagram",
         "verified": false
       },
       {
@@ -1374,6 +1358,22 @@
         "verified": false
       },
       {
+        "title": "Criminal",
+        "detailUrl": "https://news.google.com/rss/articles/CBMilgJBVV95cUxQMXdGb1JnTU44SGZ6anRNYXFSeXZRdm1Fa2hqa3FpYUhVRndXbzVYMmVyR1FCbEhGNXlneGFHY0o4Y0UtLTFlU1pCNUhaS3RQV3RjZThrTDlnRGEwcXFXdUhwakhpbkx2bWZkdWhNSk9OZGk5R0xsLVM3STV3dFBWOGlzYk1YbXI4WU1OdHJWMkRHYUU5SUdhUWhXYzd1ZFdEVzF4RENGSVpWX3NqMktXeElLVGk3TXQwMGFoVnp4TU9EYmoxZEt0RWpfN3NUNWRHeEdUaU40RkFucE9rQzU4Z0dZNUdCNEtOSGpyeld4Q1hpYmFMR1V3cVJNcUh6M1NHSzVmV1g5M3VvWVFnYkZBT2dzSUZuZ9IBmwJBVV95cUxPZVJzNzJPUFBjdnJJVlRkNDJHLTJzR3NiTzh1YTRGclFXOHpfemllWjZ4NUpEZDZ6SlhRT2pqQnFRQWJqZ0FLa0J4LTh6Ymc3bVhxdWdtazQxcUdWZk80YlNQWFRxMmE3N09QcVRDc2ZfWWtOMGs1QlBzdnpmRzBMTURCV3ZCazNuWE5HamNfMFRLY0wzOWhUeGsweHRxTS0za2FEMHlwV3k5SlB2NmZJNXdONmNPc2hycGdMM2l4eFk5UnhnZWIzVllUUEM0M2tLX1BkaEV4UkZVbjFJSUJfdTE5d01sb1dWajV1Q2lFWEJ5a0dLSERUbWRkWDFiY3JnSnI1TVV2WWtWSy0wN3ZyQkJZYVJUZHB3OE4w?oc=5",
+        "category": "sandalwood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "Crime Thriller, Thriller, Crime",
+        "description": "Criminal OTT release date: When and where to watch the crime thriller show starring Charlie Hunnam and Emi The Economic Times",
+        "source": "The Economic Times",
+        "verified": false
+      },
+      {
         "title": "9 Movies",
         "detailUrl": "https://www.herzindagi.com/tv-ott/ott-release-this-week-december-28-2026-to-january-3-2027-movies-web-series-to-watch-on-netflix-jiohotstar-prime-video-and-more-article-1074491",
         "category": "sandalwood",
@@ -1407,7 +1407,23 @@
       },
       {
         "title": "Alias Rukmini to Mayan Chapter 1",
-        "detailUrl": "https://economictimes.indiatimes.com/entertainment/ott/latest-malayalam-tamil-telugu-kannada-ott-releases-of-the-week-alias-rukmini-to-mayan-chapter-1-new-movies-and-shows-on-netflix-jiohotstar-prime-video-and-more/articleshow/137132266.cms",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi0AJBVV95cUxOeFIwMFZCdzFfbjFkQjRwRHFQLVJ5bkxTNUY5V0Q0YkZLbk40eE1uY0dJTkNuc3J0UHdsSU9GWjBnZ1Q3Z3hKQ3A2LU5QY0d4U3VhZnNkQm1HRUR6clhxRzE1eVQwbWNSdnYzaW90M0JkSk1wQkpoOXd1WHNhb1pWRHRxOWNnOUNQdG9RcGlPdkFRVXhlVXY3bEdMSlhzZDVndTVXQUZxQnpOeVpJQWVwRTdzSmh5QU9oMTBSOHJOUGV0cUtsckFOOGF0NUlXcGxpelJ0YTBickczbXk1a1lGcnM2R3RLNnN4bFpyZFlVZnBIRDhLUVVsczBMWC1qc1RkVGtqYnlhNm1ERjA1WVlmN3ZhTW04MWNvckI0VXRlRnVWczZ3Z1pGazMtU3pkSUZJNHhKQmZTQlJ0ZlQxNk9FNGNLdmw0c1ZDN2N2THdrd2nSAdYCQVVfeXFMTlVZZ1lGc1p4MzZWaTRPZ3hmUzJqYnRzNVhGUmJ1SzFRUlhZck0yXzM5SXhfdmx1X2EyZ2E2WWxiVk9vZnJqZEZJX3lMQXRoYWdkQ255NWxTcFNMRHd3US1MbTA5N0lJZjQ3N2pMNWwyUVN1OWN4MnViaG42SXdkQUdmZUZ4MnZiYkdiNzdrVEVNbm9EZzNqVm5rT05mNmZ5MlRvZHVvSzlvWk1PSk82R2lWdTZKSW92X2FIcDlocFVQbUlpN3VzMHNaTjNuX1ZFVmJRQllNcDBYYlBONS05cVoxUnd0N25xOGdfekFRRmdUR3JJT1pINmpJSTEyZUtsZWpEVHBtZi1fZEJhcXFOTkxKUTB2VEh6NlQybHNOMmtLQWc0OUppbXV1cV91T3N1TkdBdVJyNUc5ZW9ZSHRyMVYtX2hwdk5jekhmWjhCei1Uc21Selpn?oc=5",
+        "category": "sandalwood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "OTT release update for this week.",
+        "source": "The Economic Times",
+        "verified": false
+      },
+      {
+        "title": "Emi",
+        "detailUrl": "https://news.google.com/rss/articles/CBMilgJBVV95cUxQMXdGb1JnTU44SGZ6anRNYXFSeXZRdm1Fa2hqa3FpYUhVRndXbzVYMmVyR1FCbEhGNXlneGFHY0o4Y0UtLTFlU1pCNUhaS3RQV3RjZThrTDlnRGEwcXFXdUhwakhpbkx2bWZkdWhNSk9OZGk5R0xsLVM3STV3dFBWOGlzYk1YbXI4WU1OdHJWMkRHYUU5SUdhUWhXYzd1ZFdEVzF4RENGSVpWX3NqMktXeElLVGk3TXQwMGFoVnp4TU9EYmoxZEt0RWpfN3NUNWRHeEdUaU40RkFucE9rQzU4Z0dZNUdCNEtOSGpyeld4Q1hpYmFMR1V3cVJNcUh6M1NHSzVmV1g5M3VvWVFnYkZBT2dzSUZuZ9IBmwJBVV95cUxPZVJzNzJPUFBjdnJJVlRkNDJHLTJzR3NiTzh1YTRGclFXOHpfemllWjZ4NUpEZDZ6SlhRT2pqQnFRQWJqZ0FLa0J4LTh6Ymc3bVhxdWdtazQxcUdWZk80YlNQWFRxMmE3N09QcVRDc2ZfWWtOMGs1QlBzdnpmRzBMTURCV3ZCazNuWE5HamNfMFRLY0wzOWhUeGsweHRxTS0za2FEMHlwV3k5SlB2NmZJNXdONmNPc2hycGdMM2l4eFk5UnhnZWIzVllUUEM0M2tLX1BkaEV4UkZVbjFJSUJfdTE5d01sb1dWajV1Q2lFWEJ5a0dLSERUbWRkWDFiY3JnSnI1TVV2WWtWSy0wN3ZyQkJZYVJUZHB3OE4w?oc=5",
         "category": "sandalwood",
         "poster": "",
         "platform": "TBA",
@@ -1486,6 +1502,22 @@
         "verified": false
       },
       {
+        "title": "Mayan Chapter 1 To Alias Rukmini",
+        "detailUrl": "https://news.google.com/rss/articles/CBMi6wFBVV95cUxPTkVqS09DaTBaT0FIR3kybE9neU8zVEJlYjlLZHhUUlVQZmxwak1hNnRNWm5TZ2ZsSXUxYUQ5NmZGenh4dTBGTTcwYWd5VDdINC1tdi12QWpSaUhobXpyYnd2aDhXSjQwelZNbzlySW1weGplNGtzY3JzLVFuNVFZamtLeHc1WkFVSjd5dEZneHk5QWtsZWlXLUE1Qk5obUpTU3l6MHFJcUxpSGh6Tkl4eGpWcU1feGotSUNJV3B6LTZSOEhhQmRSdXFOelhpb1hZR2MwMkpzQW1yMFIwSnlaeTZ5d1VCeVotTXd30gHwAUFVX3lxTFA3UDFMMFJsUXAwZDNZdHF0bnl6bzV6V2Q2WTFxRUpCRmEwOURra2ZBbGtuNUtVajZ4N1NmWEVXWU5WZXU3UDNIRnpSM1hESWJWTXJxTDR3TXFvX1dEVzJudjhzaktIVnFLeXBNYmxHekpFblZma3NmTGdIR21TVEZpcHRhOE1heG9hMUJPb0xTeExpdTZPR1c3WWVyeTRYY1d3UWNFUlF5QndKdmFvUGRZVm5ER3VMYXZJNTNpcTEwQnlDVnFKYkNEdWZmZ2tIWlBpNW9XRFJITXhtMGFQV1VPVFV5RU9GZmtuNk1FYmd3UA?oc=5",
+        "category": "sandalwood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "OTT release update for this week.",
+        "source": "Asianet Newsable",
+        "verified": false
+      },
+      {
         "title": "Mayan: Chapter 1",
         "detailUrl": "https://www.moneycontrol.com/entertainment/ott-releases-this-week-mayan-chapter-1-frankenstein-and-more-new-movies-and-series-to-watch-on-leading-streaming-platforms-article-14112932.html",
         "category": "sandalwood",
@@ -1550,38 +1582,6 @@
         "verified": false
       },
       {
-        "title": "Plot",
-        "detailUrl": "https://news.google.com/rss/articles/CBMi2gFBVV95cUxPdEhvOHB6YXZiZXpDNHVzUkhab2RvckRVMF9jb0c3QnFJVmFNYzVSNDRxeE1Lcm1kQWJhM2RWZWpzOXhObEVFYXpucVJ2TGVGZ04waHBoLXBxWWRONzFQemNhWGZqNC10MDQ3RllXRUhRWUp5M1ZmTl9rTGl2WklHWE9IZy1RSGlZMXNkRzREdHpmcnFUWm1LXzF0NUhzOGVKZGhYYlhQc3ItRUNpOHBIRnhLaEwzbURJRGZwZVZZOFQzb1RTWWpYUzB2NTA1TXZmZmpjS3hqVlJDUQ?oc=5",
-        "category": "sandalwood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "TBA",
-        "description": "OTT release update for this week.",
-        "source": "NDTV Profit",
-        "verified": false
-      },
-      {
-        "title": "shows",
-        "detailUrl": "https://www.esquireindia.co.in/entertainment/what-to-stream/south-indian-ott-releases-this-week-dec-28-jan-3-2027-7-movies-and-shows-on-zee5-netflix-and-more",
-        "category": "sandalwood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "TBA",
-        "description": "OTT release update for this week.",
-        "source": "Facebook",
-        "verified": false
-      },
-      {
         "title": "shows to",
         "detailUrl": "https://news.google.com/rss/articles/CBMiqgJBVV95cUxORDRwUEY0WnZHZUl6d0FzNXJRSEIxZldKblZwek9PZEJBQnhyUkY2SzJRTjBKQjNwZURSYlVhb0h6UmFudGZ2bHdMUnZMOEg3cjZ2Yk1kM1hrdW1yVHNnYVhmOTNwZzd4anVTMlNJSGZPaFF6RlJueFludVBPN2trMWdGREllWVl2MmNzQlg2RUFKUFB3QkRIOWJEamhRVFNJaVNGLXphYjJvUldSa0FHdW9xRFZmREtWc1A1SzBDemRGOWlVTHlwSUV1Z0hCMTlQT2gxa1VwNC1tbGJzVzdVa3A3dlhrZDNOU3R1b242bHRLeGo1d3JTcmpHbVNPV0w3bDZJX2xNUDlKMFJQZ2NFTm1iaE5aSlFzcFZxZ2NRVE1DakswVnEzZDR30gGvAkFVX3lxTE1HV1VyOU9PbzUxbXM3eThGbUxFT0Yzd2NzV0FVR1RjZDFRQUNHdENkMG13WTA1SXJnTklKLXJkWngzeFNMbXJ3dzBfR1hyTnN4WjR4SjJISmFUNGlNYmdxWnRhWFZPcTZPeE5yRkg3Q21VTElHQllCRGpaOVI0bDBuTHBvSjJBUWtSbm1OangxSmZsdWc4SEVjYUp2N3FOSHVpVjFqQ2tNc2JzcDVsQ0xZSDYzWHJ2MEZlU0Z0TFNkN2R0d3BxWUtyQ1VscG1VbmRDaC1DczNkZHNoRF9iSi1EajZGeXh1R2RmV3VyTERHYTV2ZmZzV3RDUDJjQUw5LUtyN1J6UTQ2dzdaTGNKRi1XMmhERGZVSW9ObldHcXpzZmRVNFdZMDdMTURfZ1RUdw?oc=5",
         "category": "sandalwood",
@@ -1598,8 +1598,8 @@
         "verified": false
       },
       {
-        "title": "The Twin",
-        "detailUrl": "https://www.indiatvnews.com/entertainment/ott/ott-releases-this-week-december-28-january-3-alias-rukmini-mayan-the-twin-one-night-in-idaho-and-others-2026-12-28-1063026",
+        "title": "shows to watch",
+        "detailUrl": "https://news.google.com/rss/articles/CBMixgFBVV95cUxPckM3ZVBGWUhmNW0zX0hmRU1kSDRnR24tUkZFVkpIMThZN2hVSEt3MS1jRkJnTXRYVkQ0R3NRZ2VjYnFFWmdHYzZCN3luX0hOUmxPZlc0OXdESGMzbkJmVUZlTEt4enJIa3diRVpVTlpvenI5SUhNcUNpSHJfemtDVno1bE9Hc3dpS1E0bGZkbFM4RkZoSHlqdm9KQXVhQ21kRndjWUJBajk2RlY5VE8xWmtnX1d4LTNIUUJPZUpMVEFrQkYxVnfSAcsBQVVfeXFMT1Nhd0sxcEx0d1IxcHVWRU1QbHRuNWQ3bEk3eTdWd29rajNPS1F5OWc4OU1DOG9aTkJwZnIxS0NHZmRVUURFTjJfcFRQWVlWMjlhX01xTW5lbXFZLWpYU0V0SEpac2tBUmpxZGFzY0tkbjFhLWxZc0pjbVlQd2x4SndseFVQVzBzeWN0VGZQRXE1ci1vVTBSQk9oRlAtaXlhWVpWWjRVRE5ISlNrZFVsclgydG9UUS1SdFpIR0FIcC05MHN1RjVTRDNEQTg?oc=5",
         "category": "sandalwood",
         "poster": "",
         "platform": "TBA",
@@ -1610,7 +1610,7 @@
         "cast": "TBA",
         "genre": "TBA",
         "description": "OTT release update for this week.",
-        "source": "News18",
+        "source": "CNBC TV18",
         "verified": false
       }
     ],
@@ -1623,7 +1623,7 @@
         "platform": "TBA",
         "releaseDate": "30 Dec 2026",
         "releaseDateIso": "2026-12-30",
-        "releaseStatus": "Releases This Week",
+        "releaseStatus": "Streaming Now",
         "director": "Vipin Rathi",
         "cast": "Vipin Rathi, Dikshant Rathi, Sudhanshu Singh, Prince Verma, Param Rathi, Ramrati",
         "genre": "Crime, Thriller",
@@ -1824,7 +1824,7 @@
         "verified": true
       },
       {
-        "title": "The Trust",
+        "title": "The King's Trust",
         "detailUrl": "https://www.themoviedb.org/movie/1843733",
         "category": "hollywood",
         "poster": "https://image.tmdb.org/t/p/w342/bBRNwSaXHGV52oL0JmRvF7HIAQ8.jpg",
@@ -1856,22 +1856,6 @@
         "verified": true
       },
       {
-        "title": "NFL Netflix Gameday: Christmas, Bills vs. Broncos",
-        "detailUrl": "https://www.themoviedb.org/movie/1890343",
-        "category": "hollywood",
-        "poster": "https://image.tmdb.org/t/p/w342/rhRwNSZ5I1Effuj1EvQBUoHcieM.jpg",
-        "platform": "Netflix",
-        "releaseDate": "25 Dec 2026",
-        "releaseDateIso": "2026-12-25",
-        "releaseStatus": "Now Streaming",
-        "director": "TBA",
-        "cast": "Josh Allen, Bo Nix",
-        "genre": "TBA",
-        "description": "Bills vs. Broncos",
-        "source": "TMDB",
-        "verified": true
-      },
-      {
         "title": "The Twin",
         "detailUrl": "https://www.themoviedb.org/movie/1204660",
         "category": "hollywood",
@@ -1884,7 +1868,7 @@
         "cast": "Logan Donovan, Robert Longstreet, Aleksa Palladino, Shannon Cochran, Alex Barone, Tripp Toupal",
         "genre": "Horror",
         "description": "After the tragic loss of his son, a man begins experiencing terrifying visions of a shadowy figure that looks like himself. As reality unravels, he must confront his past and the supernatural force...",
-        "source": "TMDB, India TV News",
+        "source": "TMDB, News18",
         "verified": true
       },
       {
@@ -1904,22 +1888,6 @@
         "verified": false
       },
       {
-        "title": "King",
-        "detailUrl": "https://news.google.com/rss/articles/CBMigAFBVV95cUxNZnBhZXRyaDVhRnhyMC1LcWxxaVB4c3VqUlM4Mmt3anY3b1k1ejQzME5XNjJNM3hRcTktM0JLX2dqOHBaVVIxaENSU3FmcURoREtMalBxWjZtdzZzVFlNNUdqOG9idGZOTzFRaXFaTHU1TzVxLUVzaXBOWUdwUXpJRA?oc=5",
-        "category": "hollywood",
-        "poster": "",
-        "platform": "TBA",
-        "releaseDate": "This Week",
-        "releaseDateIso": "",
-        "releaseStatus": "This Week",
-        "director": "TBA",
-        "cast": "TBA",
-        "genre": "Action, Thriller",
-        "description": "King OTT release: Shah Rukh Khan and Suhana Khan's action thriller movie will stream on this platform GQ India",
-        "source": "GQ India",
-        "verified": false
-      },
-      {
         "title": "9 Movies",
         "detailUrl": "https://news.google.com/rss/articles/CBMihwJBVV95cUxOWThOUGtodm5jMGRVcTRjOGtWOXFnQUhvbVJ1cmVJMG8xdmtPZjlxQmhjSzRPN0FLZnRSM2NOcXl1MjEtWU15TDkyLVFJdWlzOGdZS25IdEUtVUtQMXpXYTh5TXBWaG9BV3RWMXZuNTAweXBoNVJFMjFQZUlYR0YyUXMyOGhzbXZXd3IzOHhRM29TQkxpZHdnOHlHVXlFSEh2NE5Nb2sxRk1md3hZZ2t2cHVMb29zY1FzZ09Vb3pMLU5FU1N3bHI0NUxYM3NzVVNyZnpuOXdDTDNURzlFOUtjS1JLRHI5ZndOY056cjllejNQd2J4a1RXNnZiZFhXbFpiVnl4N1dhZ9IBjgJBVV95cUxNWVNIU0JXTnpyWldNblhrUnA3RXpRNGtFZzI3elRyM214MWt6eE5ET1BDbjNjekd3ZmdjUF9OdnpMeHpKMk1Id0UyUmxab0ZrUDdqbjhabzA5VUtjak8yeDNKTURNUDhmNXlmUHhNcUk1LUl3cG8zdDlWY2VOaUdHQnVBLVdnTG0zUnBtTE53LWxSSEhXRi1nZWxZbkM0QnMyX0MyM0JGaHA5NlRnQTVHWm5uZUE3VzU4M2doTHFhcXpzZFUwSks4TUwwS0dTOXFSSGVNbVVXSGpIOHdUZFVwVldxd3otYXF4T3pPdXJxVWlzeE90VGFnT3R2Nmk2cXJ3Y0N5TEl3STIyMFMtT2c?oc=5",
         "category": "hollywood",
@@ -1933,6 +1901,38 @@
         "genre": "TBA",
         "description": "OTT release update for this week.",
         "source": "Herzindagi",
+        "verified": false
+      },
+      {
+        "title": "Aakasamlo Oka Tara",
+        "detailUrl": "https://news.google.com/rss/articles/CBMizwFBVV95cUxPQW5sQ3kwYVZvRnlITmNlTlFBZGVqcDF3emI5QVlraHh0T3lhVlJLR2JRY3NRNzFxa1lPUDRDcGh4NGxUWXVvX005NVpuQUY0dUN0d1JCVlF6V091b3JmQ0p2YzlkbTZBR1E5RkhFMTk1M05NSXR6ZU1CeW9MdTZYTzU1TUMtN21kTlBsZHd1LWFCVzlfUURMbWx3R3NXdU1CeEZidm9HVl94OXF6NjcyX1dXVkN1Z2xEdUJUNXctak5FZGc4MENOSy1oVGl0ZHPSAdYBQVVfeXFMUHhpdXZmN3NjUjRyNVJ3YTZOakg4My1rM3VFYTBQQXNEdTFQT3NBcnpaNm9RNkVYVS1aSE05M1JaTDZtNkZ2V2VRemlaWUJYQlpTVXdsMHhxeFNwQ1Ytc3VOV19MdlZOMVJIRTJ1OWJyWjZCMV9uS1VwUUVTZGxlY0h0cXN5Ny10d1FMZmh3Mm9XYVZ4T1pvM1dob3o0TThidzVSY3ZQb1M3THJXVnhXS2tDT0dFYjU5Tno0RWNta2tZdDkzTkgxcDBJMWtYYW9NdWtNOGVGQQ?oc=5",
+        "category": "hollywood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "Aakasamlo Oka Tara OTT Release: 5 Reasons Dulquer Salmaan's Character Is Winning Hearts Herzindagi",
+        "source": "Herzindagi",
+        "verified": false
+      },
+      {
+        "title": "Alias Rukmini",
+        "detailUrl": "https://www.indiatvnews.com/entertainment/ott/ott-releases-this-week-december-28-january-3-alias-rukmini-mayan-the-twin-one-night-in-idaho-and-others-2026-12-28-1063026",
+        "category": "hollywood",
+        "poster": "",
+        "platform": "TBA",
+        "releaseDate": "This Week",
+        "releaseDateIso": "",
+        "releaseStatus": "This Week",
+        "director": "TBA",
+        "cast": "TBA",
+        "genre": "TBA",
+        "description": "OTT release update for this week.",
+        "source": "India TV News",
         "verified": false
       }
     ]

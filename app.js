@@ -1265,17 +1265,20 @@
     const pct = Math.max(0, Math.min(300, Math.round(Number(state.volumePercent ?? 100))));
     const userMuted = pct === 0 || !!state.cinemaUserMuted;
 
-    // 1. Cinema Room Remote Viewer: <video> is permanently pure-visual (muted=true);
-    //    audio plays cleanly through dedicated <audio id="cinemaRemoteAudioPlayer"> (1–100%)
-    //    or Peak Loudness WebAudio Maximizer (101–300%) — 100% decoupled & strictly local!
+    // 1. Cinema Room Remote Viewer: Unified Single-Stream <video> Playback (Native A/V Lip-Sync!)
+    //    Video + Audio play together in ONE <video> element for 1–100% (zero split-element delay).
+    //    Only switches to WebAudio Gain+Limiter when user boosts above 100%.
     if (isLocalCinemaRemoteViewer()) {
-      lv.muted = true;
-      const audioEl = ensureCinemaRemoteAudioEl();
-      const audioStream = state.cinemaRemoteAudioStream || state.cinemaRemoteStream;
+      const audioEl = state.cinemaRemoteAudioEl;
+      if (audioEl) {
+        audioEl.muted = true;
+        try { audioEl.pause(); audioEl.srcObject = null; } catch {}
+      }
+      const audioStream = state.cinemaRemoteStream || state.cinemaRemoteAudioStream;
       const shouldSilence = userMuted || !state.cinemaRemoteMeta?.playing || !!state.cinemaViewerSeekGated;
 
       if (shouldSilence) {
-        if (audioEl) audioEl.muted = true;
+        lv.muted = true;
         if (state.viewerBoostChain && state.viewerBoostAudioCtx) {
           applyLoudnessChainParams(state.viewerBoostChain, state.viewerBoostAudioCtx, 0, true);
         }
@@ -1287,30 +1290,25 @@
           state.viewerBoostAudioCtx.resume().catch(() => {});
         }
         applyLoudnessChainParams(state.viewerBoostChain, state.viewerBoostAudioCtx, pct, false);
-        if (audioEl) {
-          // On Chrome/Android keep audioEl unmuted at volume=0 so Chromium keeps decoding WebRTC audio into WebAudio!
-          if (isAppleDevice()) {
-            audioEl.muted = true;
-          } else {
-            audioEl.volume = 0;
-            audioEl.muted = false;
-            if (audioEl.paused && audioEl.srcObject) audioEl.play().catch(() => {});
-          }
+        // On Chrome/Android keep lv unmuted at volume=0 so Chromium keeps decoding WebRTC audio into WebAudio
+        if (isAppleDevice()) {
+          lv.muted = true;
+        } else {
+          lv.volume = 0;
+          lv.muted = false;
         }
         state.cinemaBoosterActive = true;
         return;
       }
 
-      // 1%–100%: Native 0ms-overhead <audio> sink (booster bypassed!)
+      // 1%–100%: Native unified <video> audio+video playback (0ms extra latency, locked lip-sync!)
       if (state.viewerBoostChain && state.viewerBoostAudioCtx) {
         applyLoudnessChainParams(state.viewerBoostChain, state.viewerBoostAudioCtx, 0, true);
       }
       state.cinemaBoosterActive = false;
-      if (audioEl) {
-        audioEl.volume = Math.max(0, Math.min(1, pct / 100));
-        audioEl.muted = false;
-        if (audioEl.paused && audioEl.srcObject) audioEl.play().catch(() => {});
-      }
+      lv.volume = Math.max(0, Math.min(1, pct / 100));
+      lv.muted = false;
+      if (lv.paused && lv.srcObject) lv.play().catch(() => {});
       return;
     }
 
@@ -4530,26 +4528,20 @@
             lv.autoplay = true;
             lv.playsInline = true;
             lv.controls = false;
-            lv.muted = true; // Video element is pure-visual on viewers; audio plays via dedicated decoupled sink!
             lv.playbackRate = 1.0;
             lv.setAttribute("playsinline", "");
             lv.setAttribute("webkit-playsinline", "");
             if (lv.getAttribute("src")) {
               lv.removeAttribute("src");
             }
-            const vTarget = state.cinemaRemoteVideoStream?.getVideoTracks().length
-              ? state.cinemaRemoteVideoStream
-              : state.cinemaRemoteStream;
-            if (lv.srcObject !== vTarget) {
-              lv.srcObject = vTarget;
+            // Unified Single-Stream Playback: attach BOTH video & audio tracks together in one <video> element!
+            if (lv.srcObject !== state.cinemaRemoteStream) {
+              lv.srcObject = state.cinemaRemoteStream;
             }
-
-            // Attach dedicated remote audio stream to hidden <audio id="cinemaRemoteAudioPlayer">
-            const aEl = ensureCinemaRemoteAudioEl();
-            if (aEl && state.cinemaRemoteAudioStream?.getAudioTracks().length) {
-              if (aEl.srcObject !== state.cinemaRemoteAudioStream) {
-                aEl.srcObject = state.cinemaRemoteAudioStream;
-              }
+            // Ensure legacy separate <audio> element stays stopped so audio is never duplicated or desynced
+            if (state.cinemaRemoteAudioEl) {
+              state.cinemaRemoteAudioEl.muted = true;
+              try { state.cinemaRemoteAudioEl.pause(); state.cinemaRemoteAudioEl.srcObject = null; } catch {}
             }
 
             const hideLoader = () => {

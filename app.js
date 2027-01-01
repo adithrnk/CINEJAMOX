@@ -1121,110 +1121,35 @@
     return el;
   }
 
-  // Maximum-Power 300% Peak Loudness Maximizer DSP Chain (v4.5.26 — Strictly Local Per Device!):
-  // 85Hz HP -> Pre-Gain (up to 9.0x) -> 950Hz Body EQ (+3.5dB) -> 2.2kHz Vocal Peak (+7.5dB)
-  // -> 4.8kHz Presence (+3dB) -> Upward Leveling Compressor (-32dB/6:1) -> Makeup Gain (up to 3.2x) -> 0 dBFS Soft-Clipper!
+  // Clean, Stable Linear Gain + Transparent Peak Limiter (Zero Volume Pumping, Zero Extra Latency)
   function buildPeakLoudnessChain(ctx) {
-    const hp = ctx.createBiquadFilter();
-    hp.type = "highpass";
-    hp.frequency.value = 85;
-    hp.Q.value = 0.7;
-
     const preGain = ctx.createGain();
     preGain.gain.value = 1.0;
 
-    const midBodyEq = ctx.createBiquadFilter();
-    midBodyEq.type = "peaking";
-    midBodyEq.frequency.value = 950;
-    midBodyEq.Q.value = 0.9;
-    midBodyEq.gain.value = 0;
+    // Transparent brickwall peak limiter ONLY prevents digital clipping above 100%
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -1.5;
+    limiter.knee.value = 2;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.001;
+    limiter.release.value = 0.05;
 
-    const vocalEq = ctx.createBiquadFilter();
-    vocalEq.type = "peaking";
-    vocalEq.frequency.value = 2200;
-    vocalEq.Q.value = 0.85;
-    vocalEq.gain.value = 0;
+    preGain.connect(limiter);
+    limiter.connect(ctx.destination);
 
-    const presenceEq = ctx.createBiquadFilter();
-    presenceEq.type = "highshelf";
-    presenceEq.frequency.value = 4800;
-    presenceEq.gain.value = 0;
-
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -2;
-    comp.knee.value = 16;
-    comp.ratio.value = 1.5;
-    comp.attack.value = 0.003;
-    comp.release.value = 0.09;
-
-    const makeupGain = ctx.createGain();
-    makeupGain.gain.value = 1.0;
-
-    const softClip = ctx.createWaveShaper();
-    softClip.curve = getSoftClipCurve();
-    softClip.oversample = "2x";
-
-    hp.connect(preGain);
-    preGain.connect(midBodyEq);
-    midBodyEq.connect(vocalEq);
-    vocalEq.connect(presenceEq);
-    presenceEq.connect(comp);
-    comp.connect(makeupGain);
-    makeupGain.connect(softClip);
-    softClip.connect(ctx.destination);
-
-    return { input: hp, preGain, midBodyEq, vocalEq, presenceEq, comp, makeupGain, softClip };
+    return { input: preGain, preGain, limiter };
   }
 
   function applyLoudnessChainParams(chain, ctx, pct, muted) {
     if (!chain || !ctx) return;
     const now = ctx.currentTime;
-    const setParam = (param, val) => {
-      try {
-        param.cancelScheduledValues(now);
-        param.setTargetAtTime(val, now, 0.015);
-      } catch {
-        try { param.value = val; } catch {}
-      }
-    };
-
-    if (muted || pct <= 0) {
-      setParam(chain.preGain.gain, 0);
-      setParam(chain.makeupGain.gain, 0);
-      return;
+    const targetGain = (muted || pct <= 0) ? 0 : Math.max(0, Math.min(3.0, pct / 100));
+    try {
+      chain.preGain.gain.cancelScheduledValues(now);
+      chain.preGain.gain.setTargetAtTime(targetGain, now, 0.015);
+    } catch {
+      try { chain.preGain.gain.value = targetGain; } catch {}
     }
-
-    if (pct <= 100) {
-      setParam(chain.preGain.gain, pct / 100);
-      setParam(chain.midBodyEq.gain, 0);
-      setParam(chain.vocalEq.gain, 0);
-      setParam(chain.presenceEq.gain, 0);
-      setParam(chain.comp.threshold, -2);
-      setParam(chain.comp.ratio, 1.5);
-      setParam(chain.makeupGain.gain, 1.0);
-      return;
-    }
-
-    // 101%–300%: High-Impact Perceptual Loudness Maximizer!
-    // 150%: pre=3.0x, vocal=+1.9dB, makeup=1.68x -> noticeably louder immediately
-    // 200%: pre=5.0x, vocal=+3.8dB, makeup=2.19x -> very strong cinema loudness
-    // 300%: pre=9.0x (+19.1dB), body=+3.5dB, vocal=+7.5dB, comp=-32dB/6:1, makeup=3.20x -> maximum physical speaker peak!
-    const t = Math.max(0, Math.min(1, (pct - 100) / 200));
-    const preVal = 1.0 + t * 8.0;          // 1.0x -> 9.0x
-    const bodyDb = t * 3.5;                // 0 dB -> +3.5 dB
-    const vocalDb = t * 7.5;               // 0 dB -> +7.5 dB
-    const presenceDb = t * 3.0;            // 0 dB -> +3.0 dB
-    const compThresh = -14 - (t * 18);     // -14 dB -> -32 dB
-    const compRatio = 2.5 + (t * 3.5);     // 2.5:1 -> 6.0:1
-    const makeupVal = 1.18 + (t * 2.02);   // 1.18x -> 3.20x
-
-    setParam(chain.preGain.gain, preVal);
-    setParam(chain.midBodyEq.gain, bodyDb);
-    setParam(chain.vocalEq.gain, vocalDb);
-    setParam(chain.presenceEq.gain, presenceDb);
-    setParam(chain.comp.threshold, compThresh);
-    setParam(chain.comp.ratio, compRatio);
-    setParam(chain.makeupGain.gain, makeupVal);
   }
 
   function disconnectViewerVolumeBooster() {
@@ -2343,7 +2268,12 @@
         continue;
       }
       const senders = pc.getSenders();
-      const audioSender = senders.find((s) => s.track && s.track.kind === "audio");
+      const transceivers = typeof pc.getTransceivers === "function" ? pc.getTransceivers() : [];
+      const audioTrans = transceivers.find((t) =>
+        (t.sender && t.sender.track && t.sender.track.kind === "audio") ||
+        (t.receiver && t.receiver.track && t.receiver.track.kind === "audio")
+      );
+      const audioSender = (audioTrans && audioTrans.sender) || senders.find((s) => s.track && s.track.kind === "audio");
       if (audioSender) {
         await audioSender.replaceTrack(audioTrack).catch(() => {});
         try {
@@ -2857,17 +2787,8 @@
   };
 
   function computeExactViewerVideoDelayMs() {
-    const hostOffMs = Math.max(40, Math.min(420, Number(state.cinemaHostAudioOffsetMs || 180)));
-    const hwOutMs = getViewerAudioOutputLatencyMs();
-    const boostExtraMs = state.cinemaBoosterActive ? 28 : 0;
-    const aJb = Math.max(0, Math.min(180, Number(state.cinemaViewerMeasuredAudioJbMs ?? 50)));
-    const vJb = Math.max(0, Math.min(120, Number(state.cinemaViewerMeasuredVideoJbMs ?? 30)));
-    const vDec = Math.max(10, Math.min(75, Number(state.cinemaViewerMeasuredVideoDecodeMs ?? 22)));
-    const renderOverheadMs = 16;
     const userNudgeMs = Math.max(-300, Math.min(500, Number(state.cinemaLipSyncNudgeMs || 0)));
-
-    const rawMs = hostOffMs + hwOutMs + boostExtraMs + (aJb - vJb) - vDec - renderOverheadMs + userNudgeMs;
-    return Math.max(0, Math.min(920, Math.round(rawMs)));
+    return Math.max(0, Math.min(500, Math.round(userNudgeMs)));
   }
 
   function updateCinemaViewerSyncDelay(snapImmediately = false) {
@@ -3124,8 +3045,7 @@
   function applyCinemaReceiverSyncHints(pc) {
     if (!pc || typeof pc.getReceivers !== "function") return;
     pc.getReceivers().forEach((receiver) => {
-      try { if ("playoutDelayHint" in receiver) receiver.playoutDelayHint = 0; } catch {}
-      try { if ("jitterBufferTarget" in receiver) receiver.jitterBufferTarget = 0; } catch {}
+      try { if ("playoutDelayHint" in receiver) receiver.playoutDelayHint = 0.08; } catch {}
     });
     if (isLocalCinemaRemoteViewer()) {
       updateCinemaViewerSyncDelay(false);
@@ -4242,10 +4162,9 @@
 
     const stream = state.cinemaLocalStream;
     if (stream) {
-      // CRITICAL LIP-SYNC FIX (v4.5.26): Put video & audio in SEPARATE MediaStreams (distinct msid sync labels)
-      // so libwebrtc's RtpStreamsSynchronizer NEVER drags audio delay UP when holding video back to align dialogue!
+      // Native WebRTC RTCP A/V Lip-Sync: keep video & audio in the SAME MediaStream
       stream.getTracks().forEach((track) => {
-        try { pc.addTrack(track, new MediaStream([track])); } catch {}
+        try { pc.addTrack(track, stream); } catch {}
       });
       preferEfficientCinemaVideoCodec(pc);
       // Pre-apply target bitrate BEFORE ICE completes so first keyframe burst never spikes!
@@ -9201,12 +9120,34 @@
         return;
       }
     } else {
+      // Stop all mic tracks completely so browser/OS releases microphone hardware immediately
       if (state.localStream) {
-        state.localStream.getAudioTracks().forEach((t) => (t.enabled = false));
+        state.localStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch {}
+        });
+        state.localStream = null;
       }
       if (state.rawMicStream) {
-        state.rawMicStream.getAudioTracks().forEach((t) => (t.enabled = false));
+        state.rawMicStream.getTracks().forEach((t) => {
+          try { t.stop(); } catch {}
+        });
+        state.rawMicStream = null;
       }
+      if (state.voiceAudioCtx) {
+        try { state.voiceAudioCtx.close().catch(() => {}); } catch {}
+        state.voiceAudioCtx = null;
+      }
+
+      // Detach stopped mic track from active WebRTC voice senders
+      Object.values(state.rtcPeers || {}).forEach((pc) => {
+        if (!pc || pc.connectionState === "closed" || typeof pc.getSenders !== "function") return;
+        pc.getSenders().forEach((sender) => {
+          if (sender.track && sender.track.kind === "audio" && typeof sender.replaceTrack === "function") {
+            sender.replaceTrack(null).catch(() => {});
+          }
+        });
+      });
+
       state.micActive = false;
       if (btn) {
         btn.classList.remove("live");
@@ -9220,6 +9161,11 @@
         statusTxt.classList.remove("live");
       }
       updateFsMicButtonUI();
+
+      // Restore full media-channel volume on mobile after releasing mic
+      setTimeout(() => {
+        try { syncCinemaAudioOutputAndBoost(); } catch {}
+      }, 150);
     }
 
     syncPresenceToRoom();

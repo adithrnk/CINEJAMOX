@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.26";
+  const APP_BUILD_VERSION = "4.5.27";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.26 is Live! Permanently eliminated hidden mid-movie 4G viewer reconnects & black-screen flashes while keeping native Cinema A/V playback and individual 300% volume boost.", time: "v4.5.26", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.27 is Live! Master-Level Cinema A/V Spot-Capture & Frame-Locked Lip-Sync Engine across Chrome, Brave, Safari, iOS & Android.", time: "v4.5.27", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -369,6 +369,10 @@
     cinemaSyncSequence: 0,
     cinemaViewerSyncSequence: 0,
     cinemaHostSyncFrameCallbackId: 0,
+    cinemaSeekGateActive: false,
+    cinemaAvBurstTimers: [],
+    cinemaCanvasVfcId: 0,
+    cinemaCanvasTrack: null,
     cinemaPausedAt: 0,
     cinemaLastHostAvLockAt: 0,
     cinemaLastAvRefreshReqAt: 0,
@@ -2401,10 +2405,16 @@
   }
 
   function stopCinemaCanvasCapture() {
+    if (state.cinemaCanvasVfcId) {
+      const lv = $("localVideoPlayer");
+      try { lv?.cancelVideoFrameCallback?.(state.cinemaCanvasVfcId); } catch {}
+      state.cinemaCanvasVfcId = 0;
+    }
     if (state.cinemaCanvasRaf) {
       cancelAnimationFrame(state.cinemaCanvasRaf);
       state.cinemaCanvasRaf = 0;
     }
+    state.cinemaCanvasTrack = null;
     state.cinemaCanvasDrawFn = null;
     state.cinemaCanvasLoopFn = null;
   }
@@ -2691,7 +2701,15 @@
     }
   }
 
+  function clearCinemaAvBurstTimers() {
+    if (Array.isArray(state.cinemaAvBurstTimers) && state.cinemaAvBurstTimers.length) {
+      state.cinemaAvBurstTimers.forEach((id) => clearTimeout(id));
+      state.cinemaAvBurstTimers = [];
+    }
+  }
+
   function stopCinemaAvSyncMonitor() {
+    clearCinemaAvBurstTimers();
     if (state.cinemaAvSyncTimer) {
       clearInterval(state.cinemaAvSyncTimer);
       state.cinemaAvSyncTimer = null;
@@ -2700,75 +2718,105 @@
     state.cinemaReceiverAvOffsetMs = 0;
   }
 
+  async function sampleAndCorrectCinemaAvSync(pc, fastConverge = false) {
+    if (!pc || !isLocalCinemaRemoteViewer() || pc.connectionState !== "connected" || typeof pc.getStats !== "function") {
+      return;
+    }
+    try {
+      const stats = await pc.getStats();
+      let totalBytes = 0;
+      let audioStats = null;
+      let videoStats = null;
+      stats.forEach((rep) => {
+        if (rep.type !== "inbound-rtp") return;
+        totalBytes += Number(rep.bytesReceived || 0);
+        const kind = rep.kind || rep.mediaType;
+        if (kind === "audio") audioStats = rep;
+        if (kind === "video") videoStats = rep;
+      });
+
+      const nowTs = Date.now();
+      const prev = state.cinemaAvPrevStats;
+      if (prev && nowTs > prev.ts) {
+        const dtSec = Math.max(0.15, (nowTs - prev.ts) / 1000);
+        const dBytes = Math.max(0, totalBytes - prev.totalBytes);
+        state.cinemaLiveRateKbps = Math.round((dBytes * 8) / dtSec / 1000);
+        if (!$("settingsModal")?.classList.contains("hidden")) {
+          updateUltraSaverMonitorUI();
+        }
+        const audioEmitted = Number(audioStats?.jitterBufferEmittedCount || 0);
+        const videoEmitted = Number(videoStats?.jitterBufferEmittedCount || 0);
+        const audioDeltaEmitted = audioEmitted - prev.audioEmitted;
+        const videoDeltaEmitted = videoEmitted - prev.videoEmitted;
+        if (audioDeltaEmitted > 0 && videoDeltaEmitted > 0) {
+          const audioDelayMs = ((Number(audioStats.jitterBufferDelay || 0) - prev.audioDelay) / audioDeltaEmitted) * 1000;
+          const videoDelayMs = ((Number(videoStats.jitterBufferDelay || 0) - prev.videoDelay) / videoDeltaEmitted) * 1000;
+          if (Number.isFinite(audioDelayMs) && Number.isFinite(videoDelayMs)) {
+            const measuredOffset = Math.max(-160, Math.min(160, audioDelayMs - videoDelayMs));
+            const alpha = fastConverge ? 0.65 : 0.45;
+            state.cinemaReceiverAvOffsetMs = (state.cinemaReceiverAvOffsetMs * (1 - alpha)) + (measuredOffset * alpha);
+          }
+        }
+      }
+
+      state.cinemaAvPrevStats = {
+        ts: nowTs,
+        totalBytes,
+        audioDelay: Number(audioStats?.jitterBufferDelay || 0),
+        audioEmitted: Number(audioStats?.jitterBufferEmittedCount || 0),
+        videoDelay: Number(videoStats?.jitterBufferDelay || 0),
+        videoEmitted: Number(videoStats?.jitterBufferEmittedCount || 0)
+      };
+      applyCinemaReceiverSyncHints(pc, state.cinemaReceiverAvOffsetMs);
+
+      const lv = $("localVideoPlayer");
+      if (lv && lv.playbackRate !== 1.0) lv.playbackRate = 1.0;
+    } catch {}
+  }
+
+  function triggerViewerAvSpotCalibration(pc) {
+    clearCinemaAvBurstTimers();
+    if (!pc || !isLocalCinemaRemoteViewer()) return;
+    state.cinemaReceiverAvOffsetMs = 0;
+    state.cinemaAvPrevStats = null;
+    applyCinemaReceiverSyncHints(pc, 0);
+    // Rapid post-seek / post-resume spot-calibration burst for sub-second lip-sync lock
+    [140, 420, 850].forEach((delayMs) => {
+      const tid = setTimeout(() => {
+        sampleAndCorrectCinemaAvSync(pc, true);
+      }, delayMs);
+      state.cinemaAvBurstTimers.push(tid);
+    });
+  }
+
   function startCinemaAvSyncMonitor(pc) {
     stopCinemaAvSyncMonitor();
     if (!pc || typeof pc.getStats !== "function") return;
-    applyCinemaReceiverSyncHints(pc);
+    triggerViewerAvSpotCalibration(pc);
 
-    state.cinemaAvSyncTimer = setInterval(async () => {
+    // Continuous 400ms real-time micro-drift correction loop
+    state.cinemaAvSyncTimer = setInterval(() => {
       if (!isLocalCinemaRemoteViewer() || pc.connectionState !== "connected") {
         if (!isLocalCinemaRemoteViewer() || pc.connectionState === "closed" || pc.connectionState === "failed") {
           stopCinemaAvSyncMonitor();
         }
         return;
       }
-      try {
-        const stats = await pc.getStats();
-        let totalBytes = 0;
-        let audioStats = null;
-        let videoStats = null;
-        stats.forEach((rep) => {
-          if (rep.type !== "inbound-rtp") return;
-          totalBytes += Number(rep.bytesReceived || 0);
-          const kind = rep.kind || rep.mediaType;
-          if (kind === "audio") audioStats = rep;
-          if (kind === "video") videoStats = rep;
-        });
-
-        const nowTs = Date.now();
-        const prev = state.cinemaAvPrevStats;
-        if (prev && nowTs > prev.ts) {
-          const dtSec = Math.max(0.25, (nowTs - prev.ts) / 1000);
-          const dBytes = Math.max(0, totalBytes - prev.totalBytes);
-          state.cinemaLiveRateKbps = Math.round((dBytes * 8) / dtSec / 1000);
-          if (!$("settingsModal")?.classList.contains("hidden")) {
-            updateUltraSaverMonitorUI();
-          }
-          const audioEmitted = Number(audioStats?.jitterBufferEmittedCount || 0);
-          const videoEmitted = Number(videoStats?.jitterBufferEmittedCount || 0);
-          const audioDeltaEmitted = audioEmitted - prev.audioEmitted;
-          const videoDeltaEmitted = videoEmitted - prev.videoEmitted;
-          if (audioDeltaEmitted > 0 && videoDeltaEmitted > 0) {
-            const audioDelayMs = ((Number(audioStats.jitterBufferDelay || 0) - prev.audioDelay) / audioDeltaEmitted) * 1000;
-            const videoDelayMs = ((Number(videoStats.jitterBufferDelay || 0) - prev.videoDelay) / videoDeltaEmitted) * 1000;
-            if (Number.isFinite(audioDelayMs) && Number.isFinite(videoDelayMs)) {
-              const measuredOffset = Math.max(-300, Math.min(300, audioDelayMs - videoDelayMs));
-              state.cinemaReceiverAvOffsetMs = (state.cinemaReceiverAvOffsetMs * 0.65) + (measuredOffset * 0.35);
-            }
-          }
-        }
-
-        state.cinemaAvPrevStats = {
-          ts: nowTs,
-          totalBytes,
-          audioDelay: Number(audioStats?.jitterBufferDelay || 0),
-          audioEmitted: Number(audioStats?.jitterBufferEmittedCount || 0),
-          videoDelay: Number(videoStats?.jitterBufferDelay || 0),
-          videoEmitted: Number(videoStats?.jitterBufferEmittedCount || 0)
-        };
-        applyCinemaReceiverSyncHints(pc, state.cinemaReceiverAvOffsetMs);
-      } catch {}
-    }, 2000);
+      sampleAndCorrectCinemaAvSync(pc, false);
+    }, 400);
   }
 
   function applyCinemaReceiverSyncHints(pc, measuredAvOffsetMs = 0) {
     if (!pc || typeof pc.getReceivers !== "function") return;
-    const offsetMs = Math.max(-300, Math.min(300, Number(measuredAvOffsetMs) || 0));
+    // Clamp tightly (±160ms) with 10ms deadzone so audio & video stay locked without jitter oscillation
+    const offsetMs = Math.max(-160, Math.min(160, Number(measuredAvOffsetMs) || 0));
     pc.getReceivers().forEach((receiver) => {
+      const kind = receiver.track?.kind;
+      if (!kind) return;
       const shouldDelayThisTrack =
-        (receiver.track?.kind === "video" && offsetMs > 0) ||
-        (receiver.track?.kind === "audio" && offsetMs < 0);
-      const targetMs = shouldDelayThisTrack ? Math.abs(offsetMs) : 0;
+        (kind === "video" && offsetMs > 10) ||
+        (kind === "audio" && offsetMs < -10);
+      const targetMs = shouldDelayThisTrack ? Math.min(160, Math.abs(offsetMs)) : 0;
       try {
         if ("playoutDelayHint" in receiver) receiver.playoutDelayHint = targetMs / 1000;
         if ("jitterBufferTarget" in receiver) receiver.jitterBufferTarget = targetMs;
@@ -3025,17 +3073,62 @@
             }
           }
           if (videoEl.readyState >= 2) {
-            try { ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height); } catch {}
+            try {
+              ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+              if (state.cinemaCanvasTrack && typeof state.cinemaCanvasTrack.requestFrame === "function") {
+                state.cinemaCanvasTrack.requestFrame();
+              }
+            } catch {}
           }
         };
         state.cinemaCanvasDrawFn = drawFrame;
+
+        if (typeof canvas.captureStream === "function") {
+          state.cinemaHostUsingCanvas = true;
+          // Use exact frame-pushed captureStream(0) if supported, else native FPS capture
+          const supportsVfc = typeof videoEl.requestVideoFrameCallback === "function";
+          let cStream = null;
+          if (supportsVfc) {
+            try {
+              const probe = canvas.captureStream(0);
+              const vt = probe && probe.getVideoTracks()[0];
+              if (vt && typeof vt.requestFrame === "function") {
+                cStream = probe;
+                state.cinemaCanvasTrack = vt;
+              } else if (probe) {
+                probe.getTracks().forEach((t) => t.stop());
+              }
+            } catch {}
+          }
+          if (!cStream) {
+            cStream = canvas.captureStream(getCinemaQualityProfile().maxFramerate);
+            state.cinemaCanvasTrack = null;
+          }
+          cStream.getVideoTracks().forEach((track) => {
+            try { if ("contentHint" in track) track.contentHint = "motion"; } catch {}
+            tracks.push(track);
+          });
+        }
+
         drawFrame();
 
         let lastDrawTs = 0;
+        const vfcDraw = (now) => {
+          state.cinemaCanvasVfcId = 0;
+          if (!isLocalCinemaHost() || document.hidden || videoEl.paused || videoEl.ended) return;
+          const minIntervalMs = getCinemaQualityProfile().maxFramerate <= 24 ? 38 : 28;
+          if (now - lastDrawTs >= minIntervalMs) {
+            lastDrawTs = now;
+            drawFrame();
+          }
+          try {
+            state.cinemaCanvasVfcId = videoEl.requestVideoFrameCallback(vfcDraw);
+          } catch {}
+        };
         const loopDraw = (ts) => {
           state.cinemaCanvasRaf = 0;
           if (!isLocalCinemaHost() || document.hidden || videoEl.paused || videoEl.ended) return;
-          const minIntervalMs = getCinemaQualityProfile().maxFramerate <= 24 ? 41 : 33;
+          const minIntervalMs = getCinemaQualityProfile().maxFramerate <= 24 ? 38 : 28;
           if (ts - lastDrawTs >= minIntervalMs) {
             lastDrawTs = ts;
             drawFrame();
@@ -3043,26 +3136,16 @@
           state.cinemaCanvasRaf = requestAnimationFrame(loopDraw);
         };
         state.cinemaCanvasLoopFn = () => {
-          if (
-            !state.cinemaCanvasRaf &&
-            isLocalCinemaHost() &&
-            !document.hidden &&
-            !videoEl.paused &&
-            !videoEl.ended
-          ) {
+          if (!isLocalCinemaHost() || document.hidden || videoEl.paused || videoEl.ended) return;
+          if (typeof videoEl.requestVideoFrameCallback === "function") {
+            if (!state.cinemaCanvasVfcId) {
+              try { state.cinemaCanvasVfcId = videoEl.requestVideoFrameCallback(vfcDraw); } catch {}
+            }
+          } else if (!state.cinemaCanvasRaf) {
             state.cinemaCanvasRaf = requestAnimationFrame(loopDraw);
           }
         };
         state.cinemaCanvasLoopFn();
-
-        if (typeof canvas.captureStream === "function") {
-          state.cinemaHostUsingCanvas = true;
-          const cStream = canvas.captureStream(getCinemaQualityProfile().maxFramerate);
-          cStream.getVideoTracks().forEach((track) => {
-            try { if ("contentHint" in track) track.contentHint = "motion"; } catch {}
-            tracks.push(track);
-          });
-        }
       } catch (err) {
         console.warn("Cinema canvas video capture failed:", err);
       }
@@ -3342,10 +3425,11 @@
   }
 
   // Keep the existing RTP tracks and their shared stream clock stable across seeks.
-  // Gate viewer playback and silence the host audio track until the seeked frame is ready.
+  // Gate viewer playback and silence the host audio track until the exact post-seek frame is presented.
   function beginHostCinemaSeekGate(targetTime = null, wantPlay = true) {
     if (!isLocalCinemaHost()) return;
     state.cinemaSyncSequence += 1;
+    state.cinemaSeekGateActive = true;
     if (state.cinemaHostSyncFrameCallbackId) {
       const videoEl = $("localVideoPlayer");
       try { videoEl?.cancelVideoFrameCallback?.(state.cinemaHostSyncFrameCallbackId); } catch {}
@@ -3360,7 +3444,7 @@
       let settled = false;
       let callbackId = 0;
       let timeoutId = 0;
-      const deadline = Date.now() + 1800;
+      const deadline = Date.now() + 950;
       const finish = (presented) => {
         if (settled) return;
         settled = true;
@@ -3371,6 +3455,13 @@
         resolve(presented);
       };
       const isCurrent = () => sequence === state.cinemaSyncSequence && isLocalCinemaHost();
+
+      // If video is paused and seek has already settled, do NOT hang waiting for a future playback frame
+      if (videoEl.paused && !videoEl.seeking && videoEl.readyState >= 2) {
+        requestAnimationFrame(() => finish(isCurrent()));
+        return;
+      }
+
       const fallbackFrame = () => {
         if (settled) return;
         if (!isCurrent()) {
@@ -3385,7 +3476,7 @@
           requestAnimationFrame(fallbackFrame);
           return;
         }
-        requestAnimationFrame(() => requestAnimationFrame(() => finish(isCurrent())));
+        requestAnimationFrame(() => finish(isCurrent()));
       };
 
       if (typeof videoEl.requestVideoFrameCallback !== "function") {
@@ -3404,7 +3495,7 @@
           return;
         }
         const target = Number(videoEl.currentTime || 0);
-        if (videoEl.seeking || (Number.isFinite(metadata?.mediaTime) && Math.abs(metadata.mediaTime - target) > 0.25)) {
+        if (videoEl.seeking || (Number.isFinite(metadata?.mediaTime) && Math.abs(metadata.mediaTime - target) > 0.2)) {
           callbackId = videoEl.requestVideoFrameCallback(onFrame);
           state.cinemaHostSyncFrameCallbackId = callbackId;
           return;
@@ -3437,6 +3528,9 @@
     if (!releaseGateAfter) return;
     const framePresented = await waitForHostCinemaPresentedFrame(videoEl, sequence);
     if (!framePresented || sequence !== state.cinemaSyncSequence || !isLocalCinemaHost()) return;
+    // Immediately push exact post-seek video frame on Canvas/iOS before unmuting audio
+    drawCinemaCanvasOnce();
+    state.cinemaSeekGateActive = false;
     state.cinemaLastHostAvLockAt = Date.now();
     const shouldEnableAudio = !videoEl.paused && !videoEl.ended;
     stream?.getAudioTracks().forEach((track) => {
@@ -3455,12 +3549,18 @@
       state.cinemaViewerSeekGateTimer = null;
     }
 
+    const hostPc = state.cinemaHostClientId ? state.cinemaPeers[state.cinemaHostClientId] : null;
+
     if (msg.phase === "start") {
       const sequence = Number(msg.syncSequence || 0);
       if (sequence && sequence < state.cinemaViewerSyncSequence) return;
       state.cinemaViewerSyncSequence = sequence || (state.cinemaViewerSyncSequence + 1);
-      // Pause the unified element so queued pre-seek audio cannot leak after the seek.
+      // Pause the unified element & zero jitter hints so queued pre-seek audio cannot leak after seek
       state.cinemaViewerSeekGated = true;
+      state.cinemaReceiverAvOffsetMs = 0;
+      state.cinemaAvPrevStats = null;
+      if (hostPc) applyCinemaReceiverSyncHints(hostPc, 0);
+
       state.cinemaRemoteMeta = {
         ...state.cinemaRemoteMeta,
         baseTime: typeof msg.time === "number" && Number.isFinite(msg.time)
@@ -3471,15 +3571,16 @@
       };
       syncCinemaAudioOutputAndBoost();
       lv.pause();
-      // Safety release prevents a missed gate-end message from holding playback indefinitely.
+      // Tight 1200ms safety release prevents a missed gate-end packet from stalling playback
       state.cinemaViewerSeekGateTimer = setTimeout(() => {
         state.cinemaViewerSeekGateTimer = null;
         state.cinemaViewerSeekGated = false;
+        if (hostPc) triggerViewerAvSpotCalibration(hostPc);
         syncCinemaAudioOutputAndBoost();
         if (state.cinemaRemoteMeta?.playing && lv.paused) {
           lv.play().catch(() => {});
         }
-      }, 2500);
+      }, 1200);
       return;
     }
 
@@ -3498,9 +3599,10 @@
       }
       lv.playbackRate = 1.0;
       syncCinemaAudioOutputAndBoost();
-      if (msg.playing && lv.paused) {
-        lv.play().catch(() => {});
-      } else if (!msg.playing) {
+      if (msg.playing) {
+        if (hostPc) triggerViewerAvSpotCalibration(hostPc);
+        if (lv.paused) lv.play().catch(() => {});
+      } else {
         lv.pause();
       }
       syncSeekSliderUI();
@@ -10340,8 +10442,12 @@
           if (state.cinemaCanvasLoopFn) state.cinemaCanvasLoopFn();
           const wasLongPause = state.cinemaPausedAt > 0 && (Date.now() - state.cinemaPausedAt >= 1200);
           state.cinemaPausedAt = 0;
-          beginHostCinemaSeekGate(localVid.currentTime || 0, true);
-          refreshHostCinemaAvLock(localVid, true);
+          if (!state.cinemaSeekGateActive) {
+            beginHostCinemaSeekGate(localVid.currentTime || 0, true);
+          }
+          if (!localVid.seeking) {
+            refreshHostCinemaAvLock(localVid, true);
+          }
           if (!wasLongPause) refreshCinemaStreamTracksInPlace();
           pushHostStateOverDataChannel(null, "play");
         }
@@ -10371,9 +10477,10 @@
         if (isLocalCinemaRemoteViewer()) return;
         if (isLocalCinemaHost()) {
           state.cinemaPausedAt = Date.now();
-          beginHostCinemaSeekGate(localVid.currentTime || 0, false);
-          refreshHostCinemaAvLock(localVid, true);
+          state.cinemaSeekGateActive = false;
+          setHostCapturedAudioEnabled(false);
           drawCinemaCanvasOnce();
+          broadcastCinemaSeekGate("end", localVid.currentTime || 0, false);
           pushHostStateOverDataChannel(null, "pause");
           scheduleCinemaPauseDataThrottle();
           releaseCinemaWakeLock();

@@ -283,7 +283,6 @@
 
           <div id="localPlayerWrap" class="player-frame hidden">
             <video id="localVideoPlayer" playsinline webkit-playsinline preload="metadata" disablepictureinpicture="false" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video>
-            <canvas id="cinemaViewerSyncCanvas" class="cinema-viewer-sync-canvas hidden" aria-hidden="true"></canvas>
           </div>
 
           <div id="emptyStage" class="empty-stage">
@@ -357,16 +356,6 @@
                   <button type="button" class="btn btn-primary btn-xs vol-preset-btn" data-vol-preset="300">300%</button>
                 </div>
                 <div id="volPopHintText" class="vol-pop-hint">Only affects YOUR device (never room members). Clean peak boost up to 300%.</div>
-                <div id="lipSyncFineRow" class="lipsync-fine-row hidden">
-                  <div class="lipsync-fine-head">
-                    <span>Dialogue Sync</span>
-                    <div class="lipsync-head-right">
-                      <strong id="lipSyncNudgeLabel">Auto</strong>
-                      <button type="button" id="lipSyncResetBtn" class="btn btn-ghost btn-xs lipsync-reset-btn" title="Reset to Auto Lip-Sync">Auto</button>
-                    </div>
-                  </div>
-                  <input type="range" id="lipSyncNudgeSlider" class="vol-boost-slider" min="-300" max="500" step="10" value="0" aria-label="Dialogue lip-sync fine adjustment in milliseconds" />
-                </div>
               </div>
             </div>
             <span id="roomClockDisplay" class="clock-chip">00:00</span>

@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.26 is Live! Permanently eliminated hidden mid-movie 4G viewer reconnects & black-screen flashes while keeping Deterministic GPU Lip-Sync and Individual 300% Volume Boost.", time: "v4.5.26", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.26 is Live! Permanently eliminated hidden mid-movie 4G viewer reconnects & black-screen flashes while keeping native Cinema A/V playback and individual 300% volume boost.", time: "v4.5.26", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -359,15 +359,9 @@
     cinemaDeferredAudioCapture: false,
     cinemaAvSyncTimer: null,
     cinemaHostBitrateTimer: null,
-    cinemaHostAudioOffsetMs: 0,
-    cinemaViewerAudioOutMs: null,
-    cinemaAvEmaVideoHintSec: 0.14,
-    cinemaAvHighSkewStrikes: 0,
-    cinemaAvLastFlushAt: 0,
     cinemaAvPrevStats: null,
     cinemaHostPrevBytes: {},
     cinemaLiveRateKbps: 0,
-    cinemaOntrackAttachTimer: null,
     cinemaPauseThrottleTimer: null,
     cinemaSeekGateTimer: null,
     cinemaViewerSeekGateTimer: null,
@@ -377,18 +371,7 @@
     cinemaLastAvRefreshReqAt: 0,
     cinemaStallOverlayTimer: null,
     cinemaDisconnectTimers: {},
-    cinemaLastAppliedVideoHintSec: -1,
     cinemaHostUsingCanvas: false,
-    cinemaViewerTargetDelayMs: 0,
-    cinemaViewerMeasuredAudioJbMs: 50,
-    cinemaViewerMeasuredVideoJbMs: 30,
-    cinemaViewerMeasuredVideoDecodeMs: 22,
-    cinemaLipSyncNudgeMs: (function () {
-      try {
-        const v = Number(localStorage.getItem("cjx_lipsync_nudge_ms") || "0");
-        return Number.isFinite(v) ? Math.max(-300, Math.min(500, v)) : 0;
-      } catch { return 0; }
-    })(),
     volumePercent: (function () {
       try {
         const raw = localStorage.getItem("cjx_volume_pct");
@@ -406,6 +389,12 @@
     hostBoostGain: null,
     hostBoostEq: null,
     hostSpeakerWired: false,
+    hostBoostActive: false,
+    hostOutputGainActive: false,
+    hostDirectOutputActive: false,
+    hostBoostSource: null,
+    hostBoostTrackId: "",
+    cinemaHostOutputGain: null,
     cinemaBoosterActive: false,
     cinemaSendersThrottled: false,
     cinemaIntentionalPauseAt: 0,
@@ -460,6 +449,7 @@
     seenBroadcastIds: loadLS("cjx_seen_broadcasts", []),
     complaintScreenshotData: "", 
     micActive: false,
+    micToggleInFlight: false,
     localStream: null,
     rawMicStream: null,
     voiceAudioCtx: null,
@@ -485,9 +475,6 @@
     cinemaStreamEpoch: 0,
     cinemaLocalStream: null,
     cinemaRemoteStream: null,
-    cinemaRemoteVideoStream: null,
-    cinemaRemoteAudioStream: null,
-    cinemaRemoteAudioEl: null,
     cinemaCanvasRaf: 0,
     cinemaCanvasDrawFn: null,
     cinemaCanvasLoopFn: null,
@@ -1064,61 +1051,6 @@
       if (el) el.textContent = hintMsg;
     });
 
-    // Show Dialogue Lip-Sync fine-tuner ONLY for Cinema Room remote viewers
-    const showNudge = isLocalCinemaRemoteViewer();
-    const nudgeMs = Number(state.cinemaLipSyncNudgeMs || 0);
-    const nudgePct = ((nudgeMs + 300) / 800) * 100;
-    const liveDelayMs = Math.round(Number(state.cinemaViewerTargetDelayMs || 0));
-    ["lipSyncFineRow", "fsLipSyncFineRow"].forEach((id) => {
-      $(id)?.classList.toggle("hidden", !showNudge);
-    });
-    ["lipSyncNudgeSlider", "fsLipSyncNudgeSlider"].forEach((id) => {
-      const s = $(id);
-      if (s) {
-        s.value = String(nudgeMs);
-        s.style.setProperty("--vol-pct", `${nudgePct}%`);
-      }
-    });
-    ["lipSyncNudgeLabel", "fsLipSyncNudgeLabel"].forEach((id) => {
-      const lbl = $(id);
-      if (lbl) {
-        lbl.textContent = nudgeMs === 0
-          ? `Auto (${liveDelayMs}ms)`
-          : `${nudgeMs > 0 ? "+" : ""}${nudgeMs}ms (${liveDelayMs}ms)`;
-      }
-    });
-  }
-
-  // Cached Analog Soft-Clipper Saturation Curve (hits 99% / -0.09 dBFS peak ceiling cleanly with 0 harsh crackle!)
-  let cachedSoftClipCurve = null;
-  function getSoftClipCurve() {
-    if (cachedSoftClipCurve) return cachedSoftClipCurve;
-    const n = 2048;
-    const curve = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const x = (i * 2) / n - 1;
-      curve[i] = Math.tanh(x * 1.45) * 0.99;
-    }
-    cachedSoftClipCurve = curve;
-    return curve;
-  }
-
-  // Dedicated Hidden Remote Cinema Audio Element (decoupled from <video> so WebRTC never drags audio behind video!)
-  function ensureCinemaRemoteAudioEl() {
-    let el = state.cinemaRemoteAudioEl || $("cinemaRemoteAudioPlayer");
-    if (!el) {
-      el = document.createElement("audio");
-      el.id = "cinemaRemoteAudioPlayer";
-      el.autoplay = true;
-      el.playsInline = true;
-      el.setAttribute("playsinline", "");
-      el.setAttribute("webkit-playsinline", "");
-      el.style.display = "none";
-      const container = ensureRemoteAudioContainer();
-      container.appendChild(el);
-    }
-    state.cinemaRemoteAudioEl = el;
-    return el;
   }
 
   // Clean, Stable Linear Gain + Transparent Peak Limiter (Zero Volume Pumping, Zero Extra Latency)
@@ -1128,8 +1060,8 @@
 
     // Transparent brickwall peak limiter ONLY prevents digital clipping above 100%
     const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -1.5;
-    limiter.knee.value = 2;
+    limiter.threshold.value = -1;
+    limiter.knee.value = 0;
     limiter.ratio.value = 20;
     limiter.attack.value = 0.001;
     limiter.release.value = 0.05;
@@ -1146,7 +1078,7 @@
     const targetGain = (muted || pct <= 0) ? 0 : Math.max(0, Math.min(3.0, pct / 100));
     try {
       chain.preGain.gain.cancelScheduledValues(now);
-      chain.preGain.gain.setTargetAtTime(targetGain, now, 0.015);
+      chain.preGain.gain.setValueAtTime(targetGain, now);
     } catch {
       try { chain.preGain.gain.value = targetGain; } catch {}
     }
@@ -1207,46 +1139,27 @@
       const ctx = state.cinemaAudioCtx;
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
 
-      let newlyCreatedSource = false;
+      if (!state.hostBoostChain) state.hostBoostChain = buildPeakLoudnessChain(ctx);
+      const capturedTrack = isLocalCinemaHost() && !state.cinemaHostUsingCanvas
+        ? state.cinemaLocalStream?.getAudioTracks().find((track) => track.readyState === "live")
+        : null;
+      if (capturedTrack) {
+        if (state.hostBoostTrackId !== capturedTrack.id) {
+          try { state.hostBoostSource?.disconnect(); } catch {}
+          state.hostBoostSource = ctx.createMediaStreamSource(new MediaStream([capturedTrack]));
+          state.hostBoostSource.connect(state.hostBoostChain.input);
+          state.hostBoostTrackId = capturedTrack.id;
+        }
+        return true;
+      }
+
       if (!state.cinemaMediaSourceNode) {
         state.cinemaMediaSourceNode = ctx.createMediaElementSource(videoEl);
-        newlyCreatedSource = true;
       }
-
       if (!state.hostSpeakerWired) {
-        try { state.cinemaMediaSourceNode.disconnect(ctx.destination); } catch {}
-        state.hostBoostChain = buildPeakLoudnessChain(ctx);
-        state.cinemaMediaSourceNode.connect(state.hostBoostChain.input);
+        state.cinemaMediaSourceNode.connect(ctx.destination);
         state.hostSpeakerWired = true;
-      }
-
-      // CRITICAL: Keep a clean 1.0x un-boosted branch feeding viewers over WebRTC so Host boosting/muting
-      // NEVER clips or silences the stream for viewers!
-      if (newlyCreatedSource && isLocalCinemaHost()) {
-        const hasLiveDest = state.cinemaAudioDestNode?.stream?.getAudioTracks().some((t) => t.readyState === "live");
-        if (!hasLiveDest) {
-          state.cinemaAudioDestNode = ctx.createMediaStreamDestination();
-          state.cinemaMediaSourceNode.connect(state.cinemaAudioDestNode);
-        }
-        const cleanAudioTrack = state.cinemaAudioDestNode?.stream?.getAudioTracks().find((t) => t.readyState === "live");
-        if (cleanAudioTrack) {
-          Object.values(state.cinemaPeers || {}).forEach((pc) => {
-            if (!pc || pc.connectionState === "closed" || typeof pc.getSenders !== "function") return;
-            pc.getSenders().forEach((sender) => {
-              if (sender.track && sender.track.kind === "audio" && typeof sender.replaceTrack === "function") {
-                sender.replaceTrack(cleanAudioTrack).catch(() => {});
-              }
-            });
-          });
-          if (state.cinemaLocalStream) {
-            const vidTracks = state.cinemaLocalStream.getVideoTracks().filter((t) => t.readyState === "live");
-            if (vidTracks.length) {
-              state.cinemaLocalStream = new MediaStream([...vidTracks, cleanAudioTrack]);
-            }
-          }
-          // Update viewers with Host's WebAudio pipeline offset so lip-sync stays locked!
-          pushHostStateOverDataChannel();
-        }
+        state.hostDirectOutputActive = true;
       }
       return true;
     } catch {
@@ -1269,19 +1182,12 @@
     //    Video + Audio play together in ONE <video> element for 1–100% (zero split-element delay).
     //    Only switches to WebAudio Gain+Limiter when user boosts above 100%.
     if (isLocalCinemaRemoteViewer()) {
-      const audioEl = state.cinemaRemoteAudioEl;
-      if (audioEl) {
-        audioEl.muted = true;
-        try { audioEl.pause(); audioEl.srcObject = null; } catch {}
-      }
-      const audioStream = state.cinemaRemoteStream || state.cinemaRemoteAudioStream;
+      const audioStream = state.cinemaRemoteStream;
       const shouldSilence = userMuted || !state.cinemaRemoteMeta?.playing || !!state.cinemaViewerSeekGated;
 
       if (shouldSilence) {
         lv.muted = true;
-        if (state.viewerBoostChain && state.viewerBoostAudioCtx) {
-          applyLoudnessChainParams(state.viewerBoostChain, state.viewerBoostAudioCtx, 0, true);
-        }
+        disconnectViewerVolumeBooster();
         return;
       }
 
@@ -1301,10 +1207,8 @@
         return;
       }
 
-      // 1%–100%: Native unified <video> audio+video playback (0ms extra latency, locked lip-sync!)
-      if (state.viewerBoostChain && state.viewerBoostAudioCtx) {
-        applyLoudnessChainParams(state.viewerBoostChain, state.viewerBoostAudioCtx, 0, true);
-      }
+      // 1%–100%: Keep audio and video on the same native media element playback clock.
+      disconnectViewerVolumeBooster();
       state.cinemaBoosterActive = false;
       lv.volume = Math.max(0, Math.min(1, pct / 100));
       lv.muted = false;
@@ -1315,10 +1219,31 @@
     // 2. Cinema Room Host (or Direct MP4/HLS):
     //    STRICT ISOLATION: Whenever Host adjusts volume to ANYTHING other than 100% (0%–99% OR 101%–300%),
     //    route Host's own speaker through WebAudio while keeping lv.volume=1.0 & clean 1.0x stream to viewers!
-    if (pct > 100 || state.hostSpeakerWired || (isLocalCinemaHost() && (pct !== 100 || userMuted))) {
+    if (pct > 100) {
       if (ensureHostVolumeBoosterChain(lv)) {
         if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "suspended") {
           state.cinemaAudioCtx.resume().catch(() => {});
+        }
+        if (state.hostBoostSource) {
+          lv.muted = true;
+          lv.volume = 0;
+          applyLoudnessChainParams(state.hostBoostChain, state.cinemaAudioCtx, pct, userMuted);
+          state.cinemaBoosterActive = !userMuted;
+          return;
+        }
+        if (!state.hostBoostActive) {
+          try {
+            if (state.hostOutputGainActive) {
+              state.cinemaMediaSourceNode.disconnect(state.cinemaHostOutputGain);
+              state.hostOutputGainActive = false;
+            }
+            if (state.hostDirectOutputActive) {
+              state.cinemaMediaSourceNode.disconnect(state.cinemaAudioCtx.destination);
+              state.hostDirectOutputActive = false;
+            }
+          } catch {}
+          state.cinemaMediaSourceNode.connect(state.hostBoostChain.input);
+          state.hostBoostActive = true;
         }
         lv.muted = false;
         lv.volume = 1.0;
@@ -1326,6 +1251,47 @@
         state.cinemaBoosterActive = pct > 100 && !userMuted;
         return;
       }
+    }
+
+    if (state.hostBoostSource) {
+      try { state.hostBoostSource.disconnect(); } catch {}
+      state.hostBoostSource = null;
+      state.hostBoostTrackId = "";
+    }
+    if (state.hostBoostActive && state.cinemaMediaSourceNode) {
+      try { state.cinemaMediaSourceNode.disconnect(state.hostBoostChain.input); } catch {}
+      state.hostBoostActive = false;
+    }
+    if (state.hostSpeakerWired && state.cinemaMediaSourceNode && state.cinemaAudioCtx) {
+      if (pct === 100 && !userMuted) {
+        if (state.hostOutputGainActive) {
+          try { state.cinemaMediaSourceNode.disconnect(state.cinemaHostOutputGain); } catch {}
+          state.hostOutputGainActive = false;
+        }
+        if (!state.hostDirectOutputActive) {
+          state.cinemaMediaSourceNode.connect(state.cinemaAudioCtx.destination);
+          state.hostDirectOutputActive = true;
+        }
+      } else {
+        if (!state.cinemaHostOutputGain) {
+          state.cinemaHostOutputGain = state.cinemaAudioCtx.createGain();
+          state.cinemaHostOutputGain.connect(state.cinemaAudioCtx.destination);
+        }
+        if (!state.hostOutputGainActive) {
+          if (state.hostDirectOutputActive) {
+            try { state.cinemaMediaSourceNode.disconnect(state.cinemaAudioCtx.destination); } catch {}
+            state.hostDirectOutputActive = false;
+          }
+          state.cinemaMediaSourceNode.connect(state.cinemaHostOutputGain);
+          state.hostOutputGainActive = true;
+        }
+        const gain = userMuted ? 0 : Math.max(0, Math.min(1, pct / 100));
+        state.cinemaHostOutputGain.gain.setValueAtTime(gain, state.cinemaAudioCtx.currentTime);
+      }
+      lv.muted = false;
+      lv.volume = 1.0;
+      state.cinemaBoosterActive = false;
+      return;
     }
 
     state.cinemaBoosterActive = false;
@@ -1365,24 +1331,8 @@
       state.cinemaUserMuted = (pct === 0);
       if (pct > 0) ensureCinemaUnmuteOverlay(false);
       syncCinemaAudioOutputAndBoost();
-      // Keep deterministic lip-sync ring buffer aware of booster latency immediately
-      if (isLocalCinemaRemoteViewer()) {
-        updateCinemaViewerSyncDelay(false);
-      }
     }
 
-    updateSoundToggleControls();
-  }
-
-  function setCinemaLipSyncNudge(msVal, savePref = true) {
-    const clamped = Math.max(-300, Math.min(500, Math.round(Number(msVal) || 0)));
-    state.cinemaLipSyncNudgeMs = clamped;
-    if (savePref) {
-      try { localStorage.setItem("cjx_lipsync_nudge_ms", String(clamped)); } catch {}
-    }
-    if (isLocalCinemaRemoteViewer()) {
-      updateCinemaViewerSyncDelay(true);
-    }
     updateSoundToggleControls();
   }
 
@@ -2050,9 +2000,6 @@
       if (state.viewerBoostAudioCtx && state.viewerBoostAudioCtx.state === "suspended") {
         state.viewerBoostAudioCtx.resume().catch(() => {});
       }
-      if (state.cinemaRemoteAudioEl && state.cinemaRemoteAudioEl.paused && state.cinemaRemoteAudioEl.srcObject && state.cinemaRemoteMeta?.playing) {
-        state.cinemaRemoteAudioEl.play().catch(() => {});
-      }
     } catch {}
     Object.values(state.rtcAudioEls).forEach((el) => {
       if (el && el.paused && el.srcObject) {
@@ -2424,10 +2371,8 @@
           state.cinemaUserMuted = false;
           if (state.volumePercent === 0) state.volumePercent = state.lastNonZeroVolume || 100;
           syncCinemaAudioOutputAndBoost();
-          const aEl = state.cinemaRemoteAudioEl;
           const plays = [];
           if (lv) plays.push(lv.play().catch(() => {}));
-          if (aEl && aEl.srcObject) plays.push(aEl.play().catch(() => {}));
           Promise.all(plays).then(() => {
             btn.classList.add("hidden");
             setCinemaLoadingOverlay(false);
@@ -2611,57 +2556,6 @@
     }
   }
 
-  function getHostAudioPipelineOffsetMs() {
-    let measuredMs = 0;
-    const usingWebAudio = !!(state.cinemaAudioCtx && state.cinemaMediaSourceNode);
-    const usingCanvas = !!state.cinemaHostUsingCanvas;
-    try {
-      if (usingWebAudio) {
-        const base = Number(state.cinemaAudioCtx.baseLatency || 0);
-        const out = Number(state.cinemaAudioCtx.outputLatency || 0);
-        measuredMs = Math.round((base + out) * 1000);
-      }
-    } catch {}
-
-    // Real measured capture skew between Host video frame emission & Host audio emission:
-    // - iPad/Safari Canvas + WebAudio (AVFoundation -> MediaElementSource -> MediaStreamDest): ~265ms
-    // - Non-Apple Canvas + WebAudio: ~225ms
-    // - Native captureStream video + WebAudio audio: ~185ms
-    // - Pure native captureStream (Android Chrome / Desktop): ~105ms Android / ~65ms Desktop
-    let baselineMs = 65;
-    if (usingCanvas && usingWebAudio) {
-      baselineMs = isAppleDevice() ? 265 : 225;
-    } else if (usingWebAudio) {
-      baselineMs = 185;
-    } else if (isAndroidDevice()) {
-      baselineMs = 105;
-    }
-    const finalMs = Math.max(baselineMs, measuredMs + (usingCanvas ? 180 : 90));
-    return Math.max(40, Math.min(420, finalMs));
-  }
-
-  function getViewerAudioOutputLatencyMs() {
-    if (typeof state.cinemaViewerAudioOutMs === "number") return state.cinemaViewerAudioOutMs;
-    let measured = 0;
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtx) {
-        const ctx = sharedUiAudioCtx || new AudioCtx({ latencyHint: "interactive" });
-        const base = Number(ctx.baseLatency || 0);
-        const out = Number(ctx.outputLatency || 0);
-        measured = Math.round((base + out) * 1000);
-        if (!sharedUiAudioCtx && typeof ctx.close === "function") {
-          ctx.close().catch(() => {});
-        }
-      }
-    } catch {}
-    // Real OS speaker output latency (AudioTrack on Android ≈ 165ms, CoreAudio on iOS/iPadOS ≈ 85ms, Desktop ≈ 65ms)
-    const platformFloor = isAndroidDevice() ? 165 : (isAppleDevice() ? 85 : 65);
-    const finalMs = Math.max(platformFloor, measured);
-    state.cinemaViewerAudioOutMs = Math.max(40, Math.min(340, finalMs));
-    return state.cinemaViewerAudioOutMs;
-  }
-
   async function requestCinemaWakeLock() {
     try {
       if (!("wakeLock" in navigator) || !navigator.wakeLock || document.hidden) return;
@@ -2721,7 +2615,6 @@
           ["maxaveragebitrate", String(profile.maxAudioBitrate)],
           ["useinbandfec", "1"],
           ["usedtx", "0"],
-          ["ptime", "10"],
           ["minptime", "10"],
           ["maxptime", "20"]
         ];
@@ -2743,6 +2636,8 @@
           const extra = desiredParams.map(([k, v]) => `${k}=${v}`).join(";");
           out = out.replace(rtpmapLine, `${rtpmapLine}\r\na=fmtp:${pt} ${extra}`);
         }
+        out = out.replace(/^a=ptime:\d+\r?\n/gim, "");
+        out = out.replace(/(^m=audio[^\r\n]*\r?\n)/im, "$1a=ptime:10\r\n");
       }
       // Hard RFC SDP bandwidth cap whenever Ultra Data Saver is active on Host OR Viewer!
       if (profile.isUltraSaver && profile.videoSdpKbps > 0) {
@@ -2751,302 +2646,6 @@
       return out;
     } catch {
       return sdp;
-    }
-  }
-
-  // =========================================================
-  // MASTER DETERMINISTIC GPU FRAME-DELAY LIP-SYNC ENGINE (v4.5.26)
-  // Why browsers still lagged before: Android WebView & iOS Safari ignore or cap
-  // RTCRtpReceiver.playoutDelayHint, while Host Canvas/WebAudio + Android AudioTrack
-  // naturally delay dialogue by 250ms–420ms behind raw decoded video frames.
-  //
-  // Solution:
-  // 1. Set BOTH WebRTC audio & video receivers to 0ms minimum delay (uniform across all browsers).
-  // 2. Capture every decoded viewer video frame via requestVideoFrameCallback into a zero-GC
-  //    circular ring of GPU offscreen canvases, and display the frame delayed by the EXACT
-  //    calibrated (Host Capture Skew + Viewer OS Audio Output + NetEQ Jitter - Video Decode + User Nudge) ms!
-  // 3. Works 100% deterministically on EVERY Android WebView, Chrome, iPhone, iPad & Desktop browser!
-  // =========================================================
-  const viewerSyncRing = {
-    active: false,
-    rafId: 0,
-    rvfcId: 0,
-    rvfcVideo: null,
-    cap: 28,
-    slots: [],
-    ts: [],
-    writeIdx: 0,
-    count: 0,
-    lastPaintedSlot: -1,
-    bufW: 0,
-    bufH: 0,
-    currentSlewDelayMs: 0,
-    lastCaptureTs: 0
-  };
-
-  function computeExactViewerVideoDelayMs() {
-    const userNudgeMs = Math.max(-300, Math.min(500, Number(state.cinemaLipSyncNudgeMs || 0)));
-    return Math.max(0, Math.min(500, Math.round(userNudgeMs)));
-  }
-
-  function updateCinemaViewerSyncDelay(snapImmediately = false) {
-    const targetMs = computeExactViewerVideoDelayMs();
-    state.cinemaViewerTargetDelayMs = targetMs;
-    if (snapImmediately) {
-      viewerSyncRing.currentSlewDelayMs = targetMs;
-    }
-    const canvas = $("cinemaViewerSyncCanvas");
-    const wrap = $("localPlayerWrap");
-    const shouldShowCanvas = isLocalCinemaRemoteViewer() && targetMs >= 20;
-    if (shouldShowCanvas) {
-      if (!viewerSyncRing.active) startCinemaViewerSyncRenderer();
-    } else {
-      if (canvas) canvas.classList.add("hidden");
-      if (wrap) wrap.classList.remove("has-sync-canvas");
-    }
-    updateSoundToggleControls();
-  }
-
-  function flushViewerSyncRing(paintLatestNow = false) {
-    viewerSyncRing.writeIdx = 0;
-    viewerSyncRing.count = 0;
-    viewerSyncRing.lastPaintedSlot = -1;
-    viewerSyncRing.lastCaptureTs = 0;
-    if (paintLatestNow) {
-      const lv = $("localVideoPlayer");
-      const outCanvas = $("cinemaViewerSyncCanvas");
-      if (lv && outCanvas && lv.readyState >= 2 && lv.videoWidth > 0 && lv.videoHeight > 0 && !outCanvas.classList.contains("hidden")) {
-        try {
-          const oCtx = outCanvas.getContext("2d", { alpha: false });
-          if (oCtx) oCtx.drawImage(lv, 0, 0, outCanvas.width, outCanvas.height);
-        } catch {}
-      }
-    }
-  }
-
-  function getViewerSyncRingDims(rawW, rawH) {
-    const sw = rawW || 854;
-    const sh = rawH || 480;
-    const lowMem = !!(state.ultraSaverMode || (typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 4));
-    const maxW = lowMem ? 768 : 960;
-    const maxH = lowMem ? 432 : 540;
-    const ratio = Math.min(1, maxW / sw, maxH / sh);
-    return [
-      Math.max(320, Math.round((sw * ratio) / 2) * 2),
-      Math.max(180, Math.round((sh * ratio) / 2) * 2)
-    ];
-  }
-
-  function captureViewerRingFrame(lv, nowTs) {
-    if (!lv || lv.readyState < 2 || !lv.videoWidth || !lv.videoHeight) return;
-    // Cap capture rate at ~28 fps so 28 ring slots always cover ~1000ms of deterministic video delay!
-    if (nowTs - viewerSyncRing.lastCaptureTs < 34) return;
-    viewerSyncRing.lastCaptureTs = nowTs;
-
-    const [tw, th] = getViewerSyncRingDims(lv.videoWidth, lv.videoHeight);
-    if (viewerSyncRing.bufW !== tw || viewerSyncRing.bufH !== th) {
-      viewerSyncRing.bufW = tw;
-      viewerSyncRing.bufH = th;
-      viewerSyncRing.slots.forEach((s) => {
-        if (s && s.canvas) {
-          s.canvas.width = tw;
-          s.canvas.height = th;
-        }
-      });
-      const outCanvas = $("cinemaViewerSyncCanvas");
-      if (outCanvas) {
-        outCanvas.width = tw;
-        outCanvas.height = th;
-      }
-      viewerSyncRing.writeIdx = 0;
-      viewerSyncRing.count = 0;
-      viewerSyncRing.lastPaintedSlot = -1;
-    }
-
-    const idx = viewerSyncRing.writeIdx;
-    let slot = viewerSyncRing.slots[idx];
-    if (!slot) {
-      const c = document.createElement("canvas");
-      c.width = tw;
-      c.height = th;
-      const ctx = c.getContext("2d", { alpha: false });
-      slot = { canvas: c, ctx };
-      viewerSyncRing.slots[idx] = slot;
-    }
-    try {
-      slot.ctx.drawImage(lv, 0, 0, tw, th);
-      viewerSyncRing.ts[idx] = nowTs;
-      viewerSyncRing.writeIdx = (idx + 1) % viewerSyncRing.cap;
-      if (viewerSyncRing.count < viewerSyncRing.cap) viewerSyncRing.count += 1;
-    } catch {}
-  }
-
-  function startCinemaViewerSyncRenderer() {
-    if (!isLocalCinemaRemoteViewer()) return;
-    const lv = $("localVideoPlayer");
-    const outCanvas = $("cinemaViewerSyncCanvas");
-    const wrap = $("localPlayerWrap");
-    if (!lv || !outCanvas) return;
-
-    const initialTarget = computeExactViewerVideoDelayMs();
-    state.cinemaViewerTargetDelayMs = initialTarget;
-    if (viewerSyncRing.active) {
-      if (initialTarget >= 20) {
-        outCanvas.classList.remove("hidden");
-        if (wrap) wrap.classList.add("has-sync-canvas");
-      }
-      return;
-    }
-
-    viewerSyncRing.active = true;
-    viewerSyncRing.currentSlewDelayMs = initialTarget;
-    viewerSyncRing.writeIdx = 0;
-    viewerSyncRing.count = 0;
-    viewerSyncRing.lastPaintedSlot = -1;
-    viewerSyncRing.lastCaptureTs = 0;
-
-    const outCtx = outCanvas.getContext("2d", { alpha: false });
-    const hasRvfc = typeof lv.requestVideoFrameCallback === "function";
-
-    if (hasRvfc) {
-      viewerSyncRing.rvfcVideo = lv;
-      const onVideoFrame = (now) => {
-        if (!viewerSyncRing.active || !isLocalCinemaRemoteViewer()) return;
-        if (!document.hidden && !state.cinemaViewerSeekGated) {
-          captureViewerRingFrame(lv, now || performance.now());
-        }
-        try {
-          viewerSyncRing.rvfcId = lv.requestVideoFrameCallback(onVideoFrame);
-        } catch {}
-      };
-      try {
-        viewerSyncRing.rvfcId = lv.requestVideoFrameCallback(onVideoFrame);
-      } catch {}
-    }
-
-    const paintLoop = (now) => {
-      viewerSyncRing.rafId = 0;
-      if (!viewerSyncRing.active || !isLocalCinemaRemoteViewer()) return;
-
-      const tsNow = now || performance.now();
-      const targetMs = Number(state.cinemaViewerTargetDelayMs || 0);
-
-      if (document.hidden) {
-        viewerSyncRing.rafId = requestAnimationFrame(paintLoop);
-        return;
-      }
-
-      if (targetMs < 20) {
-        if (!outCanvas.classList.contains("hidden")) {
-          outCanvas.classList.add("hidden");
-          if (wrap) wrap.classList.remove("has-sync-canvas");
-        }
-        viewerSyncRing.rafId = requestAnimationFrame(paintLoop);
-        return;
-      }
-
-      if (!hasRvfc && !state.cinemaViewerSeekGated) {
-        captureViewerRingFrame(lv, tsNow);
-      }
-
-      // Smoothly slew delay by max ±4ms per RAF tick so drift updates never visibly jump!
-      const delta = targetMs - viewerSyncRing.currentSlewDelayMs;
-      if (Math.abs(delta) <= 4) {
-        viewerSyncRing.currentSlewDelayMs = targetMs;
-      } else {
-        viewerSyncRing.currentSlewDelayMs += Math.sign(delta) * 4;
-      }
-
-      const count = viewerSyncRing.count;
-      if (count > 0 && outCtx) {
-        if (outCanvas.classList.contains("hidden")) {
-          outCanvas.classList.remove("hidden");
-          if (wrap) wrap.classList.add("has-sync-canvas");
-        }
-        const desiredTs = tsNow - viewerSyncRing.currentSlewDelayMs;
-        let bestIdx = -1;
-        let bestTs = -1;
-        let oldestIdx = -1;
-        let oldestTs = Infinity;
-
-        for (let k = 0; k < count; k++) {
-          const slotIdx = (viewerSyncRing.writeIdx - 1 - k + viewerSyncRing.cap) % viewerSyncRing.cap;
-          const t = viewerSyncRing.ts[slotIdx];
-          if (typeof t !== "number") continue;
-          if (t < oldestTs) {
-            oldestTs = t;
-            oldestIdx = slotIdx;
-          }
-          if (t <= desiredTs && t > bestTs) {
-            bestTs = t;
-            bestIdx = slotIdx;
-          }
-        }
-
-        // During the first ~350ms of warmup/post-seek, show oldest available frame so screen is never blank!
-        const chosenIdx = bestIdx !== -1 ? bestIdx : oldestIdx;
-        if (chosenIdx !== -1 && chosenIdx !== viewerSyncRing.lastPaintedSlot) {
-          const slot = viewerSyncRing.slots[chosenIdx];
-          if (slot && slot.canvas) {
-            try {
-              outCtx.drawImage(slot.canvas, 0, 0, outCanvas.width, outCanvas.height);
-              viewerSyncRing.lastPaintedSlot = chosenIdx;
-            } catch {}
-          }
-        }
-      }
-
-      viewerSyncRing.rafId = requestAnimationFrame(paintLoop);
-    };
-
-    viewerSyncRing.rafId = requestAnimationFrame(paintLoop);
-  }
-
-  function stopCinemaViewerSyncRenderer(releaseMemory = true) {
-    viewerSyncRing.active = false;
-    if (viewerSyncRing.rafId) {
-      cancelAnimationFrame(viewerSyncRing.rafId);
-      viewerSyncRing.rafId = 0;
-    }
-    if (viewerSyncRing.rvfcId && viewerSyncRing.rvfcVideo && typeof viewerSyncRing.rvfcVideo.cancelVideoFrameCallback === "function") {
-      try { viewerSyncRing.rvfcVideo.cancelVideoFrameCallback(viewerSyncRing.rvfcId); } catch {}
-    }
-    viewerSyncRing.rvfcId = 0;
-    viewerSyncRing.rvfcVideo = null;
-    viewerSyncRing.writeIdx = 0;
-    viewerSyncRing.count = 0;
-    viewerSyncRing.lastPaintedSlot = -1;
-    viewerSyncRing.lastCaptureTs = 0;
-
-    if (releaseMemory) {
-      viewerSyncRing.slots.forEach((s) => {
-        if (s && s.canvas) {
-          s.canvas.width = 0;
-          s.canvas.height = 0;
-        }
-      });
-      viewerSyncRing.slots = [];
-      viewerSyncRing.ts = [];
-      viewerSyncRing.bufW = 0;
-      viewerSyncRing.bufH = 0;
-    }
-
-    const outCanvas = $("cinemaViewerSyncCanvas");
-    const wrap = $("localPlayerWrap");
-    if (outCanvas) outCanvas.classList.add("hidden");
-    if (wrap) wrap.classList.remove("has-sync-canvas");
-  }
-
-  // Uniform 0ms WebRTC Receiver Playout Hints:
-  // Both audio & video exit WebRTC at minimum latency on ALL browsers so our deterministic
-  // GPU Frame-Delay Ring Buffer controls lip-sync with 100% browser-independent accuracy!
-  function applyCinemaReceiverSyncHints(pc) {
-    if (!pc || typeof pc.getReceivers !== "function") return;
-    pc.getReceivers().forEach((receiver) => {
-      try { if ("playoutDelayHint" in receiver) receiver.playoutDelayHint = 0.08; } catch {}
-    });
-    if (isLocalCinemaRemoteViewer()) {
-      updateCinemaViewerSyncDelay(false);
     }
   }
 
@@ -3095,15 +2694,11 @@
       state.cinemaAvSyncTimer = null;
     }
     state.cinemaAvPrevStats = null;
-    state.cinemaAvHighSkewStrikes = 0;
-    state.cinemaLastAppliedVideoHintSec = -1;
   }
 
   function startCinemaAvSyncMonitor(pc) {
     stopCinemaAvSyncMonitor();
     if (!pc || typeof pc.getStats !== "function") return;
-    state.cinemaLastAppliedVideoHintSec = -1;
-    applyCinemaReceiverSyncHints(pc);
 
     state.cinemaAvSyncTimer = setInterval(async () => {
       if (!isLocalCinemaRemoteViewer() || pc.connectionState !== "connected") {
@@ -3114,20 +2709,14 @@
       }
       try {
         const stats = await pc.getStats();
-        let aRep = null;
-        let vRep = null;
+        let totalBytes = 0;
         stats.forEach((rep) => {
           if (rep.type !== "inbound-rtp") return;
-          const k = rep.kind || rep.mediaType;
-          if (k === "audio") aRep = rep;
-          else if (k === "video") vRep = rep;
+          totalBytes += Number(rep.bytesReceived || 0);
         });
 
         const nowTs = Date.now();
         const prev = state.cinemaAvPrevStats;
-
-        // 1. Live viewer bitrate + real windowed Audio JB, Video JB & Video Decode latency
-        const totalBytes = Number(aRep?.bytesReceived || 0) + Number(vRep?.bytesReceived || 0);
         if (prev && nowTs > prev.ts) {
           const dtSec = Math.max(0.25, (nowTs - prev.ts) / 1000);
           const dBytes = Math.max(0, totalBytes - prev.totalBytes);
@@ -3136,47 +2725,9 @@
             updateUltraSaverMonitorUI();
           }
 
-          if (aRep && prev.aEmit !== null) {
-            const dEmit = Number(aRep.jitterBufferEmittedCount || 0) - prev.aEmit;
-            const dDelay = Number(aRep.jitterBufferDelay || 0) - prev.aDelay;
-            if (dEmit > 0 && dDelay >= 0) {
-              const rawAJb = (dDelay / dEmit) * 1000;
-              state.cinemaViewerMeasuredAudioJbMs = (state.cinemaViewerMeasuredAudioJbMs * 0.6) + (Math.min(180, rawAJb) * 0.4);
-            }
-          }
-          if (vRep && prev.vEmit !== null) {
-            const dEmit = Number(vRep.jitterBufferEmittedCount || 0) - prev.vEmit;
-            const dDelay = Number(vRep.jitterBufferDelay || 0) - prev.vDelay;
-            if (dEmit > 0 && dDelay >= 0) {
-              const rawVJb = (dDelay / dEmit) * 1000;
-              state.cinemaViewerMeasuredVideoJbMs = (state.cinemaViewerMeasuredVideoJbMs * 0.6) + (Math.min(120, rawVJb) * 0.4);
-            }
-          }
-          if (vRep && prev.vDecFrames !== null) {
-            const dFrames = Number(vRep.framesDecoded || 0) - prev.vDecFrames;
-            const dDecTime = Number(vRep.totalDecodeTime || 0) - prev.vDecTime;
-            if (dFrames > 0 && dDecTime >= 0) {
-              const rawDecMs = (dDecTime / dFrames) * 1000;
-              state.cinemaViewerMeasuredVideoDecodeMs = (state.cinemaViewerMeasuredVideoDecodeMs * 0.6) + (Math.min(75, rawDecMs) * 0.4);
-            }
-          }
         }
 
-        state.cinemaAvPrevStats = {
-          ts: nowTs,
-          totalBytes,
-          aDelay: Number(aRep?.jitterBufferDelay || 0),
-          aEmit: aRep ? Number(aRep.jitterBufferEmittedCount || 0) : null,
-          vDelay: Number(vRep?.jitterBufferDelay || 0),
-          vEmit: vRep ? Number(vRep.jitterBufferEmittedCount || 0) : null,
-          vDecTime: Number(vRep?.totalDecodeTime || 0),
-          vDecFrames: vRep ? Number(vRep.framesDecoded || 0) : null
-        };
-
-        // 2. Continuously align our deterministic GPU Frame-Delay Ring Buffer (zero flash, zero reconnect!)
-        if (state.cinemaRemoteMeta?.playing && !state.cinemaViewerSeekGated) {
-          updateCinemaViewerSyncDelay(false);
-        }
+        state.cinemaAvPrevStats = { ts: nowTs, totalBytes };
       } catch {}
     }, 2000);
   }
@@ -3333,7 +2884,7 @@
     } catch {}
   }
 
-  function captureHostCinemaStream(videoEl, allowWebAudioFallback = true, forceRecapture = false) {
+  function captureHostCinemaStream(videoEl, allowWebAudioFallback = true) {
     if (!videoEl) return null;
     const prevStream = state.cinemaLocalStream;
     const hasHealthyExisting = !!(
@@ -3341,25 +2892,19 @@
       prevStream.getVideoTracks().some((t) => t.readyState === "live") &&
       prevStream.getAudioTracks().some((t) => t.readyState === "live")
     );
-    if (!forceRecapture && hasHealthyExisting) {
+    if (hasHealthyExisting) {
       return prevStream;
     }
-    if (!forceRecapture && prevStream) {
-      stopCinemaLocalStream();
-    }
-    if (!forceRecapture) {
-      stopCinemaCanvasCapture();
-    }
+    if (prevStream) stopCinemaLocalStream();
+    stopCinemaCanvasCapture();
     const tracks = [];
     let nativeStream = null;
-    let hasNativeCaptureFn = false;
 
-    // 1. Prefer native HTMLMediaElement.captureStream() so video & audio share the exact same
-    //    browser media clock (0ms AV lip-sync skew and zero Web Audio buffer delay on host).
+    // 1. Prefer native HTMLMediaElement.captureStream() so audio and video originate from the
+    //    same media element and can use native WebRTC stream synchronization.
     try {
       const fn = videoEl.captureStream || videoEl.mozCaptureStream;
       if (typeof fn === "function") {
-        hasNativeCaptureFn = true;
         nativeStream = fn.call(videoEl);
         if (nativeStream) {
           nativeStream.getVideoTracks().forEach((track) => {
@@ -3493,14 +3038,22 @@
           }
           if (!state.cinemaMediaSourceNode) {
             state.cinemaMediaSourceNode = state.cinemaAudioCtx.createMediaElementSource(videoEl);
-            if (!state.hostSpeakerWired) {
-              state.hostBoostChain = buildPeakLoudnessChain(state.cinemaAudioCtx);
-              state.cinemaMediaSourceNode.connect(state.hostBoostChain.input);
-              state.hostSpeakerWired = true;
-              applyLoudnessChainParams(state.hostBoostChain, state.cinemaAudioCtx, state.volumePercent ?? 100, !!state.cinemaUserMuted);
-            }
           }
-          const hasLiveDestinationAudio = !forceRecapture && state.cinemaAudioDestNode?.stream
+          if (!state.hostSpeakerWired) {
+            const pct = Math.max(0, Math.min(300, Number(state.volumePercent ?? 100)));
+            if (pct === 100 && !state.cinemaUserMuted) {
+              state.cinemaMediaSourceNode.connect(state.cinemaAudioCtx.destination);
+              state.hostDirectOutputActive = true;
+            } else {
+              state.cinemaHostOutputGain = state.cinemaAudioCtx.createGain();
+              state.cinemaHostOutputGain.gain.value = state.cinemaUserMuted ? 0 : Math.min(1, pct / 100);
+              state.cinemaHostOutputGain.connect(state.cinemaAudioCtx.destination);
+              state.cinemaMediaSourceNode.connect(state.cinemaHostOutputGain);
+              state.hostOutputGainActive = true;
+            }
+            state.hostSpeakerWired = true;
+          }
+          const hasLiveDestinationAudio = state.cinemaAudioDestNode?.stream
             ?.getAudioTracks()
             .some((track) => track.readyState === "live");
           if (!hasLiveDestinationAudio) {
@@ -3528,9 +3081,6 @@
     const videoTracks = tracks.filter((track) => track.kind === "video" && track.readyState === "live");
     const audioTracks = tracks.filter((track) => track.kind === "audio" && track.readyState === "live");
     if (!videoTracks.length || !audioTracks.length) {
-      if (forceRecapture && hasHealthyExisting) {
-        return prevStream;
-      }
       state.cinemaLocalStream = null;
       return null;
     }
@@ -3593,10 +3143,6 @@
       state.cinemaPauseThrottleTimer = null;
     }
     state.cinemaSendersThrottled = false;
-    if (state.cinemaOntrackAttachTimer) {
-      clearTimeout(state.cinemaOntrackAttachTimer);
-      state.cinemaOntrackAttachTimer = null;
-    }
     if (state.cinemaSeekGateTimer) {
       clearTimeout(state.cinemaSeekGateTimer);
       state.cinemaSeekGateTimer = null;
@@ -3613,13 +3159,7 @@
     }
     Object.values(state.cinemaDisconnectTimers || {}).forEach((t) => clearTimeout(t));
     state.cinemaDisconnectTimers = {};
-    stopCinemaViewerSyncRenderer(true);
     disconnectViewerVolumeBooster();
-    if (state.cinemaRemoteAudioEl) {
-      try { state.cinemaRemoteAudioEl.pause(); state.cinemaRemoteAudioEl.srcObject = null; } catch {}
-    }
-    state.cinemaRemoteVideoStream = null;
-    state.cinemaRemoteAudioStream = null;
     state.cinemaLiveRateKbps = 0;
     stopCinemaHostBitrateGuard();
     releaseCinemaWakeLock();
@@ -3707,13 +3247,11 @@
       updatedAt: Date.now()
     };
 
-    const hostAudioOffsetMs = getHostAudioPipelineOffsetMs();
     const msg = JSON.stringify({
       type: "cinemaState",
       playing: isPlaying,
       time: cur,
       duration: dur,
-      hostAudioOffsetMs,
       ts: serverNow(),
       action: action || undefined
     });
@@ -3761,10 +3299,8 @@
     });
   }
 
-  // Zero Pre-Seek Audio Bleed + Zero Post-Seek/Resume Lip-Sync Drift!
-  // 1. Mutes viewers + disables host audio track BEFORE lv.currentTime jumps (no old PCM audio enters WebRTC).
-  // 2. After seek/resume lands, recaptures fresh locked audio+video tracks and replaces BOTH in lockstep on every peer.
-  // 3. Unmutes viewers cleanly 130ms later once in-flight old packets have completely drained.
+  // Keep the existing RTP tracks and their shared stream clock stable across seeks.
+  // Gate viewer playback and silence the host audio track until the seeked frame is ready.
   function beginHostCinemaSeekGate(targetTime = null, wantPlay = true) {
     if (!isLocalCinemaHost()) return;
     if (state.cinemaSeekGateTimer) {
@@ -3791,52 +3327,11 @@
     }
     state.cinemaLastHostAvLockAt = now;
 
-    const oldStream = state.cinemaLocalStream;
-    const oldTracks = oldStream ? oldStream.getTracks() : [];
-
-    // Re-capture fresh aligned audio + video tracks when playing so Chromium/WebAudio FIFO starts at 0ms skew!
-    let nextStream = oldStream;
-    if (!videoEl.paused && videoEl.readyState >= 2) {
-      const fresh = captureHostCinemaStream(videoEl, true, true);
-      if (fresh) nextStream = fresh;
-    }
-
-    if (nextStream) {
-      const nextVideo = nextStream.getVideoTracks().find((t) => t.readyState === "live") || null;
-      const nextAudio = nextStream.getAudioTracks().find((t) => t.readyState === "live") || null;
-      const shouldEnableAudio = !videoEl.paused && !videoEl.ended;
-      if (nextAudio) nextAudio.enabled = shouldEnableAudio;
-
-      // Replace BOTH video & audio in lockstep on every connected peer connection!
-      const peerPromises = Object.entries(state.cinemaPeers || {}).map(async ([peerId, pc]) => {
-        if (!pc || pc.connectionState === "closed" || typeof pc.getSenders !== "function") return;
-        const ops = [];
-        pc.getSenders().forEach((sender) => {
-          const kind = sender.track?.kind;
-          const rep = kind === "video" ? nextVideo : (kind === "audio" ? nextAudio : null);
-          if (rep && sender.track?.id !== rep.id && typeof sender.replaceTrack === "function") {
-            ops.push(sender.replaceTrack(rep).catch(() => {}));
-          }
-        });
-        if (ops.length) {
-          await Promise.all(ops);
-          tuneCinemaSenderBitrate(pc, !!(videoEl.paused && state.cinemaSendersThrottled), peerId);
-        }
-      });
-      await Promise.allSettled(peerPromises);
-
-      // Stop replaced old tracks safely 300ms AFTER replaceTrack so viewers NEVER see a false "ended" event
-      if (nextStream !== oldStream && oldTracks.length) {
-        const activeIds = new Set(nextStream.getTracks().map((t) => t.id));
-        setTimeout(() => {
-          oldTracks.forEach((t) => {
-            if (!activeIds.has(t.id)) {
-              try { t.stop(); } catch {}
-            }
-          });
-        }, 300);
-      }
-    }
+    const stream = state.cinemaLocalStream;
+    const shouldEnableAudio = !videoEl.paused && !videoEl.ended;
+    stream?.getAudioTracks().forEach((track) => {
+      if (track.readyState === "live") track.enabled = shouldEnableAudio;
+    });
 
     if (releaseGateAfter) {
       if (state.cinemaSeekGateTimer) clearTimeout(state.cinemaSeekGateTimer);
@@ -3858,24 +3353,32 @@
     }
 
     if (msg.phase === "start") {
-      // Immediately silence audio & flush pre-seek video ring frames so zero old frames/dialogue bleed in!
+      // Pause the unified element so queued pre-seek audio cannot leak after the seek.
       state.cinemaViewerSeekGated = true;
-      flushViewerSyncRing(false);
+      state.cinemaRemoteMeta = {
+        ...state.cinemaRemoteMeta,
+        baseTime: typeof msg.time === "number" && Number.isFinite(msg.time)
+          ? msg.time
+          : state.cinemaRemoteMeta?.baseTime || 0,
+        playing: !!msg.playing,
+        updatedAt: Date.now()
+      };
       syncCinemaAudioOutputAndBoost();
+      lv.pause();
       // Safety auto-release after 1.6s in case a packet drops
       state.cinemaViewerSeekGateTimer = setTimeout(() => {
         state.cinemaViewerSeekGateTimer = null;
         state.cinemaViewerSeekGated = false;
         syncCinemaAudioOutputAndBoost();
+        if (state.cinemaRemoteMeta?.playing && lv.paused) {
+          lv.play().catch(() => {});
+        }
       }, 1600);
       return;
     }
 
     if (msg.phase === "end") {
       state.cinemaViewerSeekGated = false;
-      const hostPc = state.cinemaHostClientId ? state.cinemaPeers[state.cinemaHostClientId] : null;
-      if (hostPc) applyCinemaReceiverSyncHints(hostPc);
-      updateCinemaViewerSyncDelay(true);
       if (typeof msg.time === "number" && Number.isFinite(msg.time)) {
         state.cinemaRemoteMeta = {
           ...state.cinemaRemoteMeta,
@@ -3888,6 +3391,8 @@
       syncCinemaAudioOutputAndBoost();
       if (msg.playing && lv.paused) {
         lv.play().catch(() => {});
+      } else if (!msg.playing) {
+        lv.pause();
       }
       syncSeekSliderUI();
     }
@@ -4002,30 +3507,15 @@
     // Always lock live WebRTC MediaStream playbackRate to 1.0 to preserve RTCP AV lip-sync
     videoEl.playbackRate = 1.0;
 
-    // On a live WebRTC MediaStream, muting while host is paused keeps the media pipeline drained
-    // instead of queuing stale audio frames that cause dialogue to lag behind video on resume.
+    // Pause the unified live-media element to drain queued pre-pause audio before resume.
     if (action === "pause" || (action === "seek" && !playing)) {
       syncCinemaAudioOutputAndBoost();
-      flushViewerSyncRing(true);
+      videoEl.pause();
       return;
     }
     if (action !== "play" && action !== "seek") return;
 
     syncCinemaAudioOutputAndBoost();
-    const hostPc = state.cinemaHostClientId ? state.cinemaPeers[state.cinemaHostClientId] : null;
-    if (hostPc && (action === "seek" || action === "play")) {
-      state.cinemaAvHighSkewStrikes = 0;
-      applyCinemaReceiverSyncHints(hostPc);
-    }
-    startCinemaViewerSyncRenderer();
-    const aEl = state.cinemaRemoteAudioEl;
-    if (aEl && aEl.srcObject && aEl.paused) {
-      aEl.play().catch(() => {
-        if (!state.cinemaBoosterActive && !state.cinemaUserMuted && state.volumePercent > 0) {
-          ensureCinemaUnmuteOverlay(true);
-        }
-      });
-    }
     if (!videoEl.paused) {
       ensureCinemaUnmuteOverlay(false);
       setCinemaLoadingOverlay(false);
@@ -4042,13 +3532,6 @@
 
   function applyInstantCinemaStateFromHost(msg) {
     if (!msg || !isLocalCinemaRemoteViewer()) return;
-    if (typeof msg.hostAudioOffsetMs === "number" && Number.isFinite(msg.hostAudioOffsetMs)) {
-      const nextOff = Math.max(0, Math.min(420, msg.hostAudioOffsetMs));
-      if (nextOff !== state.cinemaHostAudioOffsetMs) {
-        state.cinemaHostAudioOffsetMs = nextOff;
-        updateCinemaViewerSyncDelay(false);
-      }
-    }
     // Ignore stale host updates right after viewer clicked Play/Pause/Seek
     if (Date.now() - (state.cinemaLastCtrlAt || 0) < 450 && msg.isHeartbeat) return;
 
@@ -4244,7 +3727,6 @@
       sendCinemaSignal(viewerId, {
         signalType: "offer",
         streamEpoch: state.cinemaStreamEpoch,
-        hostAudioOffsetMs: getHostAudioPipelineOffsetMs(),
         sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : tunedOffer
       });
     } catch (err) {
@@ -4448,15 +3930,10 @@
       if (sig.signalType === "offer" && sig.sdp) {
         if (sig.ts && Date.now() - Number(sig.ts) > 20000) return;
         // Viewer receives movie stream offer from Host
-        if (typeof sig.hostAudioOffsetMs === "number" && Number.isFinite(sig.hostAudioOffsetMs)) {
-          state.cinemaHostAudioOffsetMs = Math.max(0, Math.min(400, sig.hostAudioOffsetMs));
-        }
         cleanupCinemaPeer(peerId);
         const pc = new RTCPeerConnection(RTC_CONFIG);
         state.cinemaPeers[peerId] = pc;
         state.cinemaRemoteStream = new MediaStream();
-        state.cinemaRemoteVideoStream = new MediaStream();
-        state.cinemaRemoteAudioStream = new MediaStream();
 
         pc.ondatachannel = (ev) => {
           if (ev.channel) bindCinemaDataChannel(peerId, ev.channel);
@@ -4475,7 +3952,10 @@
           // Guard against events firing from a superseded/closed peer connection!
           if (state.cinemaPeers[peerId] !== pc) return;
           const incomingStream = (ev.streams && ev.streams[0]) || null;
-          const incomingTracks = incomingStream ? incomingStream.getTracks() : (ev.track ? [ev.track] : []);
+          const incomingTracks = incomingStream ? incomingStream.getTracks() : [];
+          if (ev.track && !incomingTracks.some((track) => track.id === ev.track.id)) {
+            incomingTracks.push(ev.track);
+          }
           const requestTrackRecovery = () => {
             // NEVER trigger a reconnect flash from an outdated PC or while the live PC is still connected!
             if (state.cinemaPeers[peerId] !== pc) return;
@@ -4497,29 +3977,16 @@
               track.addEventListener("ended", requestTrackRecovery, { once: true });
             }
           });
-          // Collect tracks into decoupled pure-visual video stream & dedicated low-latency audio stream!
+          // Keep the receiver's MSID-grouped tracks on the single stream attached to the video element.
           if (!state.cinemaRemoteStream) state.cinemaRemoteStream = new MediaStream();
-          if (!state.cinemaRemoteVideoStream) state.cinemaRemoteVideoStream = new MediaStream();
-          if (!state.cinemaRemoteAudioStream) state.cinemaRemoteAudioStream = new MediaStream();
+          if (incomingStream) state.cinemaRemoteStream = incomingStream;
           incomingTracks.forEach((tr) => {
             if (!state.cinemaRemoteStream.getTracks().some((t) => t.id === tr.id)) {
               state.cinemaRemoteStream.addTrack(tr);
             }
-            if (tr.kind === "video" && !state.cinemaRemoteVideoStream.getTracks().some((t) => t.id === tr.id)) {
-              state.cinemaRemoteVideoStream.addTrack(tr);
-            } else if (tr.kind === "audio" && !state.cinemaRemoteAudioStream.getTracks().some((t) => t.id === tr.id)) {
-              state.cinemaRemoteAudioStream.addTrack(tr);
-            }
           });
 
-          // Apply decoupled hardware-calibrated lip-sync immediately (0ms audio, video aligned to speaker!)
-          applyCinemaReceiverSyncHints(pc);
-
           const attachSyncedRemoteStream = () => {
-            if (state.cinemaOntrackAttachTimer) {
-              clearTimeout(state.cinemaOntrackAttachTimer);
-              state.cinemaOntrackAttachTimer = null;
-            }
             if (state.cinemaPeers[peerId] !== pc) return;
             const lv = $("localVideoPlayer");
             if (!lv || !state.cinemaRemoteStream) return;
@@ -4538,15 +4005,8 @@
             if (lv.srcObject !== state.cinemaRemoteStream) {
               lv.srcObject = state.cinemaRemoteStream;
             }
-            // Ensure legacy separate <audio> element stays stopped so audio is never duplicated or desynced
-            if (state.cinemaRemoteAudioEl) {
-              state.cinemaRemoteAudioEl.muted = true;
-              try { state.cinemaRemoteAudioEl.pause(); state.cinemaRemoteAudioEl.srcObject = null; } catch {}
-            }
-
             const hideLoader = () => {
               setCinemaLoadingOverlay(false);
-              if (isLocalCinemaRemoteViewer()) startCinemaViewerSyncRenderer();
             };
             lv.addEventListener("loadeddata", hideLoader, { once: true });
             lv.addEventListener("playing", hideLoader, { once: true });
@@ -4560,19 +4020,10 @@
               lv.play().catch(() => {});
               hideLoader();
             }
-            startCinemaViewerSyncRenderer();
             updateSoundToggleControls();
           };
 
-          // Wait briefly (max 260ms) until BOTH audio & video tracks arrive so they start on the EXACT same frame!
-          const hasAudioTrack = state.cinemaRemoteStream.getAudioTracks().length > 0;
-          const hasVideoTrack = state.cinemaRemoteStream.getVideoTracks().length > 0;
-          if (hasAudioTrack && hasVideoTrack) {
-            attachSyncedRemoteStream();
-          } else {
-            if (state.cinemaOntrackAttachTimer) clearTimeout(state.cinemaOntrackAttachTimer);
-            state.cinemaOntrackAttachTimer = setTimeout(attachSyncedRemoteStream, 260);
-          }
+          attachSyncedRemoteStream();
         };
 
         pc.onconnectionstatechange = () => {
@@ -4584,7 +4035,6 @@
           if (pc.connectionState === "connected") {
             delete state.cinemaNegotiating[peerId];
             state.cinemaReceiverRecoveryAt = 0;
-            applyCinemaReceiverSyncHints(pc);
             startCinemaAvSyncMonitor(pc);
             syncCinemaAudioOutputAndBoost();
             setCinemaLoadingOverlay(false);
@@ -4728,14 +4178,8 @@
       if (!info || !info.active || !info.hostClientId) {
         if (isLocalCinemaRemoteViewer()) {
           cleanupAllCinemaPeers();
-          stopCinemaViewerSyncRenderer(true);
           disconnectViewerVolumeBooster();
-          if (state.cinemaRemoteAudioEl) {
-            try { state.cinemaRemoteAudioEl.pause(); state.cinemaRemoteAudioEl.srcObject = null; } catch {}
-          }
           state.cinemaRemoteStream = null;
-          state.cinemaRemoteVideoStream = null;
-          state.cinemaRemoteAudioStream = null;
           state.cinemaHostClientId = null;
           state.cinemaHostName = "";
           ensureCinemaUnmuteOverlay(false);
@@ -5478,7 +4922,6 @@
         }
         try { if (state.ytPlayer?.pauseVideo) state.ytPlayer.pauseVideo(); } catch {}
         try { $("localVideoPlayer")?.pause(); } catch {}
-        try { if (state.cinemaRemoteAudioEl) { state.cinemaRemoteAudioEl.pause(); state.cinemaRemoteAudioEl.muted = true; } } catch {}
         try { disconnectViewerVolumeBooster(); } catch {}
       }
     } else {
@@ -5594,11 +5037,7 @@
     try { if (state.ytPlayer && typeof state.ytPlayer.stopVideo === "function") state.ytPlayer.stopVideo(); } catch {}
     const extFrame = $("externalIframe");
     if (extFrame) extFrame.src = "about:blank";
-    stopCinemaViewerSyncRenderer(true);
     disconnectViewerVolumeBooster();
-    if (state.cinemaRemoteAudioEl) {
-      try { state.cinemaRemoteAudioEl.pause(); state.cinemaRemoteAudioEl.srcObject = null; } catch {}
-    }
     const localVid = $("localVideoPlayer");
     if (localVid) {
       localVid.pause();
@@ -6611,16 +6050,6 @@
               <button type="button" class="btn btn-primary btn-xs vol-preset-btn" data-vol-preset="300">300%</button>
             </div>
             <div id="fsVolPopHintText" class="vol-pop-hint">Only affects YOUR device (never room members). Clean peak boost up to 300%.</div>
-            <div id="fsLipSyncFineRow" class="lipsync-fine-row hidden">
-              <div class="lipsync-fine-head">
-                <span>Dialogue Sync</span>
-                <div class="lipsync-head-right">
-                  <strong id="fsLipSyncNudgeLabel">Auto</strong>
-                  <button type="button" id="fsLipSyncResetBtn" class="btn btn-ghost btn-xs lipsync-reset-btn" title="Reset to Auto Lip-Sync">Auto</button>
-                </div>
-              </div>
-              <input type="range" id="fsLipSyncNudgeSlider" class="vol-boost-slider" min="-300" max="500" step="10" value="0" aria-label="Fullscreen Dialogue lip-sync adjustment" />
-            </div>
           </div>
           <div class="fs-seek-actions-row">
             <button type="button" id="fsSeekBack10Btn" class="fs-seek-step-btn" title="Backward 10s">-10s</button>
@@ -6684,21 +6113,6 @@
           clearFsSeekAutoHideTimer();
           applyMasterVolumePercent(fsVolSlider.value, true);
         });
-      }
-      const fsLipSlider = fsSeekDock.querySelector("#fsLipSyncNudgeSlider");
-      if (fsLipSlider) {
-        fsLipSlider.addEventListener("input", () => {
-          clearFsSeekAutoHideTimer();
-          setCinemaLipSyncNudge(fsLipSlider.value, true);
-        });
-      }
-      const fsLipReset = fsSeekDock.querySelector("#fsLipSyncResetBtn");
-      if (fsLipReset) {
-        fsLipReset.onclick = (e) => {
-          e.stopPropagation();
-          setCinemaLipSyncNudge(0, true);
-          showToast("Dialogue Sync reset to Auto");
-        };
       }
       fsSeekDock.querySelectorAll(".vol-preset-btn").forEach((b) => {
         b.onclick = (e) => {
@@ -7022,11 +6436,7 @@
     const extFrame = $("externalIframe");
     if (extFrame) extFrame.src = "about:blank";
     destroyHlsInstance();
-    stopCinemaViewerSyncRenderer(true);
     disconnectViewerVolumeBooster();
-    if (state.cinemaRemoteAudioEl) {
-      try { state.cinemaRemoteAudioEl.pause(); state.cinemaRemoteAudioEl.srcObject = null; } catch {}
-    }
     const localVid = $("localVideoPlayer");
     if (localVid) {
       try {
@@ -7208,11 +6618,7 @@
     const extFrame = $("externalIframe");
     if (extFrame) extFrame.src = "about:blank";
     if (media.source !== "local" || media.objectUrl) {
-      stopCinemaViewerSyncRenderer(true);
       disconnectViewerVolumeBooster();
-      if (state.cinemaRemoteAudioEl) {
-        try { state.cinemaRemoteAudioEl.pause(); state.cinemaRemoteAudioEl.srcObject = null; } catch {}
-      }
     }
     const localVid = $("localVideoPlayer");
     if (localVid) localVid.pause();
@@ -9009,6 +8415,16 @@
 
   // ---------- Single Mute/Unmute Voice Mic Button (Synced with Fullscreen + WebRTC) ----------
   async function toggleMic(forceState) {
+    if (state.micToggleInFlight) return;
+    state.micToggleInFlight = true;
+    try {
+      await toggleMicInternal(forceState);
+    } finally {
+      state.micToggleInFlight = false;
+    }
+  }
+
+  async function toggleMicInternal(forceState) {
     unlockRemoteAudioPlayback();
     const target = typeof forceState === "boolean" ? forceState : !state.micActive;
     const btn = $("micToggleBtn");
@@ -9018,6 +8434,18 @@
 
     if (target) {
       try {
+        if (state.localStream && !state.localStream.getAudioTracks().some((track) => track.readyState === "live")) {
+          state.localStream.getTracks().forEach((track) => track.stop());
+          state.localStream = null;
+          if (state.rawMicStream) {
+            state.rawMicStream.getTracks().forEach((track) => track.stop());
+            state.rawMicStream = null;
+          }
+          if (state.voiceAudioCtx) {
+            state.voiceAudioCtx.close().catch(() => {});
+            state.voiceAudioCtx = null;
+          }
+        }
         if (!state.localStream) {
           let rawStream;
           try {
@@ -9035,10 +8463,12 @@
           state.rawMicStream = rawStream;
 
           // Reliable WebRTC Audio Pipeline with Noise Suppression & Echo Cancellation
+          let voiceCtx = null;
           try {
             const AudioCtx = window.AudioContext || window.webkitAudioContext;
             if (AudioCtx && !isAppleDevice()) {
               const ctx = new AudioCtx();
+              voiceCtx = ctx;
               if (ctx.state === "suspended") await ctx.resume().catch(() => {});
               const source = ctx.createMediaStreamSource(rawStream);
               const highpass = ctx.createBiquadFilter();
@@ -9075,6 +8505,7 @@
                 state.voiceAudioCtx = ctx;
                 state.localStream = dest.stream;
               } else {
+                ctx.close().catch(() => {});
                 state.localStream = rawStream;
               }
             } else {
@@ -9082,6 +8513,7 @@
               state.localStream = rawStream;
             }
           } catch {
+            if (voiceCtx) voiceCtx.close().catch(() => {});
             state.localStream = rawStream;
           }
         }
@@ -10693,18 +10125,6 @@
         applyMasterVolumePercent(e.target.value, true);
       });
     }
-    if ($("lipSyncNudgeSlider")) {
-      $("lipSyncNudgeSlider").addEventListener("input", (e) => {
-        setCinemaLipSyncNudge(e.target.value, true);
-      });
-    }
-    if ($("lipSyncResetBtn")) {
-      $("lipSyncResetBtn").onclick = (e) => {
-        e.stopPropagation();
-        setCinemaLipSyncNudge(0, true);
-        showToast("Dialogue Sync reset to Auto");
-      };
-    }
     document.addEventListener("click", (e) => {
       const vPop = $("volumeBoosterPopover");
       if (vPop && !vPop.classList.contains("hidden") && !vPop.contains(e.target) && !$("commonVolumeBtn")?.contains(e.target)) {
@@ -10956,8 +10376,6 @@
           pushHostStateOverDataChannel();
         }
         if (isLocalCinemaRemoteViewer()) {
-          flushViewerSyncRing(false);
-          startCinemaViewerSyncRenderer();
         }
         if (state.currentMedia.playing && localVid.paused) {
           localVid.play().catch(() => {
@@ -10995,24 +10413,6 @@
         if (e) e.stopPropagation();
         if (!state.currentMedia) {
           if (state.isFullscreen) toggleFsSeekDock();
-          return;
-        }
-        const viewerAudioEl = state.cinemaRemoteAudioEl;
-        if (
-          isLocalCinemaRemoteViewer() &&
-          !state.cinemaBoosterActive &&
-          viewerAudioEl &&
-          (viewerAudioEl.muted || viewerAudioEl.paused) &&
-          state.cinemaRemoteMeta?.playing &&
-          !state.cinemaUserMuted &&
-          state.volumePercent > 0
-        ) {
-          syncCinemaAudioOutputAndBoost();
-          viewerAudioEl.play().catch(() => {});
-          ensureCinemaUnmuteOverlay(false);
-          updateSoundToggleControls();
-          showToast("🔊 Movie audio unmuted");
-          if (state.isFullscreen) showFsSeekDock(2200);
           return;
         }
         const nowTap = Date.now();
@@ -11146,7 +10546,6 @@
       } else if (isLocalCinemaRemoteViewer()) {
         isPlayingNow = !!(state.cinemaRemoteMeta && state.cinemaRemoteMeta.playing);
         const hostPc = state.cinemaHostClientId ? state.cinemaPeers[state.cinemaHostClientId] : null;
-        if (hostPc) applyCinemaReceiverSyncHints(hostPc);
         flushViewerCinemaAvPipeline(true);
         requestHostCinemaAvRefresh("manual");
         if (state.cinemaHostClientId) {

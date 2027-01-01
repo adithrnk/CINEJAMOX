@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.27";
+  const APP_BUILD_VERSION = "4.5.28";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.27 is Live! Master-Level Cinema A/V Spot-Capture & Frame-Locked Lip-Sync Engine across Chrome, Brave, Safari, iOS & Android.", time: "v4.5.27", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.28 is Live! Restored native WebRTC RTCP A/V lip-sync, eliminated viewer stream pause desync, and fixed 300% Volume Booster audio alignment across all browsers.", time: "v4.5.28", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -1060,8 +1060,13 @@
 
   }
 
-  // Clean, Stable Linear Gain + Transparent Peak Limiter (Zero Volume Pumping, Zero Extra Latency)
-  function buildPeakLoudnessChain(ctx) {
+  // Clean, Stable Linear Gain + Lip-Sync DelayNode + Transparent Peak Limiter
+  function buildPeakLoudnessChain(ctx, initialDelaySec = 0) {
+    const delayNode = typeof ctx.createDelay === "function" ? ctx.createDelay(0.5) : null;
+    if (delayNode) {
+      delayNode.delayTime.value = Math.max(0, Math.min(0.4, Number(initialDelaySec) || 0));
+    }
+
     const preGain = ctx.createGain();
     preGain.gain.value = 1.0;
 
@@ -1073,10 +1078,17 @@
     limiter.attack.value = 0.001;
     limiter.release.value = 0.05;
 
+    if (delayNode) {
+      delayNode.connect(preGain);
+      preGain.connect(limiter);
+      limiter.connect(ctx.destination);
+      return { input: delayNode, delayNode, preGain, limiter };
+    }
+
     preGain.connect(limiter);
     limiter.connect(ctx.destination);
 
-    return { input: preGain, preGain, limiter };
+    return { input: preGain, delayNode: null, preGain, limiter };
   }
 
   function applyLoudnessChainParams(chain, ctx, pct, muted) {
@@ -1119,7 +1131,8 @@
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
 
       if (!state.viewerBoostChain) {
-        state.viewerBoostChain = buildPeakLoudnessChain(ctx);
+        // Match typical WebRTC hardware video decode + render latency (~65ms) so >100% boosted audio stays lip-synced
+        state.viewerBoostChain = buildPeakLoudnessChain(ctx, 0.065);
       }
 
       if (!state.viewerBoostSource || state.viewerBoostTrackId !== trackId) {
@@ -1147,17 +1160,10 @@
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
 
       if (!state.hostBoostChain) state.hostBoostChain = buildPeakLoudnessChain(ctx);
-      const capturedTrack = isLocalCinemaHost() && !state.cinemaHostUsingCanvas
-        ? state.cinemaLocalStream?.getAudioTracks().find((track) => track.readyState === "live")
-        : null;
-      if (capturedTrack) {
-        if (state.hostBoostTrackId !== capturedTrack.id) {
-          try { state.hostBoostSource?.disconnect(); } catch {}
-          state.hostBoostSource = ctx.createMediaStreamSource(new MediaStream([capturedTrack]));
-          state.hostBoostSource.connect(state.hostBoostChain.input);
-          state.hostBoostTrackId = capturedTrack.id;
-        }
-        return true;
+      // NOTE: Do NOT mute lv and tap captureStream() on Host — in Chromium/Brave, muting <video>
+      // silences the captured MediaStream sent to all viewers! Route via MediaElementSource only when needed.
+      if (isLocalCinemaHost() && !state.cinemaHostUsingCanvas && !state.cinemaMediaSourceNode) {
+        return false;
       }
 
       if (!state.cinemaMediaSourceNode) {
@@ -2621,15 +2627,14 @@
       if (opusMatch) {
         const pt = opusMatch[1];
         const fmtpRegex = new RegExp(`a=fmtp:${pt} ([^\\r\\n]+)`, "i");
-        // 10ms low-latency Opus frames + in-band FEC: cuts dialogue packetization delay in half
+        // Standard 20ms Opus frames + in-band FEC: prevents 4G/iOS jitter underruns & preserves RTCP A/V lip-sync
         const desiredParams = [
           ["stereo", "1"],
           ["sprop-stereo", "1"],
           ["maxaveragebitrate", String(profile.maxAudioBitrate)],
           ["useinbandfec", "1"],
           ["usedtx", "0"],
-          ["minptime", "10"],
-          ["maxptime", "20"]
+          ["minptime", "20"]
         ];
         if (fmtpRegex.test(out)) {
           out = out.replace(fmtpRegex, (_full, existing) => {
@@ -2650,7 +2655,7 @@
           out = out.replace(rtpmapLine, `${rtpmapLine}\r\na=fmtp:${pt} ${extra}`);
         }
         out = out.replace(/^a=ptime:\d+\r?\n/gim, "");
-        out = out.replace(/(^m=audio[^\r\n]*\r?\n)/im, "$1a=ptime:10\r\n");
+        out = out.replace(/(^m=audio[^\r\n]*\r?\n)/im, "$1a=ptime:20\r\n");
       }
       // Hard RFC SDP bandwidth cap whenever Ultra Data Saver is active on Host OR Viewer!
       if (profile.isUltraSaver && profile.videoSdpKbps > 0) {
@@ -2744,18 +2749,30 @@
         if (!$("settingsModal")?.classList.contains("hidden")) {
           updateUltraSaverMonitorUI();
         }
-        const audioEmitted = Number(audioStats?.jitterBufferEmittedCount || 0);
-        const videoEmitted = Number(videoStats?.jitterBufferEmittedCount || 0);
-        const audioDeltaEmitted = audioEmitted - prev.audioEmitted;
-        const videoDeltaEmitted = videoEmitted - prev.videoEmitted;
-        if (audioDeltaEmitted > 0 && videoDeltaEmitted > 0) {
-          const audioDelayMs = ((Number(audioStats.jitterBufferDelay || 0) - prev.audioDelay) / audioDeltaEmitted) * 1000;
-          const videoDelayMs = ((Number(videoStats.jitterBufferDelay || 0) - prev.videoDelay) / videoDeltaEmitted) * 1000;
-          if (Number.isFinite(audioDelayMs) && Number.isFinite(videoDelayMs)) {
-            const measuredOffset = Math.max(-160, Math.min(160, audioDelayMs - videoDelayMs));
-            const alpha = fastConverge ? 0.65 : 0.45;
-            state.cinemaReceiverAvOffsetMs = (state.cinemaReceiverAvOffsetMs * (1 - alpha)) + (measuredOffset * alpha);
+        // Only compute video pipeline latency when >100% WebAudio booster DelayNode is active
+        if (state.cinemaBoosterActive && state.viewerBoostChain?.delayNode && state.viewerBoostAudioCtx) {
+          const videoEmitted = Number(videoStats?.jitterBufferEmittedCount || 0);
+          const videoDecoded = Number(videoStats?.framesDecoded || 0);
+          const dVideo = videoEmitted - prev.videoEmitted;
+          const dDecoded = videoDecoded - (prev.videoDecoded || 0);
+          let videoJitterMs = 45;
+          let videoDecodeMs = 20;
+          if (dVideo > 0) {
+            const jMs = ((Number(videoStats.jitterBufferDelay || 0) - prev.videoDelay) / dVideo) * 1000;
+            if (Number.isFinite(jMs) && jMs >= 0) videoJitterMs = jMs;
           }
+          if (dDecoded > 0) {
+            const decMs = ((Number(videoStats.totalDecodeTime || 0) - (prev.videoDecodeTime || 0)) / dDecoded) * 1000;
+            if (Number.isFinite(decMs) && decMs >= 0) videoDecodeMs = decMs;
+          }
+          const targetDelaySec = Math.max(0.02, Math.min(0.28, (videoJitterMs + videoDecodeMs) / 1000));
+          try {
+            state.viewerBoostChain.delayNode.delayTime.setTargetAtTime(
+              targetDelaySec,
+              state.viewerBoostAudioCtx.currentTime,
+              0.08
+            );
+          } catch {}
         }
       }
 
@@ -2765,9 +2782,10 @@
         audioDelay: Number(audioStats?.jitterBufferDelay || 0),
         audioEmitted: Number(audioStats?.jitterBufferEmittedCount || 0),
         videoDelay: Number(videoStats?.jitterBufferDelay || 0),
-        videoEmitted: Number(videoStats?.jitterBufferEmittedCount || 0)
+        videoEmitted: Number(videoStats?.jitterBufferEmittedCount || 0),
+        videoDecodeTime: Number(videoStats?.totalDecodeTime || 0),
+        videoDecoded: Number(videoStats?.framesDecoded || 0)
       };
-      applyCinemaReceiverSyncHints(pc, state.cinemaReceiverAvOffsetMs);
 
       const lv = $("localVideoPlayer");
       if (lv && lv.playbackRate !== 1.0) lv.playbackRate = 1.0;
@@ -2794,7 +2812,7 @@
     if (!pc || typeof pc.getStats !== "function") return;
     triggerViewerAvSpotCalibration(pc);
 
-    // Continuous 400ms real-time micro-drift correction loop
+    // Lightweight 1500ms stats telemetry loop (native RTCP handles A/V lip-sync automatically)
     state.cinemaAvSyncTimer = setInterval(() => {
       if (!isLocalCinemaRemoteViewer() || pc.connectionState !== "connected") {
         if (!isLocalCinemaRemoteViewer() || pc.connectionState === "closed" || pc.connectionState === "failed") {
@@ -2803,23 +2821,18 @@
         return;
       }
       sampleAndCorrectCinemaAvSync(pc, false);
-    }, 400);
+    }, 1500);
   }
 
-  function applyCinemaReceiverSyncHints(pc, measuredAvOffsetMs = 0) {
+  function applyCinemaReceiverSyncHints(pc) {
     if (!pc || typeof pc.getReceivers !== "function") return;
-    // Clamp tightly (±160ms) with 10ms deadzone so audio & video stay locked without jitter oscillation
-    const offsetMs = Math.max(-160, Math.min(160, Number(measuredAvOffsetMs) || 0));
+    // CRITICAL: NEVER force playoutDelayHint=0 or jitterBufferTarget=0!
+    // Leaving both as null lets the browser's native C++ RTCP RtpStreamsSynchronizer align
+    // audio and video decode/render clocks automatically across Chrome, Brave, Safari, iOS & Android.
     pc.getReceivers().forEach((receiver) => {
-      const kind = receiver.track?.kind;
-      if (!kind) return;
-      const shouldDelayThisTrack =
-        (kind === "video" && offsetMs > 10) ||
-        (kind === "audio" && offsetMs < -10);
-      const targetMs = shouldDelayThisTrack ? Math.min(160, Math.abs(offsetMs)) : 0;
       try {
-        if ("playoutDelayHint" in receiver) receiver.playoutDelayHint = targetMs / 1000;
-        if ("jitterBufferTarget" in receiver) receiver.jitterBufferTarget = targetMs;
+        if ("playoutDelayHint" in receiver) receiver.playoutDelayHint = null;
+        if ("jitterBufferTarget" in receiver) receiver.jitterBufferTarget = null;
       } catch {}
     });
   }
@@ -3569,18 +3582,16 @@
         playing: !!msg.playing,
         updatedAt: Date.now()
       };
+      // NEVER call lv.pause() on a live WebRTC MediaStream — muting keeps RTP buffers drained & lip-synced!
       syncCinemaAudioOutputAndBoost();
-      lv.pause();
-      // Tight 1200ms safety release prevents a missed gate-end packet from stalling playback
+      if (lv.paused && lv.srcObject) lv.play().catch(() => {});
+      // Tight 900ms safety release prevents a missed gate-end packet from keeping audio muted
       state.cinemaViewerSeekGateTimer = setTimeout(() => {
         state.cinemaViewerSeekGateTimer = null;
         state.cinemaViewerSeekGated = false;
-        if (hostPc) triggerViewerAvSpotCalibration(hostPc);
         syncCinemaAudioOutputAndBoost();
-        if (state.cinemaRemoteMeta?.playing && lv.paused) {
-          lv.play().catch(() => {});
-        }
-      }, 1200);
+        if (lv.paused && lv.srcObject) lv.play().catch(() => {});
+      }, 900);
       return;
     }
 
@@ -3599,11 +3610,9 @@
       }
       lv.playbackRate = 1.0;
       syncCinemaAudioOutputAndBoost();
-      if (msg.playing) {
-        if (hostPc) triggerViewerAvSpotCalibration(hostPc);
-        if (lv.paused) lv.play().catch(() => {});
-      } else {
-        lv.pause();
+      // Keep live WebRTC stream element continuously playing so audio & video never drift apart
+      if (lv.paused && lv.srcObject) {
+        lv.play().catch(() => {});
       }
       syncSeekSliderUI();
     }
@@ -3715,22 +3724,18 @@
     const videoEl = $("localVideoPlayer");
     if (!videoEl) return;
 
-    // Always lock live WebRTC MediaStream playbackRate to 1.0 to preserve RTCP AV lip-sync
+    // Always lock live WebRTC MediaStream playbackRate to 1.0 and NEVER call videoEl.pause()
+    // on a live MediaStream (pausing causes WebRTC RTP jitter buffers to desync on resume!).
     videoEl.playbackRate = 1.0;
-    if (state.cinemaViewerSeekGated) {
-      videoEl.pause();
-      return;
-    }
+    syncCinemaAudioOutputAndBoost();
 
-    // Pause the unified live-media element to drain queued pre-pause audio before resume.
     if (action === "pause" || (action === "seek" && !playing)) {
-      syncCinemaAudioOutputAndBoost();
-      videoEl.pause();
+      // Keep live <video> element running silently so it displays host's exact paused frame & never builds buffer lag
+      if (videoEl.paused && videoEl.srcObject) videoEl.play().catch(() => {});
       return;
     }
     if (action !== "play" && action !== "seek") return;
 
-    syncCinemaAudioOutputAndBoost();
     if (!videoEl.paused) {
       ensureCinemaUnmuteOverlay(false);
       setCinemaLoadingOverlay(false);

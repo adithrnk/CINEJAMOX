@@ -1,21 +1,20 @@
 /* =========================================================
-   CINEJAMOX — Low-Data Smart Cache Service Worker (v4.5.26)
-   - Versioned App Assets (?v=4.5.26): Cache-First (0 KB re-download on repeat opens;
-     instant refresh whenever index.html references a new ?v= build!)
-   - HTML Navigation (index.html / ./): Network-First with HTTP ETag validation (no-cache -> 304)
-     so new deploys & update popups always appear immediately without re-downloading unchanged bytes.
-   - All 145 Stickers: Persistent Cache-First (cinejamox-stickers-v1), loaded strictly on-demand.
+   CINEJAMOX — Low-Data Smart Cache Service Worker (v4.5.28)
+   - App Logic (app.js, styles.css, config.js): ETag-validated Network-First (304 = ~0 KB
+     when unchanged, INSTANT delivery of new fixes even if index.html ?v= is unchanged!)
+   - HTML Navigation (index.html / ./): ETag-validated Network-First with cache fallback.
+   - All 145 Stickers & Static Icons: Persistent Cache-First (cinejamox-stickers-v1), 0 KB repeat.
    - Media / Byte-Range Requests: Bypassed directly to browser for native seeking & streaming.
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.5.26";
+const CACHE_NAME = "cinejamox-cache-v4.5.28";
 const STICKER_CACHE_NAME = "cinejamox-stickers-v1";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=4.5.26",
-  "./app.js?v=4.5.26",
-  "./config.js?v=4.5.26",
+  "./styles.css?v=4.5.28",
+  "./app.js?v=4.5.28",
+  "./config.js?v=4.5.28",
   "./manifest.json"
 ];
 
@@ -109,10 +108,31 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. Versioned static assets (?v=...) & SVG/PNG/Manifest: Cache-First (0 KB on repeat opens!)
-  const isVersionedAsset = url.searchParams.has("v") && /\.(css|js)$/i.test(url.pathname);
+  // 2. App Code & Styles (.js / .css): ETag-validated Network-First (2.2s timeout) with Cache Fallback.
+  //    Guarantees every new app.js fix loads immediately even if index.html query string (?v=) is unchanged!
+  if (/\.(css|js)$/i.test(url.pathname)) {
+    const cleanKey = url.origin + url.pathname;
+    event.respondWith(
+      fetchWithTimeout(new Request(req.url, { cache: "no-cache" }), 2200)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === "basic") {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(cleanKey, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() =>
+          caches.open(CACHE_NAME).then((cache) =>
+            cache.match(cleanKey).then((exact) => exact || cache.match(req.url))
+          )
+        )
+    );
+    return;
+  }
+
+  // 3. Static Graphics & Manifest: Cache-First (0 KB on repeat opens)
   const isStaticGraphic = /\.(svg|png|ico)$/i.test(url.pathname) || /manifest\.json$/i.test(url.pathname);
-  if (isVersionedAsset || isStaticGraphic) {
+  if (isStaticGraphic) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         cache.match(req.url).then((cached) => {
@@ -129,7 +149,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3. OTT Releases JSON: ETag-validated Network-First (1.8s timeout) with cache fallback
+  // 4. OTT Releases JSON: ETag-validated Network-First (1.8s timeout) with cache fallback
   if (/ott-releases\.json$/i.test(url.pathname)) {
     const cleanKey = url.origin + url.pathname;
     event.respondWith(
@@ -146,8 +166,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 4. HTML Navigation (index.html / ./): ETag Network-First (304 Not Modified = ~0 KB when unchanged,
-  //    instant update delivery the moment a new version is deployed!)
+  // 5. HTML Navigation (index.html / ./): ETag Network-First (304 Not Modified = ~0 KB when unchanged)
   const isHtmlNav = req.mode === "navigate" || /\.html$/i.test(url.pathname) || url.pathname.endsWith("/");
   if (isHtmlNav) {
     const cacheKey = url.origin + url.pathname;
@@ -169,7 +188,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 5. Default: Cache-First with network fallback
+  // 6. Default: Cache-First with network fallback
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
       cache.match(req).then((cached) => {

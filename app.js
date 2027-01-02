@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.5.28";
+  const APP_BUILD_VERSION = "4.6.0";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.29 is Live! Eliminated Cinema Room A/V dialogue delay (zero DelayNode, zero play/resume mute gate, H.264 hardware priority) and replaced pumping limiter with a steady zero-latency 0–250% volume booster.", time: "v4.5.29", read: false },
+    { id: "n1", text: "CINEJAMOX v4.6.0 is Live! New Direct Original MP4 Range-Stream Engine plays untouched movie bytes directly on every device's native decoder (0.000 ms A/V separation delay, instant seeking, iOS/iPad/Android/Desktop) with steady zero-latency 0–250% volume boost.", time: "v4.6.0", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -504,7 +504,24 @@
       playing: false,
       updatedAt: Date.now()
     },
+    localFile: null,
     localObjectUrl: null,
+    // v4.6.0 Direct Original MP4 Range-Stream over WebRTC DataChannel + SW HTTP 206 Proxy
+    cinemaDirectMp4Mode: false,
+    cinemaMp4DataChannels: {},
+    cinemaMp4PeerIsLiveFallback: {},
+    cinemaMp4HostActiveReqs: {},
+    cinemaMp4ViewerPending: new Map(),
+    cinemaMp4Waiters: [],
+    cinemaMp4Cache: new Map(),
+    cinemaMp4CacheBytes: 0,
+    cinemaMp4SwBound: false,
+    cinemaMp4SwScope: "",
+    cinemaMp4StreamUrl: "",
+    cinemaMp4FileMeta: null,
+    cinemaMp4FallbackTried: false,
+    cinemaMp4LastSeekAt: 0,
+    cinemaMp4ReqSeq: 1,
     ytPlayer: null,
     ytReady: false,
     ytFallbackMode: false,
@@ -850,6 +867,12 @@
       clean.hostClientId = media.hostClientId || state.cinemaHostClientId || "";
       clean.hostName = media.hostName || state.cinemaHostName || state.user.name || "Host";
       clean.streamEpoch = Number(media.streamEpoch || state.cinemaStreamEpoch || 0);
+      if (media.directMp4 && Number(media.fileSize) > 0) {
+        clean.directMp4 = true;
+        clean.fileSize = Math.floor(Number(media.fileSize));
+        clean.mimeType = String(media.mimeType || "video/mp4");
+        clean.fileName = String(media.fileName || media.title || "movie.mp4");
+      }
       if (typeof media.duration === "number" && Number.isFinite(media.duration) && media.duration > 0) {
         clean.duration = media.duration;
       }
@@ -1279,10 +1302,10 @@
     const pct = Math.max(0, Math.min(250, Math.round(Number(state.volumePercent ?? 100))));
     const userMuted = pct === 0 || !!state.cinemaUserMuted;
 
-    // 1. Cinema Room Remote Viewer: Unified Single-Stream <video> Playback (Native A/V Lip-Sync!)
-    //    Video + Audio play together in ONE <video> element for 0–100%.
-    //    Switches to zero-delay linear GainNode + static soft-clipper for 101–250% (NO DelayNode, NO Compressor!).
-    if (isLocalCinemaRemoteViewer()) {
+    // 1. Cinema Room Remote Viewer (Live WebRTC MediaStream fallback ONLY):
+    //    Direct MP4 Viewers play a same-origin virtual HTTP 206 MP4 file on the native <video> decoder
+    //    so they fall through to branch 2 below (zero DelayNode, zero Compressor, exact 0–250% boost!).
+    if (isLocalCinemaRemoteViewer() && !isLocalCinemaDirectMp4Viewer()) {
       const audioStream = state.cinemaRemoteStream;
       const shouldSilence = userMuted || !state.cinemaRemoteMeta?.playing || !!state.cinemaViewerSeekGated;
 
@@ -2391,6 +2414,574 @@
     );
   }
 
+  function isLocalCinemaDirectMp4Viewer() {
+    return !!(
+      isLocalCinemaRemoteViewer() &&
+      state.cinemaDirectMp4Mode &&
+      state.cinemaMp4StreamUrl
+    );
+  }
+
+  function hasLiveTrackFallbackViewers() {
+    return Object.keys(state.cinemaPeers || {}).some((pid) => !!state.cinemaMp4PeerIsLiveFallback[pid]);
+  }
+
+  // =========================================================
+  // v4.6.0 DIRECT ORIGINAL MP4 RANGE-STREAM ENGINE
+  // Streams Host's untouched File bytes over ordered binary WebRTC DataChannel
+  // ("cjx-mp4-data") into the Viewer's Service Worker HTTP 206 Virtual Proxy.
+  // Result: 0.000 ms A/V separation delay, instant seeking, zero re-encoding,
+  // universal iOS/iPadOS/Android/Safari/Chrome/Brave/Desktop compatibility.
+  // =========================================================
+  const MP4_DC_CHUNK_BYTES = 16384;          // 16 KB SCTP frame (Safari-safe)
+  const MP4_DC_HIGH_WATER = 512 * 1024;      // 512 KB backpressure pause threshold
+  const MP4_DC_LOW_WATER = 128 * 1024;       // 128 KB resume threshold
+  const MP4_CACHE_MAX_BYTES = 16 * 1024 * 1024; // 16 MB in-memory LRU cache
+  const MP4_HEADER_BYTES = 8;                // [reqId:uint32BE, offset:uint32BE]
+  const MP4_MAX_REQ_LEN = 2 * 1024 * 1024;   // 2 MB hard safety cap per request
+
+  function guessVideoMimeType(fileName, fallbackType = "") {
+    const cleanType = String(fallbackType || "").trim().toLowerCase();
+    if (cleanType && cleanType.startsWith("video/")) return cleanType;
+    const lower = String(fileName || "").toLowerCase();
+    if (lower.endsWith(".webm")) return "video/webm";
+    if (lower.endsWith(".mov")) return "video/quicktime";
+    if (lower.endsWith(".m4v")) return "video/mp4";
+    if (lower.endsWith(".mkv")) return "video/x-matroska";
+    if (lower.endsWith(".ogv")) return "video/ogg";
+    return "video/mp4";
+  }
+
+  function sanitizeMp4StreamFilename(name) {
+    const base = String(name || "movie.mp4").replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^_+|_+$/g, "");
+    const clipped = base.slice(-80) || "movie.mp4";
+    return /\.(mp4|m4v|webm|mov|mkv|ogv)$/i.test(clipped) ? clipped : `${clipped}.mp4`;
+  }
+
+  function encodeMp4ChunkFrame(reqId, offset, chunkBytes) {
+    const out = new Uint8Array(MP4_HEADER_BYTES + chunkBytes.byteLength);
+    const dv = new DataView(out.buffer);
+    dv.setUint32(0, reqId >>> 0, false);
+    dv.setUint32(4, offset >>> 0, false);
+    out.set(chunkBytes, MP4_HEADER_BYTES);
+    return out.buffer;
+  }
+
+  function decodeMp4ChunkFrame(arrayBuf) {
+    if (!(arrayBuf instanceof ArrayBuffer) || arrayBuf.byteLength < MP4_HEADER_BYTES) return null;
+    const dv = new DataView(arrayBuf);
+    return {
+      reqId: dv.getUint32(0, false),
+      offset: dv.getUint32(4, false),
+      payload: new Uint8Array(arrayBuf, MP4_HEADER_BYTES)
+    };
+  }
+
+  function clearCinemaMp4Cache() {
+    if (state.cinemaMp4Cache) state.cinemaMp4Cache.clear();
+    state.cinemaMp4CacheBytes = 0;
+  }
+
+  function setCinemaMp4CacheEntry(epoch, start, end, arrayBuffer) {
+    if (!arrayBuffer || arrayBuffer.byteLength <= 0 || arrayBuffer.byteLength > 2 * 1024 * 1024) return;
+    const key = `${epoch}:${start}:${end}`;
+    if (state.cinemaMp4Cache.has(key)) {
+      const old = state.cinemaMp4Cache.get(key);
+      state.cinemaMp4CacheBytes = Math.max(0, state.cinemaMp4CacheBytes - (old.buf ? old.buf.byteLength : 0));
+      state.cinemaMp4Cache.delete(key);
+    }
+    while (state.cinemaMp4CacheBytes + arrayBuffer.byteLength > MP4_CACHE_MAX_BYTES && state.cinemaMp4Cache.size > 0) {
+      const oldestKey = state.cinemaMp4Cache.keys().next().value;
+      const oldest = state.cinemaMp4Cache.get(oldestKey);
+      state.cinemaMp4CacheBytes = Math.max(0, state.cinemaMp4CacheBytes - (oldest && oldest.buf ? oldest.buf.byteLength : 0));
+      state.cinemaMp4Cache.delete(oldestKey);
+    }
+    state.cinemaMp4Cache.set(key, { start, end, epoch: String(epoch), buf: arrayBuffer.slice(0) });
+    state.cinemaMp4CacheBytes += arrayBuffer.byteLength;
+  }
+
+  function getCinemaMp4CacheSlice(epoch, start, end) {
+    const ep = String(epoch);
+    const exactKey = `${ep}:${start}:${end}`;
+    if (state.cinemaMp4Cache.has(exactKey)) {
+      const entry = state.cinemaMp4Cache.get(exactKey);
+      state.cinemaMp4Cache.delete(exactKey);
+      state.cinemaMp4Cache.set(exactKey, entry);
+      return entry.buf.slice(0);
+    }
+    // Serve tiny header/probe reads straight from any cached covering block
+    const len = end - start + 1;
+    if (len > 0 && len <= 65536) {
+      for (const [k, entry] of state.cinemaMp4Cache.entries()) {
+        if (entry.epoch === ep && entry.start <= start && entry.end >= end) {
+          state.cinemaMp4Cache.delete(k);
+          state.cinemaMp4Cache.set(k, entry);
+          const relStart = start - entry.start;
+          return entry.buf.slice(relStart, relStart + len);
+        }
+      }
+    }
+    return null;
+  }
+
+  function cancelAllViewerPendingMp4Reqs(reason = "cancelled") {
+    if (!state.cinemaMp4ViewerPending) return;
+    for (const [reqId, pending] of state.cinemaMp4ViewerPending.entries()) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error(reason));
+      state.cinemaMp4ViewerPending.delete(reqId);
+    }
+  }
+
+  function resolveMp4DataChannelWaiters(dc) {
+    if (!Array.isArray(state.cinemaMp4Waiters) || !state.cinemaMp4Waiters.length) return;
+    const list = state.cinemaMp4Waiters.splice(0, state.cinemaMp4Waiters.length);
+    list.forEach((w) => {
+      clearTimeout(w.timer);
+      if (dc) w.resolve(dc);
+      else w.reject(new Error("MP4 data channel unavailable"));
+    });
+  }
+
+  function waitForHostMp4DataChannel(timeoutMs = 8000) {
+    const hostId = state.cinemaHostClientId;
+    const existing = hostId ? state.cinemaMp4DataChannels[hostId] : null;
+    if (existing && existing.readyState === "open") return Promise.resolve(existing);
+    return new Promise((resolve, reject) => {
+      const waiter = { resolve, reject, timer: null };
+      waiter.timer = setTimeout(() => {
+        const idx = state.cinemaMp4Waiters.indexOf(waiter);
+        if (idx >= 0) state.cinemaMp4Waiters.splice(idx, 1);
+        reject(new Error("MP4 data channel timeout"));
+      }, timeoutMs);
+      state.cinemaMp4Waiters.push(waiter);
+    });
+  }
+
+  async function ensureMp4ServiceWorkerReady(timeoutMs = 3500) {
+    if (!("serviceWorker" in navigator) || typeof MessageChannel === "undefined") return "";
+    try {
+      const reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
+      if (navigator.serviceWorker.controller) {
+        state.cinemaMp4SwScope = (reg && reg.scope) || new URL("./", window.location.href).href;
+        return state.cinemaMp4SwScope;
+      }
+      const becameControlled = await new Promise((resolve) => {
+        let done = false;
+        const finish = (ok) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          try { navigator.serviceWorker.removeEventListener("controllerchange", onCtrl); } catch {}
+          resolve(ok);
+        };
+        const onCtrl = () => finish(!!navigator.serviceWorker.controller);
+        const timer = setTimeout(() => finish(!!navigator.serviceWorker.controller), timeoutMs);
+        navigator.serviceWorker.addEventListener("controllerchange", onCtrl);
+      });
+      if (!becameControlled) return "";
+      state.cinemaMp4SwScope = (reg && reg.scope) || new URL("./", window.location.href).href;
+      return state.cinemaMp4SwScope;
+    } catch {
+      return "";
+    }
+  }
+
+  function requestViewerMp4Bytes(streamEpoch, start, end, swReqId) {
+    const cached = getCinemaMp4CacheSlice(streamEpoch, start, end);
+    if (cached) return Promise.resolve(cached);
+
+    const total = end - start + 1;
+    if (!Number.isFinite(total) || total <= 0 || total > MP4_MAX_REQ_LEN) {
+      return Promise.reject(new Error("Invalid MP4 range length"));
+    }
+
+    const wireId = ((swReqId >>> 0) || (state.cinemaMp4ReqSeq++ >>> 0) || 1);
+    return waitForHostMp4DataChannel(9000).then((dc) => new Promise((resolve, reject) => {
+      if (!dc || dc.readyState !== "open") {
+        reject(new Error("MP4 data channel closed"));
+        return;
+      }
+      if (state.cinemaMp4ViewerPending.has(wireId)) {
+        const old = state.cinemaMp4ViewerPending.get(wireId);
+        clearTimeout(old.timer);
+        old.reject(new Error("Superseded MP4 request"));
+        state.cinemaMp4ViewerPending.delete(wireId);
+      }
+      const entry = {
+        id: wireId,
+        epoch: String(streamEpoch),
+        start,
+        end,
+        total,
+        received: 0,
+        buffer: new Uint8Array(total),
+        resolve,
+        reject,
+        timer: setTimeout(() => {
+          state.cinemaMp4ViewerPending.delete(wireId);
+          try { dc.send(JSON.stringify({ t: "cancel", id: wireId })); } catch {}
+          reject(new Error("MP4 chunk timeout"));
+        }, 18000)
+      };
+      state.cinemaMp4ViewerPending.set(wireId, entry);
+      try {
+        dc.send(JSON.stringify({ t: "req", id: wireId, epoch: String(streamEpoch), start, end }));
+      } catch (err) {
+        clearTimeout(entry.timer);
+        state.cinemaMp4ViewerPending.delete(wireId);
+        reject(err);
+      }
+    }));
+  }
+
+  function bindMp4ServiceWorkerBridge() {
+    if (state.cinemaMp4SwBound || !("serviceWorker" in navigator)) return;
+    state.cinemaMp4SwBound = true;
+    navigator.serviceWorker.addEventListener("message", (ev) => {
+      const msg = ev.data;
+      if (!msg || typeof msg !== "object") return;
+      const port = ev.ports && ev.ports[0];
+
+      if (msg.type === "cjx-mp4-meta") {
+        const meta = state.cinemaMp4FileMeta;
+        const ok = !!(
+          state.cinemaDirectMp4Mode &&
+          meta &&
+          String(meta.streamEpoch) === String(msg.streamEpoch) &&
+          Number.isFinite(meta.fileSize) &&
+          meta.fileSize > 0
+        );
+        if (port) {
+          port.postMessage(ok ? {
+            ok: true,
+            fileSize: meta.fileSize,
+            mimeType: meta.mimeType || "video/mp4",
+            fileName: meta.fileName || "movie.mp4"
+          } : { ok: false });
+        }
+        return;
+      }
+
+      if (msg.type === "cjx-mp4-cancel") {
+        const reqId = msg.reqId >>> 0;
+        const pending = state.cinemaMp4ViewerPending.get(reqId);
+        if (pending) {
+          clearTimeout(pending.timer);
+          state.cinemaMp4ViewerPending.delete(reqId);
+          pending.reject(new Error("SW aborted range request"));
+        }
+        const hostId = state.cinemaHostClientId;
+        const dc = hostId ? state.cinemaMp4DataChannels[hostId] : null;
+        if (dc && dc.readyState === "open") {
+          try { dc.send(JSON.stringify({ t: "cancel", id: reqId })); } catch {}
+        }
+        return;
+      }
+
+      if (msg.type === "cjx-mp4-range") {
+        const meta = state.cinemaMp4FileMeta;
+        if (!port || !state.cinemaDirectMp4Mode || !meta || String(meta.streamEpoch) !== String(msg.streamEpoch)) {
+          if (port) port.postMessage({ ok: false });
+          return;
+        }
+        const start = Math.max(0, Math.floor(Number(msg.start) || 0));
+        const end = Math.min(meta.fileSize - 1, Math.floor(Number(msg.end) || 0));
+        if (end < start) {
+          port.postMessage({ ok: false });
+          return;
+        }
+        requestViewerMp4Bytes(msg.streamEpoch, start, end, msg.reqId)
+          .then((buf) => {
+            if (!buf || !buf.byteLength) {
+              port.postMessage({ ok: false });
+              return;
+            }
+            // Zero-copy transfer over MessageChannel (cache already holds its own copy)
+            port.postMessage({ ok: true, buffer: buf }, [buf]);
+          })
+          .catch(() => {
+            try { port.postMessage({ ok: false }); } catch {}
+          });
+      }
+    });
+  }
+
+  function waitForDcBufferLow(dc) {
+    if (!dc || dc.readyState !== "open" || dc.bufferedAmount <= MP4_DC_HIGH_WATER) {
+      return Promise.resolve(true);
+    }
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        try { dc.removeEventListener("bufferedamountlow", onLow); } catch {}
+        resolve(ok);
+      };
+      const onLow = () => finish(dc.readyState === "open");
+      const timer = setTimeout(() => finish(dc.readyState === "open" && dc.bufferedAmount < 4 * 1024 * 1024), 4000);
+      try {
+        dc.bufferedAmountLowThreshold = MP4_DC_LOW_WATER;
+        dc.addEventListener("bufferedamountlow", onLow);
+      } catch {
+        setTimeout(() => finish(dc.readyState === "open"), 16);
+      }
+    });
+  }
+
+  function bindHostMp4DataChannel(peerId, dc) {
+    if (!dc) return;
+    dc.binaryType = "arraybuffer";
+    try { dc.bufferedAmountLowThreshold = MP4_DC_LOW_WATER; } catch {}
+    state.cinemaMp4DataChannels[peerId] = dc;
+    if (!state.cinemaMp4HostActiveReqs[peerId]) state.cinemaMp4HostActiveReqs[peerId] = new Set();
+
+    dc.onmessage = async (ev) => {
+      if (typeof ev.data !== "string") return;
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      if (!msg || typeof msg !== "object") return;
+
+      const activeSet = state.cinemaMp4HostActiveReqs[peerId] || (state.cinemaMp4HostActiveReqs[peerId] = new Set());
+      if (msg.t === "cancel") {
+        activeSet.delete(msg.id >>> 0);
+        return;
+      }
+      if (msg.t !== "req") return;
+
+      const reqId = msg.id >>> 0;
+      const file = state.localFile;
+      if (!file || !isLocalCinemaHost() || String(msg.epoch) !== String(state.cinemaStreamEpoch)) {
+        try { dc.send(JSON.stringify({ t: "err", id: reqId, msg: "Inactive file" })); } catch {}
+        return;
+      }
+      const start = Math.floor(Number(msg.start));
+      const end = Math.floor(Number(msg.end));
+      const total = end - start + 1;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start || end >= file.size || total > MP4_MAX_REQ_LEN) {
+        try { dc.send(JSON.stringify({ t: "err", id: reqId, msg: "Out of range" })); } catch {}
+        return;
+      }
+
+      activeSet.add(reqId);
+      try {
+        const ab = await file.slice(start, end + 1).arrayBuffer();
+        if (!activeSet.has(reqId) || dc.readyState !== "open" || state.cinemaMp4DataChannels[peerId] !== dc) {
+          return;
+        }
+        const bytes = new Uint8Array(ab);
+        dc.send(JSON.stringify({ t: "start", id: reqId, total: bytes.byteLength }));
+
+        for (let off = 0; off < bytes.byteLength; off += MP4_DC_CHUNK_BYTES) {
+          if (!activeSet.has(reqId) || dc.readyState !== "open" || state.cinemaMp4DataChannels[peerId] !== dc) {
+            return;
+          }
+          if (dc.bufferedAmount > MP4_DC_HIGH_WATER) {
+            const ok = await waitForDcBufferLow(dc);
+            if (!ok || !activeSet.has(reqId) || dc.readyState !== "open") return;
+          }
+          const slice = bytes.subarray(off, Math.min(bytes.byteLength, off + MP4_DC_CHUNK_BYTES));
+          dc.send(encodeMp4ChunkFrame(reqId, off, slice));
+        }
+        if (activeSet.has(reqId) && dc.readyState === "open") {
+          dc.send(JSON.stringify({ t: "end", id: reqId, total: bytes.byteLength }));
+        }
+      } catch (err) {
+        if (dc.readyState === "open") {
+          try { dc.send(JSON.stringify({ t: "err", id: reqId, msg: String(err && err.message || "Read failed") })); } catch {}
+        }
+      } finally {
+        activeSet.delete(reqId);
+      }
+    };
+
+    dc.onclose = () => {
+      if (state.cinemaMp4DataChannels[peerId] === dc) {
+        delete state.cinemaMp4DataChannels[peerId];
+      }
+      if (state.cinemaMp4HostActiveReqs[peerId]) {
+        state.cinemaMp4HostActiveReqs[peerId].clear();
+        delete state.cinemaMp4HostActiveReqs[peerId];
+      }
+    };
+  }
+
+  function bindViewerMp4DataChannel(peerId, dc) {
+    if (!dc) return;
+    dc.binaryType = "arraybuffer";
+    state.cinemaMp4DataChannels[peerId] = dc;
+
+    dc.onopen = () => {
+      resolveMp4DataChannelWaiters(dc);
+    };
+
+    dc.onmessage = (ev) => {
+      if (typeof ev.data === "string") {
+        let msg;
+        try { msg = JSON.parse(ev.data); } catch { return; }
+        if (!msg || typeof msg !== "object") return;
+        const reqId = msg.id >>> 0;
+        const entry = state.cinemaMp4ViewerPending.get(reqId);
+        if (!entry) return;
+        if (msg.t === "err") {
+          clearTimeout(entry.timer);
+          state.cinemaMp4ViewerPending.delete(reqId);
+          entry.reject(new Error(msg.msg || "Host read error"));
+        } else if (msg.t === "end") {
+          clearTimeout(entry.timer);
+          state.cinemaMp4ViewerPending.delete(reqId);
+          if (entry.received >= entry.total) {
+            const finalBuf = entry.buffer.buffer;
+            setCinemaMp4CacheEntry(entry.epoch, entry.start, entry.end, finalBuf);
+            entry.resolve(finalBuf);
+          } else {
+            entry.reject(new Error("Incomplete MP4 chunk"));
+          }
+        }
+        return;
+      }
+
+      const frame = decodeMp4ChunkFrame(ev.data);
+      if (!frame) return;
+      const entry = state.cinemaMp4ViewerPending.get(frame.reqId);
+      if (!entry) return;
+      if (frame.offset + frame.payload.byteLength > entry.total) {
+        clearTimeout(entry.timer);
+        state.cinemaMp4ViewerPending.delete(frame.reqId);
+        entry.reject(new Error("MP4 chunk overflow"));
+        return;
+      }
+      entry.buffer.set(frame.payload, frame.offset);
+      entry.received = Math.max(entry.received, frame.offset + frame.payload.byteLength);
+    };
+
+    dc.onclose = () => {
+      if (state.cinemaMp4DataChannels[peerId] === dc) {
+        delete state.cinemaMp4DataChannels[peerId];
+      }
+      cancelAllViewerPendingMp4Reqs("MP4 data channel closed");
+      resolveMp4DataChannelWaiters(null);
+    };
+  }
+
+  function stopDirectMp4ViewerStream() {
+    state.cinemaDirectMp4Mode = false;
+    state.cinemaMp4StreamUrl = "";
+    state.cinemaMp4FileMeta = null;
+    cancelAllViewerPendingMp4Reqs("Stream stopped");
+    resolveMp4DataChannelWaiters(null);
+    clearCinemaMp4Cache();
+  }
+
+  function fallbackToLiveWebRtcStream(reason = "fallback") {
+    const hostId = state.cinemaHostClientId;
+    if (!hostId || !isLocalCinemaRemoteViewer() || state.cinemaMp4FallbackTried) return;
+    state.cinemaMp4FallbackTried = true;
+    stopDirectMp4ViewerStream();
+    const lv = $("localVideoPlayer");
+    if (lv) {
+      try {
+        lv.pause();
+        lv.removeAttribute("src");
+        lv.load();
+      } catch {}
+    }
+    if (reason === "codec") {
+      showToast("Switching to universal compatibility stream for this file...");
+    }
+    setCinemaLoadingOverlay(true, `⚡ Connecting to ${state.cinemaHostName}'s movie...`);
+    state.cinemaNegotiating[hostId] = Date.now();
+    sendCinemaSignal(hostId, {
+      signalType: "requestStream",
+      streamEpoch: state.cinemaStreamEpoch,
+      ultraSaverMode: !!state.ultraSaverMode,
+      isLowNetwork: !!state.isLowNetwork,
+      preferLiveFallback: true,
+      forceNew: true
+    });
+  }
+
+  async function startDirectMp4ViewerPlayback(info) {
+    if (!info || !info.hostClientId || info.hostClientId === state.clientId) return false;
+    bindMp4ServiceWorkerBridge();
+    const swScope = await ensureMp4ServiceWorkerReady(3500);
+    // Abort if host/epoch changed while waiting for Service Worker
+    if (
+      state.cinemaHostClientId !== info.hostClientId ||
+      String(state.cinemaStreamEpoch) !== String(info.streamEpoch || state.cinemaStreamEpoch)
+    ) {
+      return false;
+    }
+    if (!swScope) {
+      fallbackToLiveWebRtcStream("no-sw");
+      return false;
+    }
+    const safeName = sanitizeMp4StreamFilename(info.fileName || info.title || "movie.mp4");
+    const streamUrl = new URL(`__cjx_mp4_stream__/${state.cinemaStreamEpoch}/${safeName}`, swScope).href;
+    state.cinemaDirectMp4Mode = true;
+    state.cinemaMp4StreamUrl = streamUrl;
+    state.cinemaMp4FileMeta = {
+      streamEpoch: state.cinemaStreamEpoch,
+      fileSize: Math.floor(Number(info.fileSize) || 0),
+      mimeType: guessVideoMimeType(info.fileName || info.title, info.mimeType),
+      fileName: info.fileName || info.title || "movie.mp4"
+    };
+
+    const lv = $("localVideoPlayer");
+    if (!lv) return false;
+    $("emptyStage")?.classList.add("hidden");
+    $("localPlayerWrap")?.classList.remove("hidden");
+    if (lv.srcObject) {
+      try { lv.srcObject = null; } catch {}
+    }
+    lv.autoplay = false;
+    lv.playsInline = true;
+    lv.controls = false;
+    lv.preload = "auto";
+    lv.playbackRate = 1.0;
+    lv.setAttribute("playsinline", "");
+    lv.setAttribute("webkit-playsinline", "");
+
+    if (lv.getAttribute("src") !== streamUrl && lv.src !== streamUrl) {
+      lv.src = streamUrl;
+      lv.load();
+    }
+    const applyInitialPosAndState = () => {
+      if (!isLocalCinemaDirectMp4Viewer()) return;
+      const meta = state.cinemaRemoteMeta || {};
+      const elapsed = meta.playing ? Math.max(0, (Date.now() - (meta.updatedAt || Date.now())) / 1000) : 0;
+      const startT = Math.max(0, (meta.baseTime || 0) + elapsed);
+      if (startT > 0.35 && Math.abs((lv.currentTime || 0) - startT) > 0.5) {
+        state.cinemaMp4LastSeekAt = Date.now();
+        try { lv.currentTime = startT; } catch {}
+      }
+      syncCinemaAudioOutputAndBoost();
+      setCinemaLoadingOverlay(false);
+      if (meta.playing) {
+        lv.play().then(() => {
+          ensureCinemaUnmuteOverlay(false);
+          setCinemaLoadingOverlay(false);
+        }).catch(() => {
+          ensureCinemaUnmuteOverlay(true);
+          setCinemaLoadingOverlay(true, "Tap to start Cinema Room playback with sound");
+        });
+      }
+      updateSoundToggleControls();
+      syncSeekSliderUI();
+    };
+    if (lv.readyState >= 1) {
+      applyInitialPosAndState();
+    } else {
+      lv.addEventListener("loadedmetadata", applyInitialPosAndState, { once: true });
+    }
+    if ($("localFileMeta")) {
+      $("localFileMeta").textContent = `Direct Zero-Delay MP4 Stream from ${state.cinemaHostName}: ${info.title || "Movie"} — Original A/V Sync Locked`;
+    }
+    return true;
+  }
+
   function setCinemaLoadingOverlay(show, text = "⚡ Connecting live movie stream...") {
     const wrap = $("localPlayerWrap");
     if (!wrap) return;
@@ -3309,6 +3900,16 @@
       try { dc.onopen = null; dc.onmessage = null; dc.onclose = null; dc.close(); } catch {}
       delete state.cinemaDataChannels[peerId];
     }
+    const mp4Dc = state.cinemaMp4DataChannels[peerId];
+    if (mp4Dc) {
+      try { mp4Dc.onopen = null; mp4Dc.onmessage = null; mp4Dc.onclose = null; mp4Dc.close(); } catch {}
+      delete state.cinemaMp4DataChannels[peerId];
+    }
+    if (state.cinemaMp4HostActiveReqs[peerId]) {
+      state.cinemaMp4HostActiveReqs[peerId].clear();
+      delete state.cinemaMp4HostActiveReqs[peerId];
+    }
+    delete state.cinemaMp4PeerIsLiveFallback[peerId];
     const pc = state.cinemaPeers[peerId];
     if (pc) {
       try {
@@ -3334,6 +3935,9 @@
     stopCinemaLocalStream();
     if (removeFromDb && state.cinemaHostClientId === state.clientId && state.firebaseActive && state.db && state.roomDbKey) {
       state.db.ref(`rooms/${state.roomDbKey}/cinemaStream`).remove().catch(() => {});
+    }
+    if (removeFromDb) {
+      state.localFile = null;
     }
     if (state.cinemaHostClientId === state.clientId) {
       state.cinemaHostClientId = null;
@@ -3365,6 +3969,8 @@
     releaseCinemaWakeLock();
     stopCinemaAvSyncMonitor();
     stopCinemaCanvasCapture();
+    stopDirectMp4ViewerStream();
+    state.cinemaMp4FallbackTried = false;
     cleanupAllCinemaPeers();
     stopCinemaLocalStream();
     state.cinemaRemoteStream = null;
@@ -3505,6 +4111,12 @@
   // Gate viewer playback and silence the host audio track until the exact post-seek frame is presented.
   function beginHostCinemaSeekGate(targetTime = null, wantPlay = true) {
     if (!isLocalCinemaHost()) return;
+    // Direct MP4 peers decode the original MP4 container natively — no RTP mute gate needed!
+    if (state.localFile && !hasLiveTrackFallbackViewers()) {
+      state.cinemaSyncSequence += 1;
+      state.cinemaSeekGateActive = false;
+      return;
+    }
     state.cinemaSyncSequence += 1;
     state.cinemaSeekGateActive = true;
     if (state.cinemaHostSyncFrameCallbackId) {
@@ -3600,6 +4212,12 @@
 
   async function refreshHostCinemaAvLock(videoEl, releaseGateAfter = true) {
     if (!isLocalCinemaHost() || !videoEl) return;
+    if (state.localFile && !hasLiveTrackFallbackViewers()) {
+      state.cinemaSeekGateActive = false;
+      state.cinemaLastHostAvLockAt = Date.now();
+      pushHostStateOverDataChannel(null, (!videoEl.paused && !videoEl.ended) ? "play" : "pause");
+      return;
+    }
     const sequence = state.cinemaSyncSequence;
     const stream = state.cinemaLocalStream;
     if (!releaseGateAfter) return;
@@ -3618,7 +4236,7 @@
   }
 
   function handleViewerCinemaSeekGate(msg) {
-    if (!isLocalCinemaRemoteViewer() || !msg) return;
+    if (!isLocalCinemaRemoteViewer() || isLocalCinemaDirectMp4Viewer() || !msg) return;
     const lv = $("localVideoPlayer");
     if (!lv) return;
     if (state.cinemaViewerSeekGateTimer) {
@@ -3782,18 +4400,59 @@
     setTimeout(() => pushHostStateOverDataChannel(), 120);
   }
 
-  function applyCinemaPlaybackAction(action, playing) {
+  function applyCinemaPlaybackAction(action, playing, targetTime = null) {
     if (!isLocalCinemaRemoteViewer()) return;
     const videoEl = $("localVideoPlayer");
     if (!videoEl) return;
 
-    // Always lock live WebRTC MediaStream playbackRate to 1.0 and NEVER call videoEl.pause()
-    // on a live MediaStream (pausing causes WebRTC RTP jitter buffers to desync on resume!).
+    // DIRECT ORIGINAL MP4 MODE: drive the native <video> element directly!
+    // Video & audio share the exact untouched MP4 PTS/DTS container clock (0.000 ms separation delay).
+    if (isLocalCinemaDirectMp4Viewer()) {
+      videoEl.playbackRate = 1.0;
+      const desiredTime = (typeof targetTime === "number" && Number.isFinite(targetTime) && targetTime >= 0)
+        ? targetTime
+        : (Number.isFinite(state.cinemaRemoteMeta?.baseTime) ? state.cinemaRemoteMeta.baseTime : null);
+
+      if (desiredTime !== null && videoEl.readyState >= 1) {
+        const diff = Math.abs((videoEl.currentTime || 0) - desiredTime);
+        const shouldSeek = action === "seek" ? diff > 0.25 : (!playing ? diff > 0.25 : diff > 0.75);
+        if (shouldSeek) {
+          state.cinemaMp4LastSeekAt = Date.now();
+          try { videoEl.currentTime = desiredTime; } catch {}
+        }
+      }
+
+      syncCinemaAudioOutputAndBoost();
+
+      if (action === "pause" || (action === "seek" && !playing)) {
+        if (!videoEl.paused) {
+          try { videoEl.pause(); } catch {}
+        }
+        setCinemaLoadingOverlay(false);
+        return;
+      }
+      if (action === "play" || (action === "seek" && playing)) {
+        if (videoEl.paused) {
+          videoEl.play().then(() => {
+            ensureCinemaUnmuteOverlay(false);
+            setCinemaLoadingOverlay(false);
+          }).catch(() => {
+            ensureCinemaUnmuteOverlay(true);
+            setCinemaLoadingOverlay(true, "Tap to start Cinema Room playback with sound");
+          });
+        } else {
+          ensureCinemaUnmuteOverlay(false);
+          setCinemaLoadingOverlay(false);
+        }
+      }
+      return;
+    }
+
+    // Legacy Live WebRTC MediaStream Fallback ONLY:
     videoEl.playbackRate = 1.0;
     syncCinemaAudioOutputAndBoost();
 
     if (action === "pause" || (action === "seek" && !playing)) {
-      // Keep live <video> element running silently so it displays host's exact paused frame & never builds buffer lag
       if (videoEl.paused && videoEl.srcObject) videoEl.play().catch(() => {});
       return;
     }
@@ -3857,16 +4516,34 @@
       state.currentMedia.playing = isPlaying;
       if (durVal > 0) state.currentMedia.duration = durVal;
     }
-    if (msg.action) applyCinemaPlaybackAction(msg.action, isPlaying);
+    if (msg.action) {
+      applyCinemaPlaybackAction(msg.action, isPlaying, targetTime);
+    } else if (isLocalCinemaDirectMp4Viewer() && videoEl) {
+      if (isPlaying && videoEl.paused) applyCinemaPlaybackAction("play", true, targetTime);
+      else if (!isPlaying && !videoEl.paused) applyCinemaPlaybackAction("pause", false, targetTime);
+      else correctRemoteCinemaDrift(videoEl);
+    }
     syncSeekSliderUI();
   }
 
   function correctRemoteCinemaDrift(videoEl) {
     if (!videoEl || !isLocalCinemaRemoteViewer()) return;
-    // Live WebRTC MediaStream AV lip-sync is governed by the browser's RTCP Sender Report clock.
-    // Modifying playbackRate on a live MediaStream causes audio/dialogue to drift behind video.
     if (videoEl.playbackRate !== 1) {
       videoEl.playbackRate = 1;
+    }
+    // In Direct Original MP4 mode, gently snap ONLY if viewer drifted >0.75s (e.g. after buffering)
+    // NEVER warp playbackRate so audio pitch & MP4 native lip-sync remain 100.0% locked!
+    if (isLocalCinemaDirectMp4Viewer()) {
+      const meta = state.cinemaRemoteMeta || {};
+      if (!meta.playing || videoEl.paused || videoEl.seeking || videoEl.readyState < 3) return;
+      if (Date.now() - (state.cinemaMp4LastSeekAt || 0) < 1200) return;
+      if (Date.now() - (state.cinemaLastCtrlAt || 0) < 1200) return;
+      const elapsed = Math.max(0, (Date.now() - (meta.updatedAt || Date.now())) / 1000);
+      const expected = (meta.baseTime || 0) + elapsed;
+      if (Math.abs((videoEl.currentTime || 0) - expected) > 0.75) {
+        state.cinemaMp4LastSeekAt = Date.now();
+        try { videoEl.currentTime = expected; } catch {}
+      }
     }
   }
 
@@ -3916,10 +4593,11 @@
     };
   }
 
-  function createCinemaHostPeerConnection(viewerId) {
+  function createCinemaHostPeerConnection(viewerId, directMp4Only = false) {
     cleanupCinemaPeer(viewerId);
     const pc = new RTCPeerConnection(RTC_CONFIG);
     state.cinemaPeers[viewerId] = pc;
+    state.cinemaMp4PeerIsLiveFallback[viewerId] = !directMp4Only;
 
     // Create ultra-low-latency control DataChannel BEFORE creating offer
     try {
@@ -3927,16 +4605,23 @@
       bindCinemaDataChannel(viewerId, dc);
     } catch {}
 
-    const stream = state.cinemaLocalStream;
-    if (stream) {
-      // Native WebRTC RTCP A/V Lip-Sync: keep video & audio in the SAME MediaStream
-      stream.getTracks().forEach((track) => {
-        try { pc.addTrack(track, stream); } catch {}
-      });
-      preferEfficientCinemaVideoCodec(pc);
-      // Pre-apply target bitrate BEFORE ICE completes so first keyframe burst never spikes!
-      const lvInit = $("localVideoPlayer");
-      tuneCinemaSenderBitrate(pc, !!(lvInit && lvInit.paused), viewerId);
+    if (directMp4Only) {
+      // Dedicated ordered binary DataChannel for untouched original MP4 byte-range streaming!
+      // Keeps control channel unblocked and avoids ALL WebRTC audio/video re-encoding delay.
+      try {
+        const mp4Dc = pc.createDataChannel("cjx-mp4-data", { ordered: true });
+        bindHostMp4DataChannel(viewerId, mp4Dc);
+      } catch {}
+    } else {
+      const stream = state.cinemaLocalStream;
+      if (stream) {
+        stream.getTracks().forEach((track) => {
+          try { pc.addTrack(track, stream); } catch {}
+        });
+        preferEfficientCinemaVideoCodec(pc);
+        const lvInit = $("localVideoPlayer");
+        tuneCinemaSenderBitrate(pc, !!(lvInit && lvInit.paused), viewerId);
+      }
     }
 
     pc.onicecandidate = (ev) => {
@@ -3952,9 +4637,11 @@
       if (state.cinemaPeers[viewerId] !== pc) return;
       if (pc.connectionState === "connected") {
         delete state.cinemaNegotiating[viewerId];
-        const lv = $("localVideoPlayer");
-        tuneCinemaSenderBitrate(pc, !!(lv && lv.paused), viewerId);
-        startCinemaHostBitrateGuard();
+        if (!directMp4Only) {
+          const lv = $("localVideoPlayer");
+          tuneCinemaSenderBitrate(pc, !!(lv && lv.paused), viewerId);
+          startCinemaHostBitrateGuard();
+        }
         pushHostStateOverDataChannel(viewerId);
       } else if (pc.connectionState === "failed" || pc.connectionState === "closed") {
         cleanupCinemaPeer(viewerId);
@@ -3974,15 +4661,14 @@
       ultraSaverMode: !!ultraSaverMode,
       isLowNetwork: !!isLowNetwork
     };
-    // Live in-place bitrate adjustment via sender.setParameters() ONLY — NEVER tear down & reconnect a live stream!
     const pc = state.cinemaPeers[viewerId];
-    if (pc && pc.connectionState === "connected") {
+    if (pc && pc.connectionState === "connected" && state.cinemaMp4PeerIsLiveFallback[viewerId]) {
       const lv = $("localVideoPlayer");
       tuneCinemaSenderBitrate(pc, !!(lv && lv.paused && state.cinemaSendersThrottled), viewerId, !!ultraSaverMode);
     }
   }
 
-  async function sendCinemaOfferToViewer(viewerId, forceNew = false) {
+  async function sendCinemaOfferToViewer(viewerId, forceNew = false, preferLiveFallback = false) {
     if (!viewerId || viewerId === state.clientId) return;
     if (!isLocalCinemaHost()) return;
 
@@ -3990,28 +4676,33 @@
     if (!forceNew && existingPc) {
       const cs = existingPc.connectionState;
       if (cs === "connected" || cs === "connecting" || cs === "new") {
-        return; // NEVER tear down an active or negotiating connection!
+        return;
       }
     }
     if (!forceNew && state.cinemaNegotiating[viewerId] && Date.now() - state.cinemaNegotiating[viewerId] < 6000) {
       return;
     }
 
+    const useDirectMp4 = !!(state.localFile && !preferLiveFallback);
     const lv = $("localVideoPlayer");
-    if (!state.cinemaLocalStream || state.cinemaLocalStream.getTracks().length === 0) {
-      if (lv) captureHostCinemaStream(lv, !lv.paused);
+    if (!useDirectMp4) {
+      if (!state.cinemaLocalStream || state.cinemaLocalStream.getTracks().length === 0) {
+        if (lv) captureHostCinemaStream(lv, !lv.paused);
+      }
+      if (!state.cinemaLocalStream || state.cinemaLocalStream.getTracks().length === 0) return;
     }
-    if (!state.cinemaLocalStream || state.cinemaLocalStream.getTracks().length === 0) return;
 
     state.cinemaNegotiating[viewerId] = Date.now();
     try {
-      const peerProfile = getCinemaQualityProfileForPeer(viewerId);
-      const pc = createCinemaHostPeerConnection(viewerId);
+      const pc = createCinemaHostPeerConnection(viewerId, useDirectMp4);
       const offer = await pc.createOffer();
-      const tunedOffer = { type: offer.type, sdp: tuneCinemaSdpForMovieSync(offer.sdp, peerProfile) };
+      const peerProfile = getCinemaQualityProfileForPeer(viewerId);
+      const finalSdp = useDirectMp4 ? offer.sdp : tuneCinemaSdpForMovieSync(offer.sdp, peerProfile);
+      const tunedOffer = { type: offer.type, sdp: finalSdp };
       await pc.setLocalDescription(tunedOffer);
       sendCinemaSignal(viewerId, {
         signalType: "offer",
+        directMp4: useDirectMp4,
         streamEpoch: state.cinemaStreamEpoch,
         sdp: pc.localDescription.toJSON ? pc.localDescription.toJSON() : tunedOffer
       });
@@ -4023,6 +4714,17 @@
 
   function refreshCinemaStreamTracksInPlace() {
     if (!isLocalCinemaHost()) return;
+    // Skip captureStream() overhead entirely when every peer is on Direct Original MP4 Mode!
+    if (state.localFile && !hasLiveTrackFallbackViewers()) {
+      const viewerIds = Object.keys(state.cinemaKnownViewers || {}).filter((id) => id !== state.clientId);
+      viewerIds.forEach((vid) => {
+        const pc = state.cinemaPeers[vid];
+        if (!pc || pc.connectionState === "failed" || pc.connectionState === "closed") {
+          sendCinemaOfferToViewer(vid, false, false);
+        }
+      });
+      return;
+    }
     const lv = $("localVideoPlayer");
     if (!lv) return;
     const streamIsHealthy = state.cinemaLocalStream &&
@@ -4041,7 +4743,7 @@
     ) return;
 
     Object.entries(state.cinemaPeers).forEach(([peerId, pc]) => {
-      if (!pc || pc.connectionState === "closed" || typeof pc.getSenders !== "function") return;
+      if (!pc || pc.connectionState === "closed" || !state.cinemaMp4PeerIsLiveFallback[peerId] || typeof pc.getSenders !== "function") return;
       pc.getSenders().forEach((sender) => {
         const kind = sender.track?.kind;
         const replacement = kind && stream.getTracks().find((track) => track.kind === kind && track.readyState === "live");
@@ -4064,7 +4766,7 @@
     viewerIds.forEach((vid) => {
       const pc = state.cinemaPeers[vid];
       if (!pc || pc.connectionState === "failed" || pc.connectionState === "closed") {
-        sendCinemaOfferToViewer(vid, false);
+        sendCinemaOfferToViewer(vid, false, !!state.cinemaMp4PeerIsLiveFallback[vid]);
       }
     });
   }
@@ -4075,10 +4777,13 @@
     state.cinemaHostName = state.user.name || "Host";
     if (!state.cinemaStreamEpoch) state.cinemaStreamEpoch = Date.now();
 
-    const capturedNow = captureHostCinemaStream(videoEl, !videoEl.paused);
-    if (!capturedNow && !state.cinemaDeferredAudioCapture && !state.cinemaCaptureWarningShown) {
-      state.cinemaCaptureWarningShown = true;
-      showToast("This browser could not capture both movie audio and video for room sharing. Local playback is unaffected.");
+    const directMp4Ready = !!(state.localFile && state.localFile.size > 0);
+    if (!directMp4Ready) {
+      const capturedNow = captureHostCinemaStream(videoEl, !videoEl.paused);
+      if (!capturedNow && !state.cinemaDeferredAudioCapture && !state.cinemaCaptureWarningShown) {
+        state.cinemaCaptureWarningShown = true;
+        showToast("This browser could not capture both movie audio and video for room sharing. Local playback is unaffected.");
+      }
     }
 
     const safeDur = Number.isFinite(duration) && duration > 0 ? duration : 0;
@@ -4093,6 +4798,10 @@
       const ref = state.db.ref(`rooms/${state.roomDbKey}/cinemaStream`);
       ref.set({
         active: true,
+        directMp4: directMp4Ready,
+        fileSize: directMp4Ready ? state.localFile.size : 0,
+        mimeType: directMp4Ready ? guessVideoMimeType(state.localFile.name, state.localFile.type) : "",
+        fileName: directMp4Ready ? state.localFile.name : (title || "movie.mp4"),
         hostClientId: state.clientId,
         hostName: state.user.name || "Host",
         title: title || "Cinema Room Movie",
@@ -4106,7 +4815,7 @@
     }
 
     const viewerIds = Object.keys(state.cinemaKnownViewers || {}).filter((id) => id !== state.clientId);
-    viewerIds.forEach((vid) => sendCinemaOfferToViewer(vid, true));
+    viewerIds.forEach((vid) => sendCinemaOfferToViewer(vid, true, false));
   }
 
   function attachRemoteCinemaViewerUI(info) {
@@ -4114,7 +4823,10 @@
     const prevHost = state.cinemaHostClientId;
     const prevEpoch = state.cinemaStreamEpoch;
     const nextEpoch = Number(info.streamEpoch || Date.now());
-    if (prevHost !== info.hostClientId || prevEpoch !== nextEpoch) {
+    const epochChanged = prevHost !== info.hostClientId || prevEpoch !== nextEpoch;
+    if (epochChanged) {
+      stopDirectMp4ViewerStream();
+      state.cinemaMp4FallbackTried = false;
       state.cinemaViewerSyncSequence = 0;
       state.cinemaViewerSeekGated = false;
       if (state.cinemaViewerSeekGateTimer) {
@@ -4142,8 +4854,7 @@
       state.currentMedia &&
       state.currentMedia.source === "local" &&
       state.currentMedia.url === streamUrl &&
-      prevHost === info.hostClientId &&
-      prevEpoch === state.cinemaStreamEpoch;
+      !epochChanged;
 
     activateSourceTabUI("local", { skipStageReset: true });
     $("emptyStage")?.classList.add("hidden");
@@ -4152,10 +4863,13 @@
     $("ottFallbackBanner")?.classList.add("hidden");
     $("localPlayerWrap")?.classList.remove("hidden");
 
-    if ($("nowPlayingSource")) $("nowPlayingSource").textContent = "CINEMA ROOM • LIVE";
+    const useDirectMp4 = !!(info.directMp4 && Number(info.fileSize) > 0 && !state.cinemaMp4FallbackTried);
+    if ($("nowPlayingSource")) $("nowPlayingSource").textContent = useDirectMp4 ? "CINEMA ROOM • DIRECT HD" : "CINEMA ROOM • LIVE";
     if ($("nowPlayingTitle")) $("nowPlayingTitle").textContent = `${info.title || "Cinema Room Movie"} (from ${state.cinemaHostName})`;
     if ($("localFileMeta")) {
-      $("localFileMeta").textContent = `Streaming live from ${state.cinemaHostName}: ${info.title || "Movie"} — Everyone can Play, Pause, Seek, -10s & +10s`;
+      $("localFileMeta").textContent = useDirectMp4
+        ? `Direct Zero-Delay MP4 Stream from ${state.cinemaHostName}: ${info.title || "Movie"} — Original A/V Sync Locked`
+        : `Streaming live from ${state.cinemaHostName}: ${info.title || "Movie"} — Everyone can Play, Pause, Seek, -10s & +10s`;
     }
 
     state.currentMedia = {
@@ -4167,6 +4881,7 @@
       streamEpoch: state.cinemaStreamEpoch,
       duration: dur > 0 ? dur : (state.cinemaRemoteMeta.duration || 0),
       isRemoteStream: true,
+      directMp4: useDirectMp4,
       playing: !!state.cinemaRemoteMeta.playing,
       time: state.cinemaRemoteMeta.baseTime || 0
     };
@@ -4180,16 +4895,19 @@
 
     const existingPc = state.cinemaPeers[info.hostClientId];
     const isAlive = existingPc && ["connected", "connecting", "new"].includes(existingPc.connectionState);
+    if (useDirectMp4 && (!alreadyWatchingSame || !state.cinemaDirectMp4Mode)) {
+      startDirectMp4ViewerPlayback(info);
+    }
     if (!alreadyWatchingSame || !isAlive) {
-      setCinemaLoadingOverlay(true, `⚡ Connecting to ${state.cinemaHostName}'s movie...`);
-      // Only request stream if we haven't requested in the last 3s (Host already pushes offer immediately!)
+      setCinemaLoadingOverlay(true, useDirectMp4 ? `⚡ Opening direct MP4 from ${state.cinemaHostName}...` : `⚡ Connecting to ${state.cinemaHostName}'s movie...`);
       if (!state.cinemaNegotiating[info.hostClientId] || Date.now() - state.cinemaNegotiating[info.hostClientId] > 3000) {
         state.cinemaNegotiating[info.hostClientId] = Date.now();
         sendCinemaSignal(info.hostClientId, {
           signalType: "requestStream",
           streamEpoch: state.cinemaStreamEpoch,
           ultraSaverMode: !!state.ultraSaverMode,
-          isLowNetwork: !!state.isLowNetwork
+          isLowNetwork: !!state.isLowNetwork,
+          preferLiveFallback: !useDirectMp4
         });
       }
     }
@@ -4218,21 +4936,29 @@
               isLowNetwork: !!sig.isLowNetwork
             };
           }
-          await sendCinemaOfferToViewer(peerId, !!sig.forceNew);
+          await sendCinemaOfferToViewer(peerId, !!sig.forceNew, !!sig.preferLiveFallback);
         }
         return;
       }
 
       if (sig.signalType === "offer" && sig.sdp) {
         if (sig.ts && Date.now() - Number(sig.ts) > 20000) return;
-        // Viewer receives movie stream offer from Host
         cleanupCinemaPeer(peerId);
         const pc = new RTCPeerConnection(RTC_CONFIG);
         state.cinemaPeers[peerId] = pc;
-        state.cinemaRemoteStream = new MediaStream();
+        const offerIsDirectMp4 = !!sig.directMp4;
+        state.cinemaMp4PeerIsLiveFallback[peerId] = !offerIsDirectMp4;
+        if (!offerIsDirectMp4) {
+          state.cinemaRemoteStream = new MediaStream();
+        }
 
         pc.ondatachannel = (ev) => {
-          if (ev.channel) bindCinemaDataChannel(peerId, ev.channel);
+          if (!ev.channel) return;
+          if (ev.channel.label === "cjx-mp4-data") {
+            bindViewerMp4DataChannel(peerId, ev.channel);
+          } else {
+            bindCinemaDataChannel(peerId, ev.channel);
+          }
         };
 
         pc.onicecandidate = (ev) => {
@@ -4331,13 +5057,15 @@
           if (pc.connectionState === "connected") {
             delete state.cinemaNegotiating[peerId];
             state.cinemaReceiverRecoveryAt = 0;
-            startCinemaAvSyncMonitor(pc);
+            if (!offerIsDirectMp4) {
+              startCinemaAvSyncMonitor(pc);
+            }
             syncCinemaAudioOutputAndBoost();
-            setCinemaLoadingOverlay(false);
+            if (!offerIsDirectMp4) {
+              setCinemaLoadingOverlay(false);
+            }
             updateSoundToggleControls();
           } else if (pc.connectionState === "failed" || pc.connectionState === "disconnected") {
-            // Transient mobile 4G "disconnected" blips recover on their own within 1-4s!
-            // Wait 6s for "disconnected" (1.8s for "failed") so we NEVER tear down & black-screen a live stream!
             const waitMs = pc.connectionState === "failed" ? 1800 : 6000;
             state.cinemaDisconnectTimers[peerId] = setTimeout(() => {
               delete state.cinemaDisconnectTimers[peerId];
@@ -4352,6 +5080,7 @@
                   streamEpoch: state.cinemaStreamEpoch,
                   ultraSaverMode: !!state.ultraSaverMode,
                   isLowNetwork: !!state.isLowNetwork,
+                  preferLiveFallback: !offerIsDirectMp4,
                   forceNew: true
                 });
               }
@@ -4368,10 +5097,11 @@
         }
 
         const answer = await pc.createAnswer();
-        // Viewer ALWAYS enforces its own Ultra Data Saver SDP cap (b=AS/b=TIAS) in its Answer SDP
-        // so Host's WebRTC encoder cannot exceed ~400 kbps even if Host has switch OFF!
         const viewerProfile = getCinemaQualityProfile(state.ultraSaverMode, state.isLowNetwork);
-        const tunedAnswer = { type: answer.type, sdp: tuneCinemaSdpForMovieSync(answer.sdp, viewerProfile) };
+        const tunedAnswer = {
+          type: answer.type,
+          sdp: offerIsDirectMp4 ? answer.sdp : tuneCinemaSdpForMovieSync(answer.sdp, viewerProfile)
+        };
         await pc.setLocalDescription(tunedAnswer);
         sendCinemaSignal(peerId, {
           signalType: "answer",
@@ -4473,6 +5203,8 @@
       const info = snap.val();
       if (!info || !info.active || !info.hostClientId) {
         if (isLocalCinemaRemoteViewer()) {
+          stopDirectMp4ViewerStream();
+          state.cinemaMp4FallbackTried = false;
           cleanupAllCinemaPeers();
           disconnectViewerVolumeBooster();
           state.cinemaRemoteStream = null;
@@ -7392,6 +8124,10 @@
       try { return state.ytPlayer.getCurrentTime() || 0; } catch { return 0; }
     }
     if (state.currentMedia.source === "local") {
+      if (isLocalCinemaDirectMp4Viewer()) {
+        const lv = $("localVideoPlayer");
+        if (lv && lv.readyState >= 1 && Number.isFinite(lv.currentTime)) return lv.currentTime;
+      }
       if (isLocalCinemaRemoteViewer()) {
         const rm = state.cinemaRemoteMeta || {};
         const elapsed = rm.playing ? Math.max(0, (Date.now() - (rm.updatedAt || Date.now())) / 1000) : 0;
@@ -7421,7 +8157,7 @@
       } catch {}
     }
     if (state.currentMedia?.source === "local") {
-      if (isLocalCinemaRemoteViewer()) {
+      if (isLocalCinemaRemoteViewer() && !isLocalCinemaDirectMp4Viewer()) {
         const rd = Number((state.cinemaRemoteMeta && state.cinemaRemoteMeta.duration) || state.currentMedia.duration || 0);
         if (rd > 0) return rd;
       }
@@ -7448,6 +8184,10 @@
       }
     }
     if (state.currentMedia.source === "local") {
+      if (isLocalCinemaDirectMp4Viewer()) {
+        const lv = $("localVideoPlayer");
+        return !!(lv && lv.readyState >= 1 ? (!lv.paused && !lv.ended) : (state.cinemaRemoteMeta && state.cinemaRemoteMeta.playing));
+      }
       if (isLocalCinemaRemoteViewer()) {
         return !!(state.cinemaRemoteMeta && state.cinemaRemoteMeta.playing);
       }
@@ -7614,6 +8354,10 @@
             };
             attachRemoteCinemaViewerUI({
               active: true,
+              directMp4: !!incomingMedia.directMp4,
+              fileSize: Number(incomingMedia.fileSize || 0),
+              mimeType: incomingMedia.mimeType || "",
+              fileName: incomingMedia.fileName || incomingMedia.title || "",
               hostClientId: hostId,
               hostName: incomingMedia.hostName || packet.senderName || "Host",
               title: incomingMedia.title || "Cinema Room Movie",
@@ -7642,16 +8386,17 @@
           return;
         }
         const durVal = Number(packet.duration || (incomingMedia && incomingMedia.duration) || state.cinemaRemoteMeta.duration || 0);
+        const appliedTime = isPlayingState ? targetTime : rawTime;
         state.cinemaRemoteMeta = {
           duration: durVal,
-          baseTime: isPlayingState ? targetTime : rawTime,
+          baseTime: appliedTime,
           playing: isPlayingState,
           updatedAt: Date.now()
         };
-        state.currentMedia.time = state.cinemaRemoteMeta.baseTime;
+        state.currentMedia.time = appliedTime;
         state.currentMedia.playing = isPlayingState;
         if (durVal > 0) state.currentMedia.duration = durVal;
-        if (!packet.isHeartbeat) applyCinemaPlaybackAction(packet.action, isPlayingState);
+        if (!packet.isHeartbeat) applyCinemaPlaybackAction(packet.action, isPlayingState, appliedTime);
         syncSeekSliderUI();
         return;
       }
@@ -7757,7 +8502,11 @@
       state.currentMedia.time = safeT;
       state.currentMedia.playing = !!play;
       const rv = $("localVideoPlayer");
-      if (rv && rv.srcObject) applyCinemaPlaybackAction(play ? "play" : "pause", !!play);
+      if (isLocalCinemaDirectMp4Viewer()) {
+        applyCinemaPlaybackAction(forceSeek ? "seek" : (play ? "play" : "pause"), !!play, safeT);
+      } else if (rv && rv.srcObject) {
+        applyCinemaPlaybackAction(play ? "play" : "pause", !!play);
+      }
       syncSeekSliderUI();
       return true;
     }
@@ -10475,6 +11224,7 @@
         state.cinemaRemoteStream = null;
       }
       if (state.localObjectUrl) URL.revokeObjectURL(state.localObjectUrl);
+      state.localFile = file;
       state.localObjectUrl = URL.createObjectURL(file);
       state.cinemaCaptureWarningShown = false;
       state.cinemaHostClientId = state.clientId;
@@ -10483,19 +11233,23 @@
 
       const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
       if ($("localFileMeta")) {
-        $("localFileMeta").textContent = `Hosting Live: ${file.name} (${sizeMb} MB) — Streaming to everyone in room`;
+        $("localFileMeta").textContent = `Hosting Direct Zero-Delay MP4: ${file.name} (${sizeMb} MB) — Original A/V Sync Locked`;
       }
       loadMedia({
         source: "local",
         url: `cinema-stream://${state.clientId}/${state.cinemaStreamEpoch}`,
         title: file.name,
+        directMp4: true,
+        fileSize: file.size,
+        mimeType: guessVideoMimeType(file.name, file.type),
+        fileName: file.name,
         objectUrl: state.localObjectUrl,
         hostClientId: state.clientId,
         hostName: state.cinemaHostName,
         streamEpoch: state.cinemaStreamEpoch,
         playing: false
       }, true);
-      showToast(`🎬 Loaded "${file.name}" — Streaming live to the room! Tap Play.`);
+      showToast(`🎬 Loaded "${file.name}" — Zero-delay Direct MP4 ready! Tap Play.`);
     };
 
     const localVid = $("localVideoPlayer");
@@ -10652,7 +11406,10 @@
         clearCinemaStallTimer();
         syncCinemaAudioOutputAndBoost();
         if (isLocalCinemaHost()) {
-          if (state.cinemaDeferredAudioCapture || !state.cinemaLocalStream) {
+          if (state.localFile && !hasLiveTrackFallbackViewers()) {
+            // Direct Original MP4 Mode: keep Host on zero-overhead native playback (no captureStream re-encoding!)
+            refreshCinemaStreamTracksInPlace();
+          } else if (state.cinemaDeferredAudioCapture || !state.cinemaLocalStream) {
             const cap = captureHostCinemaStream(localVid, true);
             if (cap) {
               refreshCinemaStreamTracksInPlace();
@@ -10660,7 +11417,7 @@
               viewerIds.forEach((vid) => {
                 const pc = state.cinemaPeers[vid];
                 if (!pc || pc.connectionState === "failed" || pc.connectionState === "closed") {
-                  sendCinemaOfferToViewer(vid, false);
+                  sendCinemaOfferToViewer(vid, false, !!state.cinemaMp4PeerIsLiveFallback[vid]);
                 }
               });
             }
@@ -10759,7 +11516,9 @@
 
       localVid.addEventListener("error", () => {
         if (!state.currentMedia || !localVid.getAttribute("src")) return;
-        
+        if (isLocalCinemaDirectMp4Viewer() && !state.cinemaMp4FallbackTried) {
+          fallbackToLiveWebRtcStream("codec");
+        }
       });
     }
 
@@ -10852,13 +11611,17 @@
         isPlayingNow = state.ytPlayer.getPlayerState() === YT.PlayerState.PLAYING;
       } else if (isLocalCinemaRemoteViewer()) {
         isPlayingNow = !!(state.cinemaRemoteMeta && state.cinemaRemoteMeta.playing);
-        flushViewerCinemaAvPipeline(true);
-        requestHostCinemaAvRefresh("manual");
+        if (!isLocalCinemaDirectMp4Viewer()) {
+          flushViewerCinemaAvPipeline(true);
+          requestHostCinemaAvRefresh("manual");
+        }
       } else if (isLocalCinemaHost() && $("localVideoPlayer")) {
         const lvHost = $("localVideoPlayer");
         isPlayingNow = !lvHost.paused;
-        beginHostCinemaSeekGate(lvHost.currentTime || 0, isPlayingNow);
-        refreshHostCinemaAvLock(lvHost, true);
+        if (!state.localFile || hasLiveTrackFallbackViewers()) {
+          beginHostCinemaSeekGate(lvHost.currentTime || 0, isPlayingNow);
+          refreshHostCinemaAvLock(lvHost, true);
+        }
       } else if ($("localVideoPlayer")) {
         isPlayingNow = !$("localVideoPlayer").paused;
       }

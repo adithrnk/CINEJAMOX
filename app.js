@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.8.0";
+  const APP_BUILD_VERSION = "4.9.0";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.8.0 is Live! Permanently fixed video seek-bar audio bleed & jump desync: zero stale pre-seek time broadcasts, seek-echo suppression, clean heartbeat tagging, and a fresh zero-history audio boost portal rebuilt on every seek jump (0–100% native, 101–250% isolated boost).", time: "v4.8.0", read: false },
+    { id: "n1", text: "CINEJAMOX v4.9.0 is Live! Added Atomic Frame-Locked Lip-Sync Engine: keeps the audio pull-clock continuously locked during seeks and starts post-seek audio & video together in the exact same tick so micro lip-sync delay after jumping, pausing, playing, or rewinding is completely eliminated.", time: "v4.9.0", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -1162,9 +1162,9 @@
           chain.preGain.gain.value = targetGain;
         }
       } else if (mode === "fadeIn" && typeof chain.preGain.gain.linearRampToValueAtTime === "function") {
-        // Crisp 12ms click-free micro-fade when reopening the isolated audio portal after seek flush
+        // Ultra-crisp 4ms click-free micro-fade so dialogue attacks land on the exact lip-sync frame
         chain.preGain.gain.setValueAtTime(0, now);
-        chain.preGain.gain.linearRampToValueAtTime(targetGain, now + 0.012);
+        chain.preGain.gain.linearRampToValueAtTime(targetGain, now + 0.004);
       } else if (typeof chain.preGain.gain.setTargetAtTime === "function") {
         chain.preGain.gain.setTargetAtTime(targetGain, now, 0.008);
       } else {
@@ -1209,17 +1209,27 @@
     }
   }
 
+  // Silence & optionally swap in a fresh zero-history preGain node WITHOUT disconnecting the
+  // MediaElementAudioSourceNode pull-clock from the render graph (keeps audio/video phase-locked!).
+  function muteHostBoostPortalZeroHistory(rebuildNode = false) {
+    if (!state.hostBoostChain || !state.cinemaAudioCtx) return;
+    applyLoudnessChainParams(state.hostBoostChain, state.cinemaAudioCtx, 0, true, "instant");
+    if (rebuildNode && state.cinemaMediaSourceNode) {
+      if (state.hostBoostActive) {
+        try { state.cinemaMediaSourceNode.disconnect(state.hostBoostChain.input); } catch {}
+        state.hostBoostActive = false;
+      }
+      rebuildBoostPreGainNode(state.hostBoostChain, state.cinemaAudioCtx);
+      try {
+        state.cinemaMediaSourceNode.connect(state.hostBoostChain.input);
+        state.hostBoostActive = true;
+      } catch {}
+      state.hostBoostNeedsFreshNode = false;
+    }
+  }
+
   function disconnectHostBoostPortal(markFresh = false) {
-    if (state.hostBoostChain && state.cinemaAudioCtx) {
-      applyLoudnessChainParams(state.hostBoostChain, state.cinemaAudioCtx, 0, true, "instant");
-    }
-    if (state.cinemaMediaSourceNode && state.hostBoostChain && state.hostBoostActive) {
-      try { state.cinemaMediaSourceNode.disconnect(state.hostBoostChain.input); } catch {}
-      state.hostBoostActive = false;
-    }
-    if (markFresh && state.hostBoostChain) {
-      state.hostBoostNeedsFreshNode = true;
-    }
+    muteHostBoostPortalZeroHistory(markFresh);
   }
 
   function reconnectHostBoostPortal(pct, userMuted, mode = "fadeIn") {
@@ -1269,8 +1279,10 @@
     state.viewerBoostNeedsFreshNode = false;
   }
 
-  // Physically isolates & silences BOTH native <video> and the WebAudio boost portal
-  // during seek jumps so stale pre-seek PCM samples (e.g. 5:00 audio over 10:00 video) can NEVER leak!
+  // Atomically locks & flushes audio during seek jumps WITHOUT detaching the WebAudio pull-clock:
+  // 1) Zeros + swaps in a fresh zero-history preGain node synchronously (connected immediately!)
+  // 2) Mutes native <video> output strictly during seeking
+  // 3) Restores audio & starts playback together in ONE synchronous tick once the target frame is ready
   function beginLocalAudioSeekFlush(videoEl, targetTime = null, shouldPlay = null) {
     if (!videoEl) return;
     clearSeekFlushHandles();
@@ -1281,16 +1293,21 @@
       : (Number.isFinite(videoEl.currentTime) ? videoEl.currentTime : 0);
     state.cinemaSeekFlushResumePlay = typeof shouldPlay === "boolean" ? shouldPlay : !videoEl.paused;
 
-    // 1. Hard-zero & physically disconnect the intermediate WebAudio boost portal (mark for fresh zero-history preGain)
-    disconnectHostBoostPortal(true);
+    // 1. Zero & swap fresh zero-history preGain synchronously while KEEPING source->preGain connected
+    //    so Chromium/Safari never lose A/V pull-clock phase lock across seeks!
+    muteHostBoostPortalZeroHistory(true);
     if (state.viewerBoostChain && state.viewerBoostAudioCtx) {
       applyLoudnessChainParams(state.viewerBoostChain, state.viewerBoostAudioCtx, 0, true, "instant");
       if (state.viewerBoostSource) {
         try { state.viewerBoostSource.disconnect(state.viewerBoostChain.input); } catch {}
       }
-      state.viewerBoostNeedsFreshNode = true;
+      rebuildBoostPreGainNode(state.viewerBoostChain, state.viewerBoostAudioCtx);
+      if (state.viewerBoostSource) {
+        try { state.viewerBoostSource.connect(state.viewerBoostChain.input); } catch {}
+      }
+      state.viewerBoostNeedsFreshNode = false;
     }
-    // 2. Hard-mute native hardware decoder output during the jump
+    // 2. Hard-mute native hardware decoder output strictly while seeking
     videoEl.muted = true;
 
     // 3. Tight safety release so audio can NEVER stay stuck muted on slow 4G buffering or aborted seek
@@ -1300,7 +1317,6 @@
       if (!videoEl.seeking) {
         completeLocalAudioSeekFlushNow(videoEl, seq);
       } else {
-        // Give an active slow range-seek one more short window
         state.cinemaSeekFlushTimer = setTimeout(() => {
           if (seq !== state.cinemaSeekFlushSeq) return;
           state.cinemaSeekFlushTimer = null;
@@ -1313,13 +1329,14 @@
   function completeLocalAudioSeekFlushNow(videoEl, seq) {
     if (seq !== state.cinemaSeekFlushSeq) return;
     clearSeekFlushHandles();
+    const shouldResumePlay = !!state.cinemaSeekFlushResumePlay;
     state.cinemaSeekFlushing = false;
+    state.cinemaSeekFlushResumePlay = false;
     if (!videoEl) return;
 
     const pct = Math.max(0, Math.min(250, Math.round(Number(state.volumePercent ?? 100))));
     const userMuted = pct === 0 || !!state.cinemaUserMuted;
 
-    // If a live-fallback viewer boost portal was isolated during seek, rebuild a fresh zero-history node
     if (state.viewerBoostNeedsFreshNode && state.viewerBoostChain && state.viewerBoostAudioCtx) {
       rebuildBoostPreGainNode(state.viewerBoostChain, state.viewerBoostAudioCtx);
       if (state.viewerBoostSource) {
@@ -1328,8 +1345,11 @@
       state.viewerBoostNeedsFreshNode = false;
     }
 
-    // Reopen audio portal cleanly ONLY after the old ring buffer is drained
+    // STEP A: Reopen audio portal FIRST (instant sample-accurate clock lock)
     if (state.cinemaMediaSourceNode && state.hostBoostChain && state.cinemaAudioCtx) {
+      if (state.cinemaAudioCtx.state === "suspended") {
+        state.cinemaAudioCtx.resume().catch(() => {});
+      }
       videoEl.volume = 1.0;
       videoEl.muted = false;
       reconnectHostBoostPortal(pct, userMuted, "fadeIn");
@@ -1337,54 +1357,36 @@
     } else {
       syncCinemaAudioOutputAndBoost();
     }
+
+    // STEP B: Start playback in the EXACT SAME synchronous tick so frame #1 and sample #1
+    //         leave the decoder together with ZERO unmute-delay micro lip-sync offset!
+    if (shouldResumePlay && videoEl.paused && !videoEl.ended) {
+      videoEl.play().catch(() => {});
+    }
   }
 
-  function scheduleCompleteLocalAudioSeekFlush(videoEl, targetTime = null) {
+  function scheduleCompleteLocalAudioSeekFlush(videoEl, _targetTime = null) {
     if (!videoEl || !state.cinemaSeekFlushing) return;
     const seq = state.cinemaSeekFlushSeq;
     clearSeekFlushHandles();
 
-    const target = (typeof targetTime === "number" && Number.isFinite(targetTime))
-      ? targetTime
-      : (Number.isFinite(state.cinemaSeekFlushTarget) ? state.cinemaSeekFlushTarget : videoEl.currentTime || 0);
-
-    // Resume playback first so the browser commits the new post-seek keyframe & drains stale audio while muted
-    if (state.cinemaSeekFlushResumePlay && videoEl.paused && !videoEl.ended) {
-      videoEl.play().catch(() => {});
-    }
-
-    const drainMs = state.cinemaMediaSourceNode ? 85 : 25;
-    const finalizeAfterDrain = () => {
+    // Brief silent pre-play flush (12ms native / 24ms WebAudio ≈ 9 render quanta of pure zeros)
+    // while video stays paused & muted until the target keyframe is decoded (readyState >= 2).
+    // Then completeLocalAudioSeekFlushNow() unmutes + plays ATOMICALLY in ONE tick!
+    const flushMs = state.cinemaMediaSourceNode ? 24 : 12;
+    const startedAt = Date.now();
+    const waitAndOpen = () => {
       if (seq !== state.cinemaSeekFlushSeq) return;
-      state.cinemaSeekFlushTimer = setTimeout(() => {
-        completeLocalAudioSeekFlushNow(videoEl, seq);
-      }, drainMs);
+      const frameReady = !videoEl.seeking && (videoEl.readyState >= 2 || Date.now() - startedAt >= 160);
+      if (frameReady) {
+        state.cinemaSeekFlushTimer = setTimeout(() => {
+          completeLocalAudioSeekFlushNow(videoEl, seq);
+        }, flushMs);
+      } else {
+        state.cinemaSeekFlushTimer = setTimeout(waitAndOpen, 16);
+      }
     };
-
-    if (!videoEl.paused && typeof videoEl.requestVideoFrameCallback === "function") {
-      let frameDone = false;
-      const safety = setTimeout(() => {
-        if (frameDone || seq !== state.cinemaSeekFlushSeq) return;
-        frameDone = true;
-        finalizeAfterDrain();
-      }, 140);
-      state.cinemaSeekFlushTimer = safety;
-      const onFrame = (_now, meta) => {
-        if (frameDone || seq !== state.cinemaSeekFlushSeq) return;
-        const landed = !meta || !Number.isFinite(meta.mediaTime) || Math.abs(meta.mediaTime - target) <= 0.6;
-        if (landed && !videoEl.seeking) {
-          frameDone = true;
-          clearTimeout(safety);
-          state.cinemaSeekFlushVfcId = 0;
-          finalizeAfterDrain();
-        } else {
-          state.cinemaSeekFlushVfcId = videoEl.requestVideoFrameCallback(onFrame);
-        }
-      };
-      state.cinemaSeekFlushVfcId = videoEl.requestVideoFrameCallback(onFrame);
-    } else {
-      finalizeAfterDrain();
-    }
+    waitAndOpen();
   }
 
   function performCleanLocalSeek(videoEl, targetTime, wantPlay) {
@@ -1395,10 +1397,15 @@
 
     beginLocalAudioSeekFlush(videoEl, clamped, wantPlay);
     videoEl.playbackRate = 1.0;
+    try {
+      if ("preservesPitch" in videoEl) videoEl.preservesPitch = true;
+      if ("webkitPreservesPitch" in videoEl) videoEl.webkitPreservesPitch = true;
+    } catch {}
     state.cinemaMp4LastSeekAt = Date.now();
 
-    // Force decoder to dump ALL queued pre-seek (e.g. 5:00) audio frames on jump > 0.35s or pause-seek
-    if (!videoEl.paused && (!wantPlay || jumpDist > 0.35)) {
+    // Pause cleanly before seeking even on short jumps (>0.12s) so the decoder dumps ALL queued
+    // pre-seek audio frames and restarts audio + video ATOMICALLY together on seeked!
+    if (!videoEl.paused && (!wantPlay || jumpDist > 0.12)) {
       if (wantPlay) state.cinemaSeekInternalPause = true;
       try { videoEl.pause(); } catch {}
       if (wantPlay) setTimeout(() => { state.cinemaSeekInternalPause = false; }, 0);
@@ -1406,7 +1413,7 @@
 
     try { videoEl.currentTime = clamped; } catch {}
 
-    // If browser reported seek completed synchronously (cached keyframe / paused jump), schedule flush finish
+    // If browser reported seek completed synchronously (cached keyframe / paused jump), schedule atomic open
     if (!videoEl.seeking) {
       scheduleCompleteLocalAudioSeekFlush(videoEl, clamped);
     }
@@ -1640,10 +1647,10 @@
       return;
     }
 
-    // While an isolated seek-flush is active, NEVER reopen audio prematurely!
+    // While an isolated seek-flush is active, keep audio silent WITHOUT breaking the pull-clock!
     if (state.cinemaSeekFlushing) {
       lv.muted = true;
-      disconnectHostBoostPortal();
+      muteHostBoostPortalZeroHistory(false);
       if (state.viewerBoostChain && state.viewerBoostAudioCtx) {
         applyLoudnessChainParams(state.viewerBoostChain, state.viewerBoostAudioCtx, 0, true, "instant");
       }
@@ -11629,7 +11636,8 @@
           }
           syncCinemaAudioOutputAndBoost();
           refreshCinemaStreamTracksInPlace();
-          if (!state.cinemaSeekFlushing) {
+          const justSentSeek = Date.now() - (state.cinemaLastSeekAt || 0) < 900;
+          if (!state.cinemaSeekFlushing && !justSentSeek) {
             pushHostStateOverDataChannel(null, "play");
           }
         }
@@ -11654,6 +11662,9 @@
         // Ignore the brief internal pause used by performCleanLocalSeek to flush old pre-seek audio frames
         if (state.cinemaSeekInternalPause) return;
         if (state.currentMedia?.source === "local" && resumeCinemaAfterUnexpectedPause(localVid)) return;
+        if (!state.cinemaSeekFlushing) {
+          state.cinemaSeekFlushResumePlay = false;
+        }
         if (state.currentMedia?.source === "local" && !document.hidden) {
           state.currentMedia.playing = false;
         }

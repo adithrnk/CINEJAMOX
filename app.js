@@ -10,7 +10,7 @@
    ========================================================= */
 
 (() => {
-  const APP_BUILD_VERSION = "4.9.0";
+  const APP_BUILD_VERSION = "5.0.0";
   const SYNC_SUPPRESS_MS = 40;
   const LOAD_SUPPRESS_MS = 350;
   const YT_SEEK_POLL_MS = 100;
@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.9.0 is Live! Added Atomic Frame-Locked Lip-Sync Engine: keeps the audio pull-clock continuously locked during seeks and starts post-seek audio & video together in the exact same tick so micro lip-sync delay after jumping, pausing, playing, or rewinding is completely eliminated.", time: "v4.9.0", read: false },
+    { id: "n1", text: "CINEJAMOX v5.0.0 is Live! Permanently fixed Host mute cutout on iPad/iOS, fully isolated Voice Chat Mic with instant OS mic release when muted, and upgraded instant Join/Exit popups with sound & anti-spam protection — keeping all v4.9.0 zero-delay lip-sync & seek fixes intact!", time: "v5.0.0", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -421,6 +421,7 @@
     })(),
     wakeLockSentinel: null,
     voicePeerIds: [],
+    micEpoch: 0,
     bossComplaintsLoaded: false,
     globalProfileSyncedOnce: false,
     ytSubtitlesEnabled: false,
@@ -748,7 +749,24 @@
     return `${Math.floor(mins / 60)}h ${mins % 60}m`;
   }
 
-  function showToast(msg) {
+  const _recentToastTimestamps = new Map();
+  function showToast(msg, opts = {}) {
+    const cleanMsg = String(msg || "").trim();
+    if (!cleanMsg) return;
+    const now = Date.now();
+    const priority = !!(opts && opts.priority);
+    const dedupMs = typeof opts?.dedupMs === "number" ? opts.dedupMs : (priority ? 1000 : 1800);
+    if (!opts?.allowDuplicate) {
+      const lastTs = _recentToastTimestamps.get(cleanMsg) || 0;
+      if (now - lastTs < dedupMs) return;
+    }
+    _recentToastTimestamps.set(cleanMsg, now);
+    if (_recentToastTimestamps.size > 40) {
+      for (const [k, t] of _recentToastTimestamps) {
+        if (now - t > 10000) _recentToastTimestamps.delete(k);
+      }
+    }
+
     let wrap = $("toastContainer");
     const nativeFsEl = document.fullscreenElement || document.webkitFullscreenElement;
     if (nativeFsEl && nativeFsEl.id === "playerStage") {
@@ -762,11 +780,20 @@
       wrap = fsHost;
     }
     if (!wrap) return;
+
+    // Hard cap: max 2 simultaneous toasts so popups never pile up uncontrollably
+    while (wrap.children.length >= 2) {
+      const stale = Array.from(wrap.children).find((node) => node.dataset.priority !== "1") || wrap.firstElementChild;
+      if (!stale) break;
+      stale.remove();
+    }
+
     const el = document.createElement("div");
     el.className = "toast";
-    el.textContent = msg;
+    el.dataset.priority = priority ? "1" : "0";
+    el.textContent = cleanMsg;
     wrap.appendChild(el);
-    setTimeout(() => { el.remove(); }, 3200);
+    setTimeout(() => { el.remove(); }, priority ? 3400 : 2800);
   }
 
   function escapeHtml(str) {
@@ -1419,19 +1446,70 @@
     }
   }
 
+  let _globalAudioResumeBound = false;
+  function resumeAllSuspendedMediaAudioContexts() {
+    try {
+      if (state.cinemaAudioCtx && state.cinemaAudioCtx.state !== "running" && state.cinemaAudioCtx.state !== "closed") {
+        state.cinemaAudioCtx.resume().then(() => {
+          if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "running") {
+            syncCinemaAudioOutputAndBoost();
+          }
+        }).catch(() => {});
+      }
+      if (state.viewerBoostAudioCtx && state.viewerBoostAudioCtx.state !== "running" && state.viewerBoostAudioCtx.state !== "closed") {
+        state.viewerBoostAudioCtx.resume().then(() => {
+          if (state.viewerBoostAudioCtx && state.viewerBoostAudioCtx.state === "running") {
+            syncCinemaAudioOutputAndBoost();
+          }
+        }).catch(() => {});
+      }
+      if (typeof sharedUiAudioCtx !== "undefined" && sharedUiAudioCtx && sharedUiAudioCtx.state !== "running" && sharedUiAudioCtx.state !== "closed") {
+        sharedUiAudioCtx.resume().catch(() => {});
+      }
+    } catch {}
+  }
+
+  function ensureGlobalAudioResumeListener() {
+    if (_globalAudioResumeBound) return;
+    _globalAudioResumeBound = true;
+    const onGesture = () => {
+      resumeAllSuspendedMediaAudioContexts();
+    };
+    ["pointerdown", "touchend", "click", "keydown"].forEach((evName) => {
+      try { document.addEventListener(evName, onGesture, { passive: true, capture: true }); } catch {}
+    });
+  }
+
   function bindAudioCtxStateSync(ctx) {
+    ensureGlobalAudioResumeListener();
     if (!ctx || ctx._cjxStateBound) return;
     ctx._cjxStateBound = true;
-    try {
-      ctx.addEventListener("statechange", () => {
-        if (ctx.state === "running") {
-          syncCinemaAudioOutputAndBoost();
+    const handleState = () => {
+      if (ctx.state === "running") {
+        ensureCinemaUnmuteOverlay(false);
+        syncCinemaAudioOutputAndBoost();
+      } else if (ctx.state === "interrupted" || ctx.state === "suspended") {
+        // On iPad/iOS WebKit, notifications, Control Center, or mic toggles can interrupt AudioContext
+        // and silently mute a bound <video> element. Auto-resume and show recovery button if still blocked.
+        const lv = $("localVideoPlayer");
+        const isPlayingCinema = !!(state.currentMedia?.source === "local" && lv && !lv.paused && !lv.ended);
+        const needsRecovery = isPlayingCinema && !state.cinemaUserMuted && (state.volumePercent ?? 100) > 0 &&
+          ((ctx === state.cinemaAudioCtx && !!state.cinemaMediaSourceNode) ||
+           (ctx === state.viewerBoostAudioCtx && !!state.cinemaBoosterActive));
+        if (needsRecovery) {
+          ctx.resume().catch(() => {});
+          setTimeout(() => {
+            if ((ctx.state === "interrupted" || ctx.state === "suspended") && lv && !lv.paused && !state.cinemaUserMuted) {
+              ensureCinemaUnmuteOverlay(true, "🔊 Tap to Restore Sound");
+            }
+          }, 260);
         }
-      });
+      }
+    };
+    try {
+      ctx.addEventListener("statechange", handleState);
     } catch {
-      ctx.onstatechange = () => {
-        if (ctx.state === "running") syncCinemaAudioOutputAndBoost();
-      };
+      ctx.onstatechange = handleState;
     }
   }
 
@@ -1534,8 +1612,11 @@
       if (!state.hostBoostChain) state.hostBoostChain = buildPeakLoudnessChain(ctx);
 
       if (!state.cinemaMediaSourceNode) {
-        // Avoid permanently hijacking native <video> before AudioContext is running & playing
-        if (ctx.state !== "running" && videoEl.paused) return false;
+        // CRITICAL iPad/iOS WebKit FIX:
+        // NEVER bind createMediaElementSource(videoEl) while AudioContext is "suspended" or "interrupted"!
+        // Otherwise WebKit permanently hijacks <video> speaker output into a silent AudioContext,
+        // muting ONLY the Host (e.g. at 200% volume) while every Viewer keeps hearing fine!
+        if (ctx.state !== "running") return false;
         state.cinemaMediaSourceNode = ctx.createMediaElementSource(videoEl);
       }
       if (!state.hostSpeakerWired) {
@@ -1678,6 +1759,11 @@
         }
         lv.muted = false;
         lv.volume = 1.0;
+        if (state.cinemaAudioCtx && state.cinemaAudioCtx.state !== "running" && !lv.paused && !userMuted) {
+          ensureCinemaUnmuteOverlay(true, "🔊 Tap to Restore Sound");
+        } else if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "running") {
+          ensureCinemaUnmuteOverlay(false);
+        }
         reconnectHostBoostPortal(pct, userMuted, userMuted ? "instant" : "smooth");
         state.cinemaBoosterActive = pct > 100 && !userMuted;
         return;
@@ -1688,6 +1774,7 @@
     state.cinemaBoosterActive = false;
     lv.volume = Math.max(0, Math.min(1, pct / 100));
     lv.muted = userMuted;
+    if (!userMuted && !lv.paused) ensureCinemaUnmuteOverlay(false);
   }
 
   function applyMasterVolumePercent(rawPct, savePref = true) {
@@ -2360,9 +2447,9 @@
     }
 
     const cleanName = String(participant.name || "Guest").trim() || "Guest";
-    // Fire loud chime and instant popup simultaneously (0ms delay)
+    // Fire instant visual popup first (0ms), then play loud chime immediately
+    showToast(action === "join" ? `🎉 ${cleanName} joined the room` : `👋 ${cleanName} exited the room`, { priority: true });
     playUserJoinSound(action);
-    showToast(action === "join" ? `🎉 ${cleanName} joined the room` : `👋 ${cleanName} exited the room`);
   }
 
   function showUserJoinedPopup(name, participant = {}) {
@@ -2424,6 +2511,8 @@
   }
 
   function cleanupAllVoiceConnections() {
+    // Always release OS microphone hardware cleanly when leaving/switching/disbanding a room
+    stopAllMicTracksAndRelease(false);
     Object.keys(state.rtcPeers).forEach(cleanupPeerConnection);
     if (state.rtcSignalRef) {
       try { state.rtcSignalRef.off(); } catch {}
@@ -3294,7 +3383,7 @@
     pill.classList.remove("hidden");
   }
 
-  function ensureCinemaUnmuteOverlay(show) {
+  function ensureCinemaUnmuteOverlay(show, labelText = "🔊 Tap to Unmute Movie") {
     const wrap = $("localPlayerWrap");
     if (!wrap) return;
     let btn = $("cinemaUnmuteBtn");
@@ -3322,37 +3411,38 @@
         "box-shadow:0 8px 24px rgba(0,0,0,0.55)",
         "cursor:pointer"
       ].join(";");
-      btn.textContent = "🔊 Tap to Unmute Movie";
       btn.onclick = (e) => {
         e.stopPropagation();
         const lv = $("localVideoPlayer");
-        if (isLocalCinemaRemoteViewer()) {
-          state.cinemaUserMuted = false;
-          if (state.volumePercent === 0) state.volumePercent = state.lastNonZeroVolume || 100;
-          syncCinemaAudioOutputAndBoost();
-          const plays = [];
-          if (lv) plays.push(lv.play().catch(() => {}));
-          Promise.all(plays).then(() => {
-            btn.classList.add("hidden");
-            setCinemaLoadingOverlay(false);
-            updateSoundToggleControls();
-          });
-          return;
-        }
+        state.cinemaUserMuted = false;
+        if ((state.volumePercent ?? 0) <= 0) state.volumePercent = state.lastNonZeroVolume || 100;
+        // Synchronously resume both Host & Viewer WebAudio contexts inside the user gesture (fixes iPad mute!)
+        try {
+          if (state.cinemaAudioCtx && state.cinemaAudioCtx.state !== "running") {
+            state.cinemaAudioCtx.resume().then(() => syncCinemaAudioOutputAndBoost()).catch(() => {});
+          }
+          if (state.viewerBoostAudioCtx && state.viewerBoostAudioCtx.state !== "running") {
+            state.viewerBoostAudioCtx.resume().then(() => syncCinemaAudioOutputAndBoost()).catch(() => {});
+          }
+        } catch {}
+        syncCinemaAudioOutputAndBoost();
         if (lv) {
           lv.muted = false;
           lv.play().then(() => {
             btn.classList.add("hidden");
             setCinemaLoadingOverlay(false);
+            updateSoundToggleControls();
           }).catch(() => {
             showToast("Playback is blocked by the browser. Tap Play on the video to enable sound.");
           });
           return;
         }
         btn.classList.add("hidden");
+        updateSoundToggleControls();
       };
       wrap.appendChild(btn);
     }
+    btn.textContent = labelText;
     btn.classList.remove("hidden");
   }
 
@@ -6934,7 +7024,10 @@
           });
           saveLS("cjx_notifs", state.notifications);
           hasNew = true;
-          showToast("🔔 " + item.text);
+          // Only toast genuinely fresh broadcast notifications (avoid old-history popup spam on join)
+          if (!item.createdAt || Date.now() - Number(item.createdAt) < 120000) {
+            showToast("🔔 " + item.text);
+          }
         }
       });
       if (hasNew) renderNotifications();
@@ -7065,6 +7158,10 @@
       renderParticipants();
       if (isNew) showUserJoinedPopup(packet.user.name || "Guest", packet.user);
     } else if (packet.type === "presenceExit") {
+      if (packet.user?.uid && packet.user.uid !== state.user.uid) {
+        delete state.participants[packet.user.uid];
+        renderParticipants();
+      }
       showUserExitedPopup(packet.user?.name || "Guest", packet.user || {});
     } else if (packet.type === "chat" && packet.message) {
       state.messages.push(packet.message);
@@ -9824,183 +9921,226 @@
     box.scrollTop = box.scrollHeight;
   }
 
-  // ---------- Single Mute/Unmute Voice Mic Button (Synced with Fullscreen + WebRTC) ----------
+  // ---------- Strictly Isolated Voice Chat Mic (Zero Movie/Sync Coupling + Instant OS Release) ----------
+  function stopAllMicTracksAndRelease(updateSync = true) {
+    state.micEpoch = (state.micEpoch || 0) + 1;
+    const stopTrackSafe = (t) => {
+      try {
+        if (t && t.readyState !== "ended") t.stop();
+      } catch {}
+    };
+
+    if (state.localStream) {
+      state.localStream.getTracks().forEach(stopTrackSafe);
+      state.localStream = null;
+    }
+    if (state.rawMicStream) {
+      state.rawMicStream.getTracks().forEach(stopTrackSafe);
+      state.rawMicStream = null;
+    }
+    if (state.voiceAudioCtx) {
+      try { state.voiceAudioCtx.close().catch(() => {}); } catch {}
+      state.voiceAudioCtx = null;
+    }
+
+    // Stop any audio sender tracks & switch transceivers back to recvonly so OS mic indicator turns OFF immediately
+    Object.values(state.rtcPeers || {}).forEach((pc) => {
+      if (!pc || pc.connectionState === "closed") return;
+      if (typeof pc.getSenders === "function") {
+        pc.getSenders().forEach((sender) => {
+          if (sender.track && sender.track.kind === "audio") {
+            stopTrackSafe(sender.track);
+            if (typeof sender.replaceTrack === "function") {
+              sender.replaceTrack(null).catch(() => {});
+            }
+          }
+        });
+      }
+      if (typeof pc.getTransceivers === "function") {
+        pc.getTransceivers().forEach((trans) => {
+          try {
+            const isAudio = trans.receiver?.track?.kind === "audio" || trans.sender?.track?.kind === "audio";
+            if (isAudio && (trans.direction === "sendrecv" || trans.direction === "sendonly")) {
+              trans.direction = "recvonly";
+            }
+          } catch {}
+        });
+      }
+    });
+
+    state.micActive = false;
+    const btn = $("micToggleBtn");
+    const mutedIcon = $("micMutedIcon");
+    const liveIcon = $("micLiveIcon");
+    const statusTxt = $("voiceStatusText");
+    if (btn) {
+      btn.classList.remove("live");
+      btn.classList.add("muted");
+      btn.title = "Unmute Microphone";
+    }
+    if (liveIcon) liveIcon.classList.add("hidden");
+    if (mutedIcon) mutedIcon.classList.remove("hidden");
+    if (statusTxt) {
+      statusTxt.textContent = "Mic Muted";
+      statusTxt.classList.remove("live");
+    }
+    updateFsMicButtonUI();
+
+    if (updateSync) {
+      syncPresenceToRoom();
+      // Gently resume movie AudioContext if iOS AVAudioSession switch back from PlayAndRecord interrupted it
+      setTimeout(() => {
+        try {
+          resumeAllSuspendedMediaAudioContexts();
+        } catch {}
+      }, 150);
+    }
+  }
+
   async function toggleMic(forceState) {
+    const target = typeof forceState === "boolean" ? forceState : !state.micActive;
+    // Turning OFF MUST always succeed immediately (even while getUserMedia is pending!)
+    if (!target) {
+      stopAllMicTracksAndRelease(true);
+      return;
+    }
     if (state.micToggleInFlight) return;
     state.micToggleInFlight = true;
     try {
-      await toggleMicInternal(forceState);
+      await toggleMicInternal(true);
     } finally {
       state.micToggleInFlight = false;
     }
   }
 
-  async function toggleMicInternal(forceState) {
-    unlockRemoteAudioPlayback();
-    const target = typeof forceState === "boolean" ? forceState : !state.micActive;
+  async function toggleMicInternal(target) {
+    if (!target) {
+      stopAllMicTracksAndRelease(true);
+      return;
+    }
+    // Unlock ONLY voice-chat remote audio elements (never touches movie playback, seek, or sync!)
+    Object.values(state.rtcAudioEls || {}).forEach((el) => {
+      if (el && el.paused && el.srcObject) el.play().catch(() => {});
+    });
+
+    const myEpoch = ++state.micEpoch;
     const btn = $("micToggleBtn");
     const mutedIcon = $("micMutedIcon");
     const liveIcon = $("micLiveIcon");
     const statusTxt = $("voiceStatusText");
 
-    if (target) {
-      try {
-        if (state.localStream && !state.localStream.getAudioTracks().some((track) => track.readyState === "live")) {
-          state.localStream.getTracks().forEach((track) => track.stop());
-          state.localStream = null;
-          if (state.rawMicStream) {
-            state.rawMicStream.getTracks().forEach((track) => track.stop());
-            state.rawMicStream = null;
-          }
-          if (state.voiceAudioCtx) {
-            state.voiceAudioCtx.close().catch(() => {});
-            state.voiceAudioCtx = null;
-          }
+    try {
+      if (state.localStream && !state.localStream.getAudioTracks().some((track) => track.readyState === "live")) {
+        stopAllMicTracksAndRelease(false);
+      }
+      if (!state.localStream) {
+        let rawStream;
+        try {
+          rawStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+              channelCount: 1
+            }
+          });
+        } catch {
+          rawStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         }
-        if (!state.localStream) {
-          let rawStream;
-          try {
-            rawStream = await navigator.mediaDevices.getUserMedia({
-              audio: {
-                echoCancellation: true,
-                noiseSuppression: true,
-                autoGainControl: true,
-                channelCount: 1
-              }
-            });
-          } catch {
-            rawStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          }
-          state.rawMicStream = rawStream;
 
-          // Reliable WebRTC Audio Pipeline with Noise Suppression & Echo Cancellation
-          let voiceCtx = null;
-          try {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (AudioCtx && !isAppleDevice()) {
-              const ctx = new AudioCtx();
-              voiceCtx = ctx;
-              if (ctx.state === "suspended") await ctx.resume().catch(() => {});
-              const source = ctx.createMediaStreamSource(rawStream);
-              const highpass = ctx.createBiquadFilter();
-              highpass.type = "highpass";
-              highpass.frequency.value = 120;
-              highpass.Q.value = 0.7;
+        // If user turned Mic OFF or exited room while permission prompt was open, immediately release OS mic!
+        if (myEpoch !== state.micEpoch) {
+          rawStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+          return;
+        }
+        state.rawMicStream = rawStream;
 
-              const presence = ctx.createBiquadFilter();
-              presence.type = "peaking";
-              presence.frequency.value = 2800;
-              presence.gain.value = 3.5;
-              presence.Q.value = 1.0;
+        // Completely isolated Voice Audio Pipeline (separate AudioContext; never shared with movie player)
+        let voiceCtx = null;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx && !isAppleDevice()) {
+            const ctx = new AudioCtx();
+            voiceCtx = ctx;
+            if (ctx.state === "suspended") await ctx.resume().catch(() => {});
+            const source = ctx.createMediaStreamSource(rawStream);
+            const highpass = ctx.createBiquadFilter();
+            highpass.type = "highpass";
+            highpass.frequency.value = 120;
+            highpass.Q.value = 0.7;
 
-              const lowpass = ctx.createBiquadFilter();
-              lowpass.type = "lowpass";
-              lowpass.frequency.value = 6500;
-              lowpass.Q.value = 0.7;
+            const presence = ctx.createBiquadFilter();
+            presence.type = "peaking";
+            presence.frequency.value = 2800;
+            presence.gain.value = 3.5;
+            presence.Q.value = 1.0;
 
-              const compressor = ctx.createDynamicsCompressor();
-              compressor.threshold.value = -22;
-              compressor.knee.value = 18;
-              compressor.ratio.value = 4.5;
-              compressor.attack.value = 0.004;
-              compressor.release.value = 0.14;
+            const lowpass = ctx.createBiquadFilter();
+            lowpass.type = "lowpass";
+            lowpass.frequency.value = 6500;
+            lowpass.Q.value = 0.7;
 
-              const dest = ctx.createMediaStreamDestination();
-              source.connect(highpass);
-              highpass.connect(presence);
-              presence.connect(lowpass);
-              lowpass.connect(compressor);
-              compressor.connect(dest);
+            const compressor = ctx.createDynamicsCompressor();
+            compressor.threshold.value = -22;
+            compressor.knee.value = 18;
+            compressor.ratio.value = 4.5;
+            compressor.attack.value = 0.004;
+            compressor.release.value = 0.14;
 
-              if (dest.stream && dest.stream.getAudioTracks().length > 0) {
-                state.voiceAudioCtx = ctx;
-                state.localStream = dest.stream;
-              } else {
-                ctx.close().catch(() => {});
-                state.localStream = rawStream;
-              }
+            const dest = ctx.createMediaStreamDestination();
+            source.connect(highpass);
+            highpass.connect(presence);
+            presence.connect(lowpass);
+            lowpass.connect(compressor);
+            compressor.connect(dest);
+
+            if (dest.stream && dest.stream.getAudioTracks().length > 0) {
+              state.voiceAudioCtx = ctx;
+              state.localStream = dest.stream;
             } else {
-              // On iOS/iPadOS/Mac Safari, native hardware AEC/NS/AGC is cleaner and never drops WebRTC audio
+              ctx.close().catch(() => {});
               state.localStream = rawStream;
             }
-          } catch {
-            if (voiceCtx) voiceCtx.close().catch(() => {});
+          } else {
             state.localStream = rawStream;
           }
+        } catch {
+          if (voiceCtx) voiceCtx.close().catch(() => {});
+          state.localStream = rawStream;
         }
-        if (state.voiceAudioCtx && state.voiceAudioCtx.state === "suspended") {
-          state.voiceAudioCtx.resume().catch(() => {});
-        }
-        if (state.rawMicStream) {
-          state.rawMicStream.getAudioTracks().forEach((t) => (t.enabled = true));
-        }
-        state.localStream.getAudioTracks().forEach((t) => (t.enabled = true));
-        state.micActive = true;
-        if (btn) {
-          btn.classList.remove("muted");
-          btn.classList.add("live");
-          btn.title = "Mute Microphone";
-        }
-        if (mutedIcon) mutedIcon.classList.add("hidden");
-        if (liveIcon) liveIcon.classList.remove("hidden");
-        if (statusTxt) {
-          statusTxt.textContent = "Mic Live";
-          statusTxt.classList.add("live");
-        }
-        updateFsMicButtonUI();
-        await attachLocalTrackToAllPeers();
-        showToast("Microphone is LIVE — Room can hear you");
-      } catch {
-        showToast("Microphone permission denied or unavailable.");
+      }
+      if (myEpoch !== state.micEpoch) {
+        stopAllMicTracksAndRelease(false);
         return;
       }
-    } else {
-      // Stop all mic tracks completely so browser/OS releases microphone hardware immediately
-      if (state.localStream) {
-        state.localStream.getTracks().forEach((t) => {
-          try { t.stop(); } catch {}
-        });
-        state.localStream = null;
+      if (state.voiceAudioCtx && state.voiceAudioCtx.state === "suspended") {
+        state.voiceAudioCtx.resume().catch(() => {});
       }
       if (state.rawMicStream) {
-        state.rawMicStream.getTracks().forEach((t) => {
-          try { t.stop(); } catch {}
-        });
-        state.rawMicStream = null;
+        state.rawMicStream.getAudioTracks().forEach((t) => (t.enabled = true));
       }
-      if (state.voiceAudioCtx) {
-        try { state.voiceAudioCtx.close().catch(() => {}); } catch {}
-        state.voiceAudioCtx = null;
-      }
-
-      // Detach stopped mic track from active WebRTC voice senders
-      Object.values(state.rtcPeers || {}).forEach((pc) => {
-        if (!pc || pc.connectionState === "closed" || typeof pc.getSenders !== "function") return;
-        pc.getSenders().forEach((sender) => {
-          if (sender.track && sender.track.kind === "audio" && typeof sender.replaceTrack === "function") {
-            sender.replaceTrack(null).catch(() => {});
-          }
-        });
-      });
-
-      state.micActive = false;
+      state.localStream.getAudioTracks().forEach((t) => (t.enabled = true));
+      state.micActive = true;
       if (btn) {
-        btn.classList.remove("live");
-        btn.classList.add("muted");
-        btn.title = "Unmute Microphone";
+        btn.classList.remove("muted");
+        btn.classList.add("live");
+        btn.title = "Mute Microphone";
       }
-      if (liveIcon) liveIcon.classList.add("hidden");
-      if (mutedIcon) mutedIcon.classList.remove("hidden");
+      if (mutedIcon) mutedIcon.classList.add("hidden");
+      if (liveIcon) liveIcon.classList.remove("hidden");
       if (statusTxt) {
-        statusTxt.textContent = "Mic Muted";
-        statusTxt.classList.remove("live");
+        statusTxt.textContent = "Mic Live";
+        statusTxt.classList.add("live");
       }
       updateFsMicButtonUI();
-
-      // Restore full media-channel volume on mobile after releasing mic
-      setTimeout(() => {
-        try { syncCinemaAudioOutputAndBoost(); } catch {}
-      }, 150);
+      await attachLocalTrackToAllPeers();
+      // Gently guard movie AudioContext if iOS AVAudioSession switched to PlayAndRecord
+      setTimeout(() => { try { resumeAllSuspendedMediaAudioContexts(); } catch {} }, 180);
+      showToast("Microphone is LIVE — Room can hear you");
+    } catch {
+      stopAllMicTracksAndRelease(false);
+      showToast("Microphone permission denied or unavailable.");
+      return;
     }
 
     syncPresenceToRoom();
@@ -11098,25 +11238,9 @@
         }
       } catch {}
 
-      // 2. Microphone Permission (one-time prompt; never asks repeatedly once asked/granted)
-      try {
-        if (micAsked) return;
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-        let micPermState = "prompt";
-        if (navigator.permissions && typeof navigator.permissions.query === "function") {
-          try {
-            const st = await navigator.permissions.query({ name: "microphone" });
-            micPermState = st.state;
-          } catch {}
-        }
-        if (micPermState === "granted" || micPermState === "denied") {
-          localStorage.setItem("cjx_mic_perm_granted", "1");
-          return;
-        }
-        localStorage.setItem("cjx_mic_perm_granted", "1");
-        const tempStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        tempStream.getTracks().forEach((t) => t.stop());
-      } catch {}
+      // 2. Do NOT eagerly open getUserMedia() on splash entry!
+      //    Microphone permission is requested ONLY when the user explicitly taps the Mic button next to Chat.
+      //    This keeps the browser/iPad orange mic indicator 100% OFF and prevents AVAudioSession from muting Host movies!
     }
 
     if ($("enterAppBtn")) $("enterAppBtn").onclick = () => {

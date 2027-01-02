@@ -9,6 +9,9 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="CINEJAMOX" />
   <title>CINEJAMOX — Private Watch Party</title>
+  <meta name="description" content="Private synchronized watch party platform with AES-256-GCM encryption, voice chat, and Gradient Motion themes." />
+  <meta property="og:title" content="CINEJAMOX — Private Watch Party" />
+  <meta property="og:description" content="Private synchronized watch party platform with AES-256-GCM encryption, voice chat, and Gradient Motion themes." />
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
   <link rel="apple-touch-icon" href="assets/icon.svg" />
@@ -16,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <noscript><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="styles.css?v=4.5.26" />
+  <link rel="stylesheet" href="styles.css?v=4.5.29" />
 
   <!-- Instant Pre-Paint Maintenance Gate (Prevents App/Splash Flash on Refresh) -->
   <script>
@@ -339,23 +342,23 @@
               <span>Auto-Next</span>
             </label>
             <div class="volume-btn-anchor">
-              <button id="commonVolumeBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-vol-btn" title="My Device Volume &amp; 300% Peak Booster (Local Only)" aria-haspopup="true" aria-expanded="false">
+              <button id="commonVolumeBtn" type="button" class="btn btn-ghost btn-sm ctrl-btn ctrl-vol-btn" title="My Device Volume &amp; 250% Steady Booster (Local Only)" aria-haspopup="true" aria-expanded="false">
                 <svg class="ctrl-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
                 <span id="commonVolumeLabel">100%</span>
               </button>
-              <div id="volumeBoosterPopover" class="volume-booster-popover hidden" role="dialog" aria-label="My Device Volume Booster up to 300%">
+              <div id="volumeBoosterPopover" class="volume-booster-popover hidden" role="dialog" aria-label="My Device Volume Booster up to 250%">
                 <div class="vol-pop-head">
                   <strong>Volume (My Device)</strong>
                   <span id="volPopPctBadge" class="vol-pct-badge">100%</span>
                 </div>
-                <input type="range" id="commonVolumeSlider" class="vol-boost-slider" min="0" max="300" step="5" value="100" aria-label="My device volume 0 to 300 percent" />
+                <input type="range" id="commonVolumeSlider" class="vol-boost-slider" min="0" max="250" step="5" value="100" aria-label="My device volume 0 to 250 percent" />
                 <div class="vol-preset-row">
                   <button type="button" class="btn btn-ghost btn-xs vol-preset-btn" data-vol-preset="0">Mute</button>
                   <button type="button" class="btn btn-ghost btn-xs vol-preset-btn" data-vol-preset="100">100%</button>
                   <button type="button" class="btn btn-ghost btn-xs vol-preset-btn" data-vol-preset="200">200%</button>
-                  <button type="button" class="btn btn-primary btn-xs vol-preset-btn" data-vol-preset="300">300%</button>
+                  <button type="button" class="btn btn-primary btn-xs vol-preset-btn" data-vol-preset="250">250%</button>
                 </div>
-                <div id="volPopHintText" class="vol-pop-hint">Only affects YOUR device (never room members). Clean peak boost up to 300%.</div>
+                <div id="volPopHintText" class="vol-pop-hint">Only affects YOUR device (never room members). Steady zero-delay boost up to 250%.</div>
               </div>
             </div>
             <span id="roomClockDisplay" class="clock-chip">00:00</span>
@@ -952,7 +955,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js" defer></script>
   <script src="https://www.youtube.com/iframe_api" defer></script>
-  <script src="config.js?v=4.5.26" defer></script>
-  <script src="app.js?v=4.5.26" defer></script>
+  <script src="config.js?v=4.5.29" defer></script>
+  <script src="app.js?v=4.5.29" defer></script>
 </body>
 </html>

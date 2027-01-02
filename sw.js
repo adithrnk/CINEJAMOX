@@ -7,14 +7,14 @@
    - Media / Byte-Range Requests: Bypassed directly to browser for native seeking & streaming.
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.5.28";
+const CACHE_NAME = "cinejamox-cache-v4.5.29";
 const STICKER_CACHE_NAME = "cinejamox-stickers-v1";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=4.5.28",
-  "./app.js?v=4.5.28",
-  "./config.js?v=4.5.28",
+  "./styles.css?v=4.5.29",
+  "./app.js?v=4.5.29",
+  "./config.js?v=4.5.29",
   "./manifest.json"
 ];
 

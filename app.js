@@ -53,7 +53,7 @@
   };
 
   const DEFAULT_NOTIFICATIONS = [
-    { id: "n1", text: "CINEJAMOX v4.5.28 is Live! Restored native WebRTC RTCP A/V lip-sync, eliminated viewer stream pause desync, and fixed 300% Volume Booster audio alignment across all browsers.", time: "v4.5.28", read: false },
+    { id: "n1", text: "CINEJAMOX v4.5.29 is Live! Eliminated Cinema Room A/V dialogue delay (zero DelayNode, zero play/resume mute gate, H.264 hardware priority) and replaced pumping limiter with a steady zero-latency 0–250% volume booster.", time: "v4.5.29", read: false },
     { id: "n2", text: "Voice Chat Ready: Tap the Mic button in Chat or Fullscreen (Green = Live, White Crossed = Muted).", time: "Today", read: false },
     { id: "n3", text: "Need help or found an issue? Open Settings (⚙️) → Contact BOSS to send a message with a screenshot.", time: "Today", read: false }
   ];
@@ -384,7 +384,7 @@
         const raw = localStorage.getItem("cjx_volume_pct");
         if (raw === null) return 100;
         const v = Number(raw);
-        return Number.isFinite(v) ? Math.max(0, Math.min(300, v)) : 100;
+        return Number.isFinite(v) ? Math.max(0, Math.min(250, v)) : 100;
       } catch { return 100; }
     })(),
     lastNonZeroVolume: 100,
@@ -990,7 +990,7 @@
     const src = state.activeSource;
     const isYouTube = src === "youtube";
     const isCinema = src === "local";
-    const vol = Math.max(0, Math.min(300, Math.round(Number(state.volumePercent ?? 100))));
+    const vol = Math.max(0, Math.min(250, Math.round(Number(state.volumePercent ?? 100))));
     const muted = vol === 0 || (isYouTube ? !!state.ytMuted : (isCinema ? !!state.cinemaUserMuted : false));
     const displayPct = muted ? 0 : vol;
     const isBoosted = !muted && displayPct > 100;
@@ -1019,15 +1019,16 @@
       fsSoundBtn.classList.toggle("is-muted", muted);
       fsSoundBtn.classList.toggle("is-boosted", isBoosted);
       fsSoundBtn.setAttribute("aria-pressed", String(muted));
-      fsSoundBtn.title = `My Device Volume ${displayPct}% (Local only — up to 300%)`;
+      fsSoundBtn.title = `My Device Volume ${displayPct}% (Local only — up to 250%)`;
       fsSoundBtn.innerHTML = `${muted ? ICONS.volumeBoostMuted : ICONS.volumeBoost}<span>${muted ? "0%" : `${displayPct}%`}</span>`;
     }
 
     // Sync sliders, badges, presets & hints across BOTH Normal & Fullscreen popovers
-    const pctRatio = Math.max(0, Math.min(100, (displayPct / 300) * 100));
+    const pctRatio = Math.max(0, Math.min(100, (displayPct / 250) * 100));
     ["commonVolumeSlider", "fsVolumeSlider"].forEach((id) => {
       const s = $(id);
       if (s) {
+        s.max = "250";
         s.value = String(displayPct);
         s.style.setProperty("--vol-pct", `${pctRatio}%`);
       }
@@ -1046,11 +1047,11 @@
     });
     const hintMsg = isCinema
       ? (isBoosted
-          ? `My Device Only (${displayPct}%) — Peak Loudness Maximizer active (zero effect on room).`
-          : "My Device Only — Slide up to 300% for peak loudness (never affects room members).")
+          ? `My Device Only (${displayPct}%) — Steady zero-delay boost active (zero effect on room).`
+          : "My Device Only — Slide up to 250% for steady zero-delay boost (never affects room).")
       : (isYouTube
           ? (displayPct > 100
-              ? "My Device Only — YouTube caps at 100% (browser CORS); 300% Boost works in Cinema Room."
+              ? "My Device Only — YouTube caps at 100% (browser CORS); 250% Boost works in Cinema Room."
               : "My Device Only — Adjust your YouTube volume 0–100% (never affects room).")
           : "My Device Only — Adjust volume here or in the embedded player.");
     ["volPopHintText", "fsVolPopHintText"].forEach((id) => {
@@ -1060,46 +1061,84 @@
 
   }
 
-  // Clean, Stable Linear Gain + Lip-Sync DelayNode + Transparent Peak Limiter
-  function buildPeakLoudnessChain(ctx, initialDelaySec = 0) {
-    const delayNode = typeof ctx.createDelay === "function" ? ctx.createDelay(0.5) : null;
-    if (delayNode) {
-      delayNode.delayTime.value = Math.max(0, Math.min(0.4, Number(initialDelaySec) || 0));
+  // Static, memoryless, zero-latency soft-clipping curve (input pre-scaled by 0.25 to cover [-4, +4]).
+  // Strictly linear (y = x) up to ±0.88 full-scale so dialogue stays constant & uncolored with ZERO pumping,
+  // and smoothly approaches ±0.99 only on extreme peaks above 0.88 (no attack/release fluctuation!).
+  let _staticSoftClipCurve = null;
+  function getStaticSoftClipCurve() {
+    if (_staticSoftClipCurve) return _staticSoftClipCurve;
+    const samples = 16385;
+    const curve = new Float32Array(samples);
+    const knee = 0.88;
+    const headroom = 0.99 - knee;
+    for (let i = 0; i < samples; i++) {
+      const u = (i * 2) / (samples - 1) - 1; // [-1, +1]
+      const v = u * 4.0; // maps back to [-4, +4] linear amplitude
+      const a = Math.abs(v);
+      if (a <= knee) {
+        curve[i] = v;
+      } else {
+        const shaped = knee + headroom * Math.tanh((a - knee) / headroom);
+        curve[i] = v >= 0 ? shaped : -shaped;
+      }
     }
+    _staticSoftClipCurve = curve;
+    return curve;
+  }
 
+  // Zero-Latency, Zero-Fluctuation Linear Gain (0%–250%) + Static Soft-Clipper.
+  // NO DelayNode (eliminates artificial dialogue lag behind video!)
+  // NO DynamicsCompressorNode (eliminates attack/release volume pumping & makeup gain shifts!)
+  function buildPeakLoudnessChain(ctx) {
     const preGain = ctx.createGain();
     preGain.gain.value = 1.0;
 
-    // Transparent brickwall peak limiter ONLY prevents digital clipping above 100%
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -1;
-    limiter.knee.value = 0;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.001;
-    limiter.release.value = 0.05;
+    if (typeof ctx.createWaveShaper === "function") {
+      const preScale = ctx.createGain();
+      preScale.gain.value = 0.25;
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = getStaticSoftClipCurve();
+      shaper.oversample = "none"; // 0 samples latency
 
-    if (delayNode) {
-      delayNode.connect(preGain);
-      preGain.connect(limiter);
-      limiter.connect(ctx.destination);
-      return { input: delayNode, delayNode, preGain, limiter };
+      preGain.connect(preScale);
+      preScale.connect(shaper);
+      shaper.connect(ctx.destination);
+      return { input: preGain, preGain, preScale, shaper, delayNode: null };
     }
 
-    preGain.connect(limiter);
-    limiter.connect(ctx.destination);
-
-    return { input: preGain, delayNode: null, preGain, limiter };
+    preGain.connect(ctx.destination);
+    return { input: preGain, preGain, preScale: null, shaper: null, delayNode: null };
   }
 
   function applyLoudnessChainParams(chain, ctx, pct, muted) {
     if (!chain || !ctx) return;
     const now = ctx.currentTime;
-    const targetGain = (muted || pct <= 0) ? 0 : Math.max(0, Math.min(3.0, pct / 100));
+    const targetGain = (muted || pct <= 0) ? 0 : Math.max(0, Math.min(2.5, pct / 100));
     try {
       chain.preGain.gain.cancelScheduledValues(now);
-      chain.preGain.gain.setValueAtTime(targetGain, now);
+      if (typeof chain.preGain.gain.setTargetAtTime === "function") {
+        chain.preGain.gain.setTargetAtTime(targetGain, now, 0.012);
+      } else {
+        chain.preGain.gain.setValueAtTime(targetGain, now);
+      }
     } catch {
       try { chain.preGain.gain.value = targetGain; } catch {}
+    }
+  }
+
+  function bindAudioCtxStateSync(ctx) {
+    if (!ctx || ctx._cjxStateBound) return;
+    ctx._cjxStateBound = true;
+    try {
+      ctx.addEventListener("statechange", () => {
+        if (ctx.state === "running") {
+          syncCinemaAudioOutputAndBoost();
+        }
+      });
+    } catch {
+      ctx.onstatechange = () => {
+        if (ctx.state === "running") syncCinemaAudioOutputAndBoost();
+      };
     }
   }
 
@@ -1126,13 +1165,14 @@
     try {
       if (!state.viewerBoostAudioCtx) {
         state.viewerBoostAudioCtx = new AudioCtx({ latencyHint: "interactive" });
+        bindAudioCtxStateSync(state.viewerBoostAudioCtx);
       }
       const ctx = state.viewerBoostAudioCtx;
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
 
       if (!state.viewerBoostChain) {
-        // Match typical WebRTC hardware video decode + render latency (~65ms) so >100% boosted audio stays lip-synced
-        state.viewerBoostChain = buildPeakLoudnessChain(ctx, 0.065);
+        // ZERO extra delay: WebRTC's native RtpStreamsSynchronizer already aligns audio & video clocks!
+        state.viewerBoostChain = buildPeakLoudnessChain(ctx);
       }
 
       if (!state.viewerBoostSource || state.viewerBoostTrackId !== trackId) {
@@ -1148,6 +1188,44 @@
     }
   }
 
+  function ensureHostAudioDestIsolated(videoEl, ctx) {
+    if (!isLocalCinemaHost() || !state.cinemaMediaSourceNode || !ctx) return;
+    const hasLiveDest = state.cinemaAudioDestNode?.stream
+      ?.getAudioTracks()
+      .some((track) => track.readyState === "live");
+    if (hasLiveDest) return;
+
+    if (state.cinemaAudioDestNode) {
+      try { state.cinemaMediaSourceNode.disconnect(state.cinemaAudioDestNode); } catch {}
+      try { state.cinemaAudioDestNode.stream.getTracks().forEach((t) => t.stop()); } catch {}
+      state.cinemaAudioDestNode = null;
+    }
+    // Fixed 1.0x unity feed sent ONLY to remote viewers — never affected by Host's local volume/mute!
+    state.cinemaAudioDestNode = ctx.createMediaStreamDestination();
+    state.cinemaMediaSourceNode.connect(state.cinemaAudioDestNode);
+    const destTrack = state.cinemaAudioDestNode.stream.getAudioTracks().find((t) => t.readyState === "live");
+    if (!destTrack) return;
+    try { if ("contentHint" in destTrack) destTrack.contentHint = "music"; } catch {}
+    destTrack.enabled = !(videoEl && (videoEl.paused || videoEl.ended));
+
+    // Update state.cinemaLocalStream so future viewers receive the live isolated audio track,
+    // and swap audio sender track in-place across existing peers with ZERO reconnect!
+    const existingVideoTracks = state.cinemaLocalStream
+      ? state.cinemaLocalStream.getVideoTracks().filter((t) => t.readyState === "live")
+      : [];
+    if (existingVideoTracks.length) {
+      state.cinemaLocalStream = new MediaStream([...existingVideoTracks, destTrack]);
+    }
+    Object.values(state.cinemaPeers || {}).forEach((pc) => {
+      if (!pc || pc.connectionState === "closed" || typeof pc.getSenders !== "function") return;
+      pc.getSenders().forEach((sender) => {
+        if (sender.track && sender.track.kind === "audio" && sender.track.id !== destTrack.id && typeof sender.replaceTrack === "function") {
+          sender.replaceTrack(destTrack).catch(() => {});
+        }
+      });
+    });
+  }
+
   function ensureHostVolumeBoosterChain(videoEl) {
     if (!videoEl) return false;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -1155,24 +1233,34 @@
     try {
       if (!state.cinemaAudioCtx) {
         state.cinemaAudioCtx = new AudioCtx({ latencyHint: "interactive" });
+        bindAudioCtxStateSync(state.cinemaAudioCtx);
       }
       const ctx = state.cinemaAudioCtx;
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
 
       if (!state.hostBoostChain) state.hostBoostChain = buildPeakLoudnessChain(ctx);
-      // NOTE: Do NOT mute lv and tap captureStream() on Host — in Chromium/Brave, muting <video>
-      // silences the captured MediaStream sent to all viewers! Route via MediaElementSource only when needed.
-      if (isLocalCinemaHost() && !state.cinemaHostUsingCanvas && !state.cinemaMediaSourceNode) {
-        return false;
-      }
 
       if (!state.cinemaMediaSourceNode) {
+        // Avoid permanently hijacking native <video> before AudioContext is running & playing
+        if (ctx.state !== "running" && videoEl.paused) return false;
         state.cinemaMediaSourceNode = ctx.createMediaElementSource(videoEl);
       }
       if (!state.hostSpeakerWired) {
-        state.cinemaMediaSourceNode.connect(ctx.destination);
+        if (state.hostOutputGainActive && state.cinemaHostOutputGain) {
+          try { state.cinemaMediaSourceNode.disconnect(state.cinemaHostOutputGain); } catch {}
+          state.hostOutputGainActive = false;
+        }
+        if (state.hostDirectOutputActive) {
+          try { state.cinemaMediaSourceNode.disconnect(ctx.destination); } catch {}
+          state.hostDirectOutputActive = false;
+        }
+        state.cinemaMediaSourceNode.connect(state.hostBoostChain.input);
+        state.hostBoostActive = true;
         state.hostSpeakerWired = true;
-        state.hostDirectOutputActive = true;
+      }
+      // Guarantee viewers continue getting clean 1.0x audio whenever Host taps createMediaElementSource!
+      if (isLocalCinemaHost()) {
+        ensureHostAudioDestIsolated(videoEl, ctx);
       }
       return true;
     } catch {
@@ -1180,7 +1268,7 @@
     }
   }
 
-  // Applies STRICTLY INDIVIDUAL (Local-Only) 0%–300% Volume & Peak Loudness Maximizer
+  // Applies STRICTLY INDIVIDUAL (Local-Only) 0%–250% Linear Volume Boost (Zero Delay, Zero Pumping)
   // NEVER broadcasts or alters audio for anyone else in the room!
   function syncCinemaAudioOutputAndBoost() {
     const lv = $("localVideoPlayer");
@@ -1188,73 +1276,102 @@
     const isHtml5 = state.currentMedia.source === "local" || state.gdriveUseNativeVideo || isDirectVideoUrl(state.currentMedia.url);
     if (!isHtml5) return;
 
-    const pct = Math.max(0, Math.min(300, Math.round(Number(state.volumePercent ?? 100))));
+    const pct = Math.max(0, Math.min(250, Math.round(Number(state.volumePercent ?? 100))));
     const userMuted = pct === 0 || !!state.cinemaUserMuted;
 
     // 1. Cinema Room Remote Viewer: Unified Single-Stream <video> Playback (Native A/V Lip-Sync!)
-    //    Video + Audio play together in ONE <video> element for 1–100% (zero split-element delay).
-    //    Only switches to WebAudio Gain+Limiter when user boosts above 100%.
+    //    Video + Audio play together in ONE <video> element for 0–100%.
+    //    Switches to zero-delay linear GainNode + static soft-clipper for 101–250% (NO DelayNode, NO Compressor!).
     if (isLocalCinemaRemoteViewer()) {
       const audioStream = state.cinemaRemoteStream;
       const shouldSilence = userMuted || !state.cinemaRemoteMeta?.playing || !!state.cinemaViewerSeekGated;
 
+      // If this tab previously hosted a local movie (permanently attaching cinemaMediaSourceNode),
+      // route through hostBoostChain only when viewerBoostChain isn't actively handling >100%,
+      // and keep lv.volume=1.0 so volume is never squared (0.5 * 0.5).
+      const hasBoundHostSource = !!(state.cinemaMediaSourceNode && state.hostBoostChain && state.cinemaAudioCtx);
+
       if (shouldSilence) {
         lv.muted = true;
-        disconnectViewerVolumeBooster();
+        if (hasBoundHostSource) {
+          applyLoudnessChainParams(state.hostBoostChain, state.cinemaAudioCtx, 0, true);
+        }
+        if (state.viewerBoostChain && state.viewerBoostAudioCtx) {
+          applyLoudnessChainParams(state.viewerBoostChain, state.viewerBoostAudioCtx, 0, true);
+        }
+        state.cinemaBoosterActive = false;
         return;
       }
 
       if (pct > 100 && audioStream && ensureViewerVolumeBoosterChain(audioStream)) {
-        if (state.viewerBoostAudioCtx && state.viewerBoostAudioCtx.state === "suspended") {
-          state.viewerBoostAudioCtx.resume().catch(() => {});
+        const ctx = state.viewerBoostAudioCtx;
+        if (ctx && ctx.state === "suspended") {
+          ctx.resume().catch(() => {});
         }
-        applyLoudnessChainParams(state.viewerBoostChain, state.viewerBoostAudioCtx, pct, false);
-        // On Chrome/Android keep lv unmuted at volume=0 so Chromium keeps decoding WebRTC audio into WebAudio
-        if (isAppleDevice()) {
-          lv.muted = true;
-        } else {
-          lv.volume = 0;
-          lv.muted = false;
+        if (ctx && ctx.state === "running") {
+          if (hasBoundHostSource) {
+            applyLoudnessChainParams(state.hostBoostChain, state.cinemaAudioCtx, 0, true);
+          }
+          applyLoudnessChainParams(state.viewerBoostChain, ctx, pct, false);
+          // On Apple/Safari mute <video> to prevent double audio; on Chromium/Brave/Android
+          // keep <video> unmuted at volume=0 so Chromium keeps decoding WebRTC audio into WebAudio.
+          if (isAppleDevice()) {
+            lv.muted = true;
+          } else {
+            lv.volume = 0;
+            lv.muted = false;
+          }
+          state.cinemaBoosterActive = true;
+          return;
         }
-        state.cinemaBoosterActive = true;
+        // Fallback while AudioContext awaits gesture unlock: play natively at 100% (never silent!)
+        if (hasBoundHostSource) {
+          if (state.cinemaAudioCtx.state === "suspended") state.cinemaAudioCtx.resume().catch(() => {});
+          applyLoudnessChainParams(state.hostBoostChain, state.cinemaAudioCtx, 100, false);
+        }
+        lv.volume = 1.0;
+        lv.muted = false;
+        state.cinemaBoosterActive = false;
+        if (lv.paused && lv.srcObject) lv.play().catch(() => {});
         return;
       }
 
-      // 1%–100%: Keep audio and video on the same native media element playback clock.
-      disconnectViewerVolumeBooster();
+      // 1%–100%: Keep audio and video strictly on the same native media element playback clock.
+      if (state.viewerBoostChain && state.viewerBoostAudioCtx) {
+        applyLoudnessChainParams(state.viewerBoostChain, state.viewerBoostAudioCtx, 0, true);
+      }
       state.cinemaBoosterActive = false;
-      lv.volume = Math.max(0, Math.min(1, pct / 100));
+      if (hasBoundHostSource) {
+        if (state.cinemaAudioCtx.state === "suspended") state.cinemaAudioCtx.resume().catch(() => {});
+        applyLoudnessChainParams(state.hostBoostChain, state.cinemaAudioCtx, pct, false);
+        lv.volume = 1.0;
+      } else {
+        lv.volume = Math.max(0, Math.min(1, pct / 100));
+      }
       lv.muted = false;
       if (lv.paused && lv.srcObject) lv.play().catch(() => {});
       return;
     }
 
     // 2. Cinema Room Host (or Direct MP4/HLS):
-    //    STRICT ISOLATION: Whenever Host adjusts volume to ANYTHING other than 100% (0%–99% OR 101%–300%),
-    //    route Host's own speaker through WebAudio while keeping lv.volume=1.0 & clean 1.0x stream to viewers!
-    if (pct > 100) {
+    //    - At 100% (when mediaSource isn't already attached): pure native <video> output (0 WebAudio latency!)
+    //    - At 0%–99% OR 101%–250% (or once mediaSource is attached): zero-delay linear GainNode (0.0–2.5)
+    //      while viewers ALWAYS receive an isolated unity 1.0x audio track!
+    const needsHostGraph = !!state.cinemaMediaSourceNode || pct !== 100 || userMuted;
+    if (needsHostGraph && (pct > 100 || isLocalCinemaHost() || state.cinemaMediaSourceNode)) {
       if (ensureHostVolumeBoosterChain(lv)) {
         if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "suspended") {
           state.cinemaAudioCtx.resume().catch(() => {});
         }
-        if (state.hostBoostSource) {
-          lv.muted = true;
-          lv.volume = 0;
-          applyLoudnessChainParams(state.hostBoostChain, state.cinemaAudioCtx, pct, userMuted);
-          state.cinemaBoosterActive = !userMuted;
-          return;
+        if (state.hostOutputGainActive && state.cinemaHostOutputGain) {
+          try { state.cinemaMediaSourceNode.disconnect(state.cinemaHostOutputGain); } catch {}
+          state.hostOutputGainActive = false;
+        }
+        if (state.hostDirectOutputActive) {
+          try { state.cinemaMediaSourceNode.disconnect(state.cinemaAudioCtx.destination); } catch {}
+          state.hostDirectOutputActive = false;
         }
         if (!state.hostBoostActive) {
-          try {
-            if (state.hostOutputGainActive) {
-              state.cinemaMediaSourceNode.disconnect(state.cinemaHostOutputGain);
-              state.hostOutputGainActive = false;
-            }
-            if (state.hostDirectOutputActive) {
-              state.cinemaMediaSourceNode.disconnect(state.cinemaAudioCtx.destination);
-              state.hostDirectOutputActive = false;
-            }
-          } catch {}
           state.cinemaMediaSourceNode.connect(state.hostBoostChain.input);
           state.hostBoostActive = true;
         }
@@ -1266,54 +1383,14 @@
       }
     }
 
-    if (state.hostBoostSource) {
-      try { state.hostBoostSource.disconnect(); } catch {}
-      state.hostBoostSource = null;
-      state.hostBoostTrackId = "";
-    }
-    if (state.hostBoostActive && state.cinemaMediaSourceNode) {
-      try { state.cinemaMediaSourceNode.disconnect(state.hostBoostChain.input); } catch {}
-      state.hostBoostActive = false;
-    }
-    if (state.hostSpeakerWired && state.cinemaMediaSourceNode && state.cinemaAudioCtx) {
-      if (pct === 100 && !userMuted) {
-        if (state.hostOutputGainActive) {
-          try { state.cinemaMediaSourceNode.disconnect(state.cinemaHostOutputGain); } catch {}
-          state.hostOutputGainActive = false;
-        }
-        if (!state.hostDirectOutputActive) {
-          state.cinemaMediaSourceNode.connect(state.cinemaAudioCtx.destination);
-          state.hostDirectOutputActive = true;
-        }
-      } else {
-        if (!state.cinemaHostOutputGain) {
-          state.cinemaHostOutputGain = state.cinemaAudioCtx.createGain();
-          state.cinemaHostOutputGain.connect(state.cinemaAudioCtx.destination);
-        }
-        if (!state.hostOutputGainActive) {
-          if (state.hostDirectOutputActive) {
-            try { state.cinemaMediaSourceNode.disconnect(state.cinemaAudioCtx.destination); } catch {}
-            state.hostDirectOutputActive = false;
-          }
-          state.cinemaMediaSourceNode.connect(state.cinemaHostOutputGain);
-          state.hostOutputGainActive = true;
-        }
-        const gain = userMuted ? 0 : Math.max(0, Math.min(1, pct / 100));
-        state.cinemaHostOutputGain.gain.setValueAtTime(gain, state.cinemaAudioCtx.currentTime);
-      }
-      lv.muted = false;
-      lv.volume = 1.0;
-      state.cinemaBoosterActive = false;
-      return;
-    }
-
+    // Clean native pass-through (100% unboosted, or direct MP4/HLS <=100% without WebAudio)
     state.cinemaBoosterActive = false;
     lv.volume = Math.max(0, Math.min(1, pct / 100));
     lv.muted = userMuted;
   }
 
   function applyMasterVolumePercent(rawPct, savePref = true) {
-    const pct = Math.max(0, Math.min(300, Math.round(Number(rawPct) || 0)));
+    const pct = Math.max(0, Math.min(250, Math.round(Number(rawPct) || 0)));
     state.volumePercent = pct;
     try {
       if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "suspended") state.cinemaAudioCtx.resume().catch(() => {});
@@ -2600,13 +2677,13 @@
       if (!pc || typeof RTCRtpSender === "undefined" || typeof RTCRtpSender.getCapabilities !== "function") return;
       const caps = RTCRtpSender.getCapabilities("video");
       if (!caps || !Array.isArray(caps.codecs) || !caps.codecs.length) return;
-      // Prefer VP9 -> H264 -> AV1 -> VP8 (VP9 & H264 give 30-40% sharper video at low bitrate!)
+      // Prefer hardware-accelerated H264 first (lowest encode/decode latency on iOS, iPad, Android, Safari, Brave & Chrome!)
       const rank = (mime) => {
         const m = String(mime || "").toLowerCase();
-        if (m === "video/vp9") return 1;
-        if (m === "video/h264") return 2;
-        if (m === "video/av1") return 3;
-        if (m === "video/vp8") return 4;
+        if (m === "video/h264") return 1;
+        if (m === "video/vp9") return 2;
+        if (m === "video/vp8") return 3;
+        if (m === "video/av1") return 4;
         return 5;
       };
       const sorted = [...caps.codecs].sort((a, b) => rank(a.mimeType) - rank(b.mimeType));
@@ -2627,14 +2704,14 @@
       if (opusMatch) {
         const pt = opusMatch[1];
         const fmtpRegex = new RegExp(`a=fmtp:${pt} ([^\\r\\n]+)`, "i");
-        // Standard 20ms Opus frames + in-band FEC: prevents 4G/iOS jitter underruns & preserves RTCP A/V lip-sync
+        // Low-latency 20ms stereo Opus + in-band FEC (minptime=10 avoids inflating playout delay!)
         const desiredParams = [
           ["stereo", "1"],
           ["sprop-stereo", "1"],
           ["maxaveragebitrate", String(profile.maxAudioBitrate)],
           ["useinbandfec", "1"],
           ["usedtx", "0"],
-          ["minptime", "20"]
+          ["minptime", "10"]
         ];
         if (fmtpRegex.test(out)) {
           out = out.replace(fmtpRegex, (_full, existing) => {
@@ -2749,31 +2826,9 @@
         if (!$("settingsModal")?.classList.contains("hidden")) {
           updateUltraSaverMonitorUI();
         }
-        // Only compute video pipeline latency when >100% WebAudio booster DelayNode is active
-        if (state.cinemaBoosterActive && state.viewerBoostChain?.delayNode && state.viewerBoostAudioCtx) {
-          const videoEmitted = Number(videoStats?.jitterBufferEmittedCount || 0);
-          const videoDecoded = Number(videoStats?.framesDecoded || 0);
-          const dVideo = videoEmitted - prev.videoEmitted;
-          const dDecoded = videoDecoded - (prev.videoDecoded || 0);
-          let videoJitterMs = 45;
-          let videoDecodeMs = 20;
-          if (dVideo > 0) {
-            const jMs = ((Number(videoStats.jitterBufferDelay || 0) - prev.videoDelay) / dVideo) * 1000;
-            if (Number.isFinite(jMs) && jMs >= 0) videoJitterMs = jMs;
-          }
-          if (dDecoded > 0) {
-            const decMs = ((Number(videoStats.totalDecodeTime || 0) - (prev.videoDecodeTime || 0)) / dDecoded) * 1000;
-            if (Number.isFinite(decMs) && decMs >= 0) videoDecodeMs = decMs;
-          }
-          const targetDelaySec = Math.max(0.02, Math.min(0.28, (videoJitterMs + videoDecodeMs) / 1000));
-          try {
-            state.viewerBoostChain.delayNode.delayTime.setTargetAtTime(
-              targetDelaySec,
-              state.viewerBoostAudioCtx.currentTime,
-              0.08
-            );
-          } catch {}
-        }
+        // NOTE: Do NOT apply dynamic DelayNode delay to WebAudio boosted audio!
+        // WebRTC's native C++ RtpStreamsSynchronizer already locks audio & video render clocks.
+        // Adding DelayNode on top causes spoken dialogue to lag noticeably behind video action!
       }
 
       state.cinemaAvPrevStats = {
@@ -2922,8 +2977,9 @@
           const params = sender.getParameters() || {};
           if (!params.encodings || !params.encodings.length) params.encodings = [{}];
           if (pausedThrottle) {
-            params.encodings[0].maxBitrate = profile.isUltraSaver ? 32000 : 80000;
-            params.encodings[0].maxFramerate = 1;
+            params.encodings[0].maxBitrate = profile.isUltraSaver ? 48000 : 120000;
+            // Keep >=5fps idle so resuming never stalls waiting 1 full second for the next frame slot!
+            params.encodings[0].maxFramerate = profile.isUltraSaver ? 5 : 10;
           } else {
             params.encodings[0].maxBitrate = activeVideoBitrate;
             params.encodings[0].maxFramerate = profile.maxFramerate;
@@ -2937,7 +2993,7 @@
           if ("contentHint" in sender.track) sender.track.contentHint = "music";
           const params = sender.getParameters() || {};
           if (!params.encodings || !params.encodings.length) params.encodings = [{}];
-          params.encodings[0].maxBitrate = pausedThrottle ? 16000 : profile.maxAudioBitrate;
+          params.encodings[0].maxBitrate = pausedThrottle ? 24000 : profile.maxAudioBitrate;
           params.encodings[0].priority = "high";
           sender.setParameters(params).catch(() => {});
         } catch {}
@@ -3018,12 +3074,16 @@
               tracks.push(track);
             }
           });
-          nativeStream.getAudioTracks().forEach((track) => {
-            if (track.readyState === "live") {
-              try { if ("contentHint" in track) track.contentHint = "music"; } catch {}
-              tracks.push(track);
-            }
-          });
+          // Once createMediaElementSource is bound to <video>, native captureStream() audio goes silent;
+          // pull the fresh isolated unity audio track from cinemaAudioDestNode instead!
+          if (!state.cinemaMediaSourceNode) {
+            nativeStream.getAudioTracks().forEach((track) => {
+              if (track.readyState === "live") {
+                try { if ("contentHint" in track) track.contentHint = "music"; } catch {}
+                tracks.push(track);
+              }
+            });
+          }
         }
       }
     } catch (err) {
@@ -3032,6 +3092,7 @@
 
     // If native captureStream() already gave BOTH live video AND live audio, use THAT stream directly!
     if (
+      !state.cinemaMediaSourceNode &&
       nativeStream &&
       tracks.some((t) => t.kind === "video") &&
       tracks.some((t) => t.kind === "audio")
@@ -3047,7 +3108,7 @@
     // video-only until Play begins. NEVER hijack <video> permanently with createMediaElementSource()
     // before playback starts—wait for play/playing so native synced audio+video can be captured first!
     // Defer audio capture until Play starts (fixes false warning toast on iPad/iOS Brave/Safari while paused!)
-    if (videoEl.paused && !allowWebAudioFallback) {
+    if ((videoEl.paused || videoEl.readyState < 2) && !allowWebAudioFallback) {
       state.cinemaDeferredAudioCapture = true;
       return null;
     }
@@ -3126,11 +3187,14 @@
         drawFrame();
 
         let lastDrawTs = 0;
+        const getMinFrameIntervalMs = () => {
+          const fps = Math.max(15, getCinemaQualityProfile().maxFramerate || 30);
+          return (1000 / fps) * 0.85;
+        };
         const vfcDraw = (now) => {
           state.cinemaCanvasVfcId = 0;
           if (!isLocalCinemaHost() || document.hidden || videoEl.paused || videoEl.ended) return;
-          const minIntervalMs = getCinemaQualityProfile().maxFramerate <= 24 ? 38 : 28;
-          if (now - lastDrawTs >= minIntervalMs) {
+          if (now - lastDrawTs >= getMinFrameIntervalMs()) {
             lastDrawTs = now;
             drawFrame();
           }
@@ -3141,8 +3205,7 @@
         const loopDraw = (ts) => {
           state.cinemaCanvasRaf = 0;
           if (!isLocalCinemaHost() || document.hidden || videoEl.paused || videoEl.ended) return;
-          const minIntervalMs = getCinemaQualityProfile().maxFramerate <= 24 ? 38 : 28;
-          if (ts - lastDrawTs >= minIntervalMs) {
+          if (ts - lastDrawTs >= getMinFrameIntervalMs()) {
             lastDrawTs = ts;
             drawFrame();
           }
@@ -3164,14 +3227,16 @@
       }
     }
 
-    // 3. Web Audio fallback ONLY when native captureStream() cannot expose audio during playback.
-    //    Uses device native sampleRate with latencyHint:"interactive" to avoid resampling buffer lag.
-    if (!tracks.some((track) => track.kind === "audio") && allowWebAudioFallback) {
+    // 3. Web Audio fallback ONLY when native captureStream() cannot expose audio during playback
+    //    (e.g. Safari / iPad / iPhone) OR when Host already bound createMediaElementSource for local 0-250% boost.
+    //    Uses unified zero-delay linear GainNode + static soft-clipper for Host speakers (never affects viewers!).
+    if (!tracks.some((track) => track.kind === "audio") && (allowWebAudioFallback || !!state.cinemaMediaSourceNode)) {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) {
           if (!state.cinemaAudioCtx) {
             state.cinemaAudioCtx = new AudioCtx({ latencyHint: "interactive" });
+            bindAudioCtxStateSync(state.cinemaAudioCtx);
           }
           if (state.cinemaAudioCtx.state === "suspended") {
             state.cinemaAudioCtx.resume().catch(() => {});
@@ -3179,20 +3244,17 @@
           if (!state.cinemaMediaSourceNode) {
             state.cinemaMediaSourceNode = state.cinemaAudioCtx.createMediaElementSource(videoEl);
           }
+          if (!state.hostBoostChain) {
+            state.hostBoostChain = buildPeakLoudnessChain(state.cinemaAudioCtx);
+          }
           if (!state.hostSpeakerWired) {
-            const pct = Math.max(0, Math.min(300, Number(state.volumePercent ?? 100)));
-            if (pct === 100 && !state.cinemaUserMuted) {
-              state.cinemaMediaSourceNode.connect(state.cinemaAudioCtx.destination);
-              state.hostDirectOutputActive = true;
-            } else {
-              state.cinemaHostOutputGain = state.cinemaAudioCtx.createGain();
-              state.cinemaHostOutputGain.gain.value = state.cinemaUserMuted ? 0 : Math.min(1, pct / 100);
-              state.cinemaHostOutputGain.connect(state.cinemaAudioCtx.destination);
-              state.cinemaMediaSourceNode.connect(state.cinemaHostOutputGain);
-              state.hostOutputGainActive = true;
-            }
+            state.cinemaMediaSourceNode.connect(state.hostBoostChain.input);
+            state.hostBoostActive = true;
             state.hostSpeakerWired = true;
           }
+          const pct = Math.max(0, Math.min(250, Number(state.volumePercent ?? 100)));
+          applyLoudnessChainParams(state.hostBoostChain, state.cinemaAudioCtx, pct, !!state.cinemaUserMuted || pct === 0);
+
           const hasLiveDestinationAudio = state.cinemaAudioDestNode?.stream
             ?.getAudioTracks()
             .some((track) => track.readyState === "live");
@@ -3201,6 +3263,7 @@
               try { state.cinemaMediaSourceNode.disconnect(state.cinemaAudioDestNode); } catch {}
               state.cinemaAudioDestNode.stream.getTracks().forEach((track) => track.stop());
             }
+            // Pure 1.0x unity audio feed straight to viewers (ZERO boost/mute/delay/compression!)
             state.cinemaAudioDestNode = state.cinemaAudioCtx.createMediaStreamDestination();
             state.cinemaMediaSourceNode.connect(state.cinemaAudioDestNode);
           }
@@ -3208,6 +3271,7 @@
             state.cinemaAudioDestNode.stream.getAudioTracks().forEach((track) => {
               if (track.readyState === "live") {
                 try { if ("contentHint" in track) track.contentHint = "music"; } catch {}
+                track.enabled = !(videoEl.paused || videoEl.ended);
                 tracks.push(track);
               }
             });
@@ -3457,7 +3521,7 @@
       let settled = false;
       let callbackId = 0;
       let timeoutId = 0;
-      const deadline = Date.now() + 950;
+      const deadline = Date.now() + 350;
       const finish = (presented) => {
         if (settled) return;
         settled = true;
@@ -3585,13 +3649,13 @@
       // NEVER call lv.pause() on a live WebRTC MediaStream — muting keeps RTP buffers drained & lip-synced!
       syncCinemaAudioOutputAndBoost();
       if (lv.paused && lv.srcObject) lv.play().catch(() => {});
-      // Tight 900ms safety release prevents a missed gate-end packet from keeping audio muted
+      // Tight 550ms safety release prevents a missed gate-end packet from ever leaving audio muted
       state.cinemaViewerSeekGateTimer = setTimeout(() => {
         state.cinemaViewerSeekGateTimer = null;
         state.cinemaViewerSeekGated = false;
         syncCinemaAudioOutputAndBoost();
         if (lv.paused && lv.srcObject) lv.play().catch(() => {});
-      }, 900);
+      }, 550);
       return;
     }
 
@@ -3647,24 +3711,23 @@
 
     if (cmd.action === "play") {
       if (state.currentMedia) state.currentMedia.playing = true;
+      state.cinemaPausedAt = 0;
       setCinemaSendersPausedThrottle(false);
       requestCinemaWakeLock();
       const t = typeof cmd.time === "number" && cmd.time >= 0 ? cmd.time : lv.currentTime || 0;
       const needsJump = Math.abs((lv.currentTime || 0) - t) > 0.6;
-      const wasLongPause = state.cinemaPausedAt > 0 && (Date.now() - state.cinemaPausedAt >= 1200);
-      if (needsJump || wasLongPause) {
-        beginHostCinemaSeekGate(t, true);
-      }
       if (needsJump) {
+        beginHostCinemaSeekGate(t, true);
         try { lv.currentTime = t; } catch {}
+      } else {
+        // Normal Play/Resume: unmute captured audio track IMMEDIATELY (0ms lag, no video-before-audio gap!)
+        state.cinemaSeekGateActive = false;
+        setHostCapturedAudioEnabled(true);
       }
       lv.playbackRate = 1.0;
       lv.play().then(() => {
-        if (wasLongPause && !needsJump) {
-          refreshHostCinemaAvLock(lv, true);
-        } else if (!needsJump) {
-          setHostCapturedAudioEnabled(true);
-        }
+        if (!needsJump) setHostCapturedAudioEnabled(true);
+        syncCinemaAudioOutputAndBoost();
       }).catch(() => {
         showToast("The browser blocked remote playback. Tap Play on the host device to continue with audio.");
       });
@@ -5170,6 +5233,7 @@
       !isLocalCinemaHost() ||
       !state.currentMedia?.playing ||
       videoEl.ended ||
+      videoEl.seeking ||
       state.maintenanceMode
     ) return false;
 
@@ -6275,14 +6339,14 @@
               <strong>Volume (My Device)</strong>
               <span id="fsVolPopPctBadge" class="vol-pct-badge">100%</span>
             </div>
-            <input type="range" id="fsVolumeSlider" class="vol-boost-slider" min="0" max="300" step="5" value="100" aria-label="My device volume 0 to 300 percent" />
+            <input type="range" id="fsVolumeSlider" class="vol-boost-slider" min="0" max="250" step="5" value="100" aria-label="My device volume 0 to 250 percent" />
             <div class="vol-preset-row">
               <button type="button" class="btn btn-ghost btn-xs vol-preset-btn" data-vol-preset="0">Mute</button>
               <button type="button" class="btn btn-ghost btn-xs vol-preset-btn" data-vol-preset="100">100%</button>
               <button type="button" class="btn btn-ghost btn-xs vol-preset-btn" data-vol-preset="200">200%</button>
-              <button type="button" class="btn btn-primary btn-xs vol-preset-btn" data-vol-preset="300">300%</button>
+              <button type="button" class="btn btn-primary btn-xs vol-preset-btn" data-vol-preset="250">250%</button>
             </div>
-            <div id="fsVolPopHintText" class="vol-pop-hint">Only affects YOUR device (never room members). Clean peak boost up to 300%.</div>
+            <div id="fsVolPopHintText" class="vol-pop-hint">Only affects YOUR device (never room members). Steady zero-delay boost up to 250%.</div>
           </div>
           <div class="fs-seek-actions-row">
             <button type="button" id="fsSeekBack10Btn" class="fs-seek-step-btn" title="Backward 10s">-10s</button>
@@ -7742,10 +7806,11 @@
         }
         if (isLocalCinemaHost()) {
           setCinemaSendersPausedThrottle(false);
-          const wasLongPause = !didSeekJump && state.cinemaPausedAt > 0 && (Date.now() - state.cinemaPausedAt >= 1200);
-          if (wasLongPause) {
-            beginHostCinemaSeekGate(v.currentTime || 0, true);
+          if (!didSeekJump) {
+            state.cinemaSeekGateActive = false;
+            setHostCapturedAudioEnabled(true);
           }
+          state.cinemaPausedAt = 0;
         }
         requestCinemaWakeLock();
         v.play().catch(() => {
@@ -10441,19 +10506,18 @@
         if (isLocalCinemaRemoteViewer()) return;
         if (isLocalCinemaHost()) {
           setCinemaSendersPausedThrottle(false);
+          state.cinemaPausedAt = 0;
           if (state.cinemaAudioCtx && state.cinemaAudioCtx.state === "suspended") {
             state.cinemaAudioCtx.resume().catch(() => {});
           }
           if (state.cinemaCanvasLoopFn) state.cinemaCanvasLoopFn();
-          const wasLongPause = state.cinemaPausedAt > 0 && (Date.now() - state.cinemaPausedAt >= 1200);
-          state.cinemaPausedAt = 0;
-          if (!state.cinemaSeekGateActive) {
-            beginHostCinemaSeekGate(localVid.currentTime || 0, true);
-          }
+          // Only keep audio gated during an actual seek jump; normal Play/Resume enables audio immediately (0ms lag)!
           if (!localVid.seeking) {
-            refreshHostCinemaAvLock(localVid, true);
+            state.cinemaSeekGateActive = false;
+            setHostCapturedAudioEnabled(true);
           }
-          if (!wasLongPause) refreshCinemaStreamTracksInPlace();
+          syncCinemaAudioOutputAndBoost();
+          refreshCinemaStreamTracksInPlace();
           pushHostStateOverDataChannel(null, "play");
         }
         if (isSyncSuppressed()) return;
@@ -10594,8 +10658,9 @@
               refreshCinemaStreamTracksInPlace();
               const viewerIds = Object.keys(state.cinemaKnownViewers || {}).filter((id) => id !== state.clientId);
               viewerIds.forEach((vid) => {
-                if (!state.cinemaPeers[vid] || state.cinemaPeers[vid].connectionState !== "connected") {
-                  sendCinemaOfferToViewer(vid, true);
+                const pc = state.cinemaPeers[vid];
+                if (!pc || pc.connectionState === "failed" || pc.connectionState === "closed") {
+                  sendCinemaOfferToViewer(vid, false);
                 }
               });
             }
@@ -10787,18 +10852,8 @@
         isPlayingNow = state.ytPlayer.getPlayerState() === YT.PlayerState.PLAYING;
       } else if (isLocalCinemaRemoteViewer()) {
         isPlayingNow = !!(state.cinemaRemoteMeta && state.cinemaRemoteMeta.playing);
-        const hostPc = state.cinemaHostClientId ? state.cinemaPeers[state.cinemaHostClientId] : null;
         flushViewerCinemaAvPipeline(true);
         requestHostCinemaAvRefresh("manual");
-        if (state.cinemaHostClientId) {
-          sendCinemaSignal(state.cinemaHostClientId, {
-            signalType: "requestStream",
-            streamEpoch: state.cinemaStreamEpoch,
-            ultraSaverMode: !!state.ultraSaverMode,
-            isLowNetwork: !!state.isLowNetwork,
-            forceNew: true
-          });
-        }
       } else if (isLocalCinemaHost() && $("localVideoPlayer")) {
         const lvHost = $("localVideoPlayer");
         isPlayingNow = !lvHost.paused;

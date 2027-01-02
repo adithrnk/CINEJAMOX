@@ -1,5 +1,5 @@
 /* =========================================================
-   CINEJAMOX — Smart Cache + Zero-Delay MP4 Range-Stream Service Worker (v4.6.0)
+   CINEJAMOX — Smart Cache + Zero-Delay MP4 Range-Stream Service Worker (v4.8.0)
    - Virtual HTTP 206 Partial Content MP4 Proxy (/__cjx_mp4_stream__/<epoch>/<file>):
      Streams the Host's ORIGINAL untouched MP4/WebM/MOV bytes straight over WebRTC DataChannel
      into every Viewer's native hardware <video> decoder (0.000 ms A/V separation delay,
@@ -9,14 +9,14 @@
    - External/Real Media & Byte-Range Requests: Bypassed directly to browser.
    ========================================================= */
 
-const CACHE_NAME = "cinejamox-cache-v4.6.0";
+const CACHE_NAME = "cinejamox-cache-v4.8.0";
 const STICKER_CACHE_NAME = "cinejamox-stickers-v1";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./styles.css?v=4.6.0",
-  "./app.js?v=4.6.0",
-  "./config.js?v=4.6.0",
+  "./styles.css?v=4.8.0",
+  "./app.js?v=4.8.0",
+  "./config.js?v=4.8.0",
   "./manifest.json"
 ];
 
